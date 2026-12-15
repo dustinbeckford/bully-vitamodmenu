@@ -1,0 +1,13 @@
+# game files: every player takes these from their own copy of the game
+original/
+out/
+*.obb
+*.img
+*.dir
+# saves and configs copied off the Vita by tools/install.py
+backup/
+# build leftovers
+*.elf
+*.velf
+overlay/*.suprx
+__pycache__/
