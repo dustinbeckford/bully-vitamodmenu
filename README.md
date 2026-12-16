@@ -69,15 +69,16 @@ python tools/build.py
 python tools/install.py --vita <vita-ip>
 ```
 
-This way also allows two extras:
+This way also allows an extra:
 
-- **Longer view distance:** `python tools/view_distance.py original out/objects 1.5` before `install.py`. Buildings,
-  trees and roads show up from 1.5 times as far away. It costs speed, so raise the number with care. To undo it, delete
-  `ux0:data/Bully/BullyOrig/Objects/ide.img` and `ide.dir`.
 - **Brawling Style** (a PC mod that gives Jimmy moves from the other fighters): download it yourself, then
   `python tools/build.py --brawl path/to/STimeCycle.lur`. A switch appears on the Cheats page; it is off at first.
 
-Both extras are new and have had little testing on a real Vita.
+It is new and has had little testing on a real Vita.
+
+**If you used the longer view distance from version 1.1:** delete `ide.img` and `ide.dir` in
+`ux0:data/Bully/BullyOrig/Objects/`. It makes the game load more map sections at once than it has room for, which can
+crash it. The option has been removed.
 
 For the map, also put `bmnav.bin` and `bmmap.bin` in `out/`: `tools/build_nav.py` makes the first from your
 `patch.obb`, `tools/build_map.py` the second from a PC copy of the game. The VPK does both without a PC.

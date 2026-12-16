@@ -6,12 +6,12 @@ every player takes them from their own copy of the game.
 usage:
   python tools/fetch_scripts.py --vita 192.168.1.50      read patch.obb straight off the Vita (VitaShell FTP, port 1337)
   python tools/fetch_scripts.py --obb path/to/patch.obb   read a copy on this computer
-Writes Scripts.img, Scripts.dir and (for tools/view_distance.py) ide.img, ide.dir into original/.
+Writes Scripts.img and Scripts.dir into original/.
 """
 import argparse, ftplib, os, struct, zlib
 
 OBB_DIR = '/ux0:/data/Bully/Android'
-WANT = ('BullyOrig/Scripts/Scripts.img', 'BullyOrig/Scripts/Scripts.dir', 'BullyOrig/Objects/ide.img', 'BullyOrig/Objects/ide.dir')
+WANT = ('BullyOrig/Scripts/Scripts.img', 'BullyOrig/Scripts/Scripts.dir')
 
 
 class Local:
