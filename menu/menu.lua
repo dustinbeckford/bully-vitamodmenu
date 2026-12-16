@@ -4,7 +4,7 @@
 local UP, DOWN, LEFT, RIGHT, CROSS, CIRCLE, TRIANGLE = 2, 3, 0, 1, 7, 8, 9
 local OPEN_MS, ROWS = 600, 6
 local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
-	map = true, info = true, anim = true, drag = true}
+	map = true, info = true, anim = true, drag = true, power = 1, fightM = true}
 local open, stack, cursor, toastText, toastT = false, {}, 1, nil, 0
 local job, dirty, drawn = nil, true, 0
 local held, rep = {}, {}
@@ -80,8 +80,8 @@ local function closeMenu()
 	try(TextClear)
 	try(PlayerSetControl, 1)
 end
-local function openMenu()
-	open, stack, cursor, dirty = true, {{page = PAGES.main, cursor = 1}}, 1, true
+local function openMenu(name)
+	open, stack, cursor, dirty = true, {{page = PAGES[name or "main"], cursor = 1}}, 1, true
 	-- buttons still held from opening must be released first
 	held[DOWN], rep[DOWN] = GetTimer(), GetTimer() + 100000
 	try(PlayerSetControl, 0)
@@ -165,8 +165,14 @@ local function allClothes()
 		redraw(GetTimer())
 		local list, total, added = {}, 0, 0
 		for slot = 1, 6 do
-			for _, n in ipairs(CLOTHES[slot]) do
+			local names = CLOTHES[slot]
+			local function add(n)
 				if yes(ClothingPlayerOwns, n, slot - 1) then total = total + 1 else table.insert(list, {n, slot - 1}) end
+			end
+			for i, n in ipairs(names) do
+				if type(n) == "string" then
+					if type(names[i + 1]) == "number" then for k = names[i + 1], names[i + 2] do add(n .. k) end else add(n) end
+				end
 			end
 			Wait(0)
 		end
@@ -220,24 +226,6 @@ local function spawnCar(car)
 		notify(car[1])
 	end
 end
-local function driveNearest()
-	if not outside() then return end
-	local x, y, z = PlayerGetPosXYZ()
-	local ok, list = try(VehicleFindInAreaXYZ, x, y, z, 15, false)
-	local best, bestD
-	if ok and type(list) == "table" then
-		for _, v in pairs(list) do
-			local okp, vx, vy = try(VehicleGetPosXYZ, v)
-			if okp and vx then
-				local d = (vx - x) * (vx - x) + (vy - y) * (vy - y)
-				if not bestD or d < bestD then best, bestD = v, d end
-			end
-		end
-	end
-	if not best then notify("No vehicle nearby") return end
-	job = function() closeMenu() enter(best) end
-end
-
 -- ============================================================ travel
 local function travel(name, area, x, y, z)
 	if not free() then return end
@@ -443,7 +431,7 @@ local function weather(n, label) return {label, function() try(WeatherSet, n) no
 
 page("main", "BULLY MODERN", {
 	link("Fast travel", "travel"), link("Map and waypoint", "map"), link("Weapons", "weapons"), link("Vehicles", "cars"), link("Cheats", "cheats"),
-	link("Unlocks and money", "unlock"), link("Time and weather", "time"),
+	link("Unlocks and money", "unlock"), link("Time and weather", "time"), link("Fighting style", "fight"),
 	{"Close", function() closeMenu() end},
 })
 local districts = {
@@ -551,7 +539,7 @@ end
 local CAR_MODEL = {}
 local T = {failIn = 0, failOut = 0}
 local LEFT_FRONT = 2
-local function nearestCar(reach)
+local function nearestCar(reach, any) -- any: bikes as well, but not what he sits on
 	local x, y, z = PlayerGetPosXYZ()
 	local ok, list = try(VehicleFindInAreaXYZ, x, y, z, reach + 1, false)
 	local best, bestD
@@ -559,7 +547,7 @@ local function nearestCar(reach)
 		for _, v in pairs(list) do
 			local okm, model = try(VehicleGetModelId, v)
 			local okp, vx, vy = try(VehicleGetPosXYZ, v)
-			if okm and CAR_MODEL[model] and okp and vx then
+			if okm and okp and vx and ((any and not yes(PlayerIsInVehicle, v)) or (not any and CAR_MODEL[model])) then
 				local d = (vx - x) * (vx - x) + (vy - y) * (vy - y)
 				if d < reach * reach and (not bestD or d < bestD) then best, bestD = v, d end
 			end
@@ -737,11 +725,79 @@ local function driving()
 	veh = nearestCar(5)
 	if veh and yes(PedIsInVehicle, me, veh) then return veh end
 end
+local function isCar(veh)
+	local ok, model = try(VehicleGetModelId, veh)
+	return ok and CAR_MODEL[model]
+end
+-- brakes first: stepping out at speed left the car rolling on without anybody in it
+local function brake(veh)
+	try(VehicleStop, veh)
+	local x, y, t = nil, nil, 0
+	pause(2000, function()
+		if GetTimer() - t < 150 then return false end
+		t = GetTimer()
+		local ok, nx, ny = try(VehicleGetPosXYZ, veh)
+		if not ok or not nx then return true end
+		local still = x and math.abs(nx - x) + math.abs(ny - y) < 0.15
+		x, y = nx, ny
+		return still
+	end)
+end
 local function leaveCar()
 	local veh = driving()
+	local car = veh and isCar(veh)
+	if car then brake(veh) end
+	if veh and not yes(VehicleIsValid, veh) then veh, car = nil, nil end
 	if veh then door(veh, 100) pause(200) end
 	getOut(veh)
+	if car and yes(VehicleIsValid, veh) and not yes(PlayerIsInAnyVehicle) then
+		if T.powered == veh then try(VehicleSetAccelerationMult, veh, 1) T.powered = nil end
+		try(VehicleEnableEngine, veh, false)
+	end
 	if veh then door(veh, 0) pause(350) end
+end
+-- menu item: the nearest vehicle, whoever is in it
+local function driveNearest()
+	if not outside() then return end
+	local best = nearestCar(15, true)
+	if not best then notify("No vehicle nearby") return end
+	job = function()
+		closeMenu()
+		local driver = driverOf(best)
+		if driver then -- never put Jimmy into an occupied seat
+			local okm, model = try(VehicleGetModelId, best)
+			if not okm or not CAR_MODEL[model] then notify("Somebody is riding it") return end
+			try(VehicleStop, best)
+			warpOut(driver, best, PedGetHeading(driver), -0.4)
+			try(PedFlee, driver, me)
+			Wait(100)
+		end
+		if not yes(VehicleIsValid, best) then return end
+		try(VehicleEnableEngine, best, true)
+		enter(best)
+	end
+end
+-- faster acceleration for the car Jimmy drives; goes back to normal when he leaves it
+local function carPower(now)
+	if now < (T.powerT or 0) then return end
+	T.powerT = now + 1000
+	local veh
+	if yes(PlayerIsInAnyVehicle) and not yes(MissionActive) and (S.power > 1 or T.powered) then
+		veh = driving()
+		if veh and not isCar(veh) then veh = nil end
+	end
+	if T.powered and (T.powered ~= veh or S.power == 1) then
+		if yes(VehicleIsValid, T.powered) then try(VehicleSetAccelerationMult, T.powered, 1) end
+		T.powered = nil
+	end
+	if veh and S.power > 1 then try(VehicleSetAccelerationMult, veh, S.power) T.powered = veh end
+end
+local function unstick()
+	local veh = yes(PlayerIsInAnyVehicle) and driving()
+	if not veh or not isCar(veh) then notify("Get in a car first") return end
+	if not free() then return end
+	local ok, x, y, z = try(VehicleGetPosXYZ, veh)
+	if ok and x and try(VehicleSetPosXYZ, veh, x, y, z + 1.5) then notify("Car lifted") end
 end
 -- somebody who is after Jimmy comes to the door and pulls him out; driving off in time prevents it
 local function draggedOut(who, veh)
@@ -833,10 +889,113 @@ local function triangleCars(now)
 	end
 end
 
+-- ============================================================ fighting styles
+-- Jimmy keeps his own moves; only his punches at a target are replaced, by moves of the game's other fighters.
+-- The game's own punch winds up while Square is held, so the new move starts when it is let go (or held long enough).
+local SQUARE, HOLD_MS = 6, 300
+local F = {style = 1, loaded = {}, step = 0, next = 0, last = 0}
+local function loadStyle(n)
+	local st = STYLES[n]
+	F.style, F.step, F.ready, F.want, F.queued = n, 0, false, nil, nil
+	for _, g in ipairs(st.groups or {}) do
+		if not F.loaded[g] then
+			try(LoadAnimationGroup, g)
+			F.loaded[g] = true
+			Wait(50) -- not all in one frame
+		end
+	end
+	F.ready = st.light ~= nil
+end
+-- lessons wait for Jimmy's own moves: the first fights of the game, the hobo's and the wrestling class
+local function lesson()
+	if yes(MissionActiveSpecific, "1_02") then return true end
+	for _, list in ipairs({HOBO_MOVES, GYM_MOVES}) do
+		for _, m in ipairs(list) do if yes(MissionActiveSpecific, m) then return true end end
+	end
+	return false
+end
+local function canFight()
+	if not F.ready or yes(PlayerIsInAnyVehicle) or (yes(MissionActive) and (not S.fightM or lesson())) then return false end
+	local ok, w = try(PedGetWeapon, me)
+	if not ok or w ~= -1 then return false end
+	return not onGround(me) and not yes(PedIsPlaying, me, "/Global/HitTree", true) and not yes(PedIsPlaying, me, GRAB, true)
+		and not yes(PedIsPlaying, me, "/Global/BoxingPlayer", true) and not yes(PedIsPlaying, me, "/Global/WrestlingACT", true)
+end
+-- at the closet in the dorm or a hideout: its marker is the point CM_Corona of the interior that is loaded
+local function closetPoint() return GetPointList(POINTLIST._CM_CORONA) end
+local function atCloset()
+	if AreaGetVisible() == 0 then return false end
+	local ok, x, y, z = pcall(closetPoint)
+	if not ok or type(x) ~= "number" or type(y) ~= "number" then return false end
+	local px, py, pz = PlayerGetPosXYZ()
+	return (px - x) * (px - x) + (py - y) * (py - y) < 4 and math.abs(pz - (z or pz)) < 3
+end
+local function closetHint(now)
+	if now < (F.lookT or 0) then return end
+	F.lookT = now + 500
+	local at = atCloset()
+	if at and not F.closet and not open then notify("Hold D-pad Down to change fighting style") end
+	F.closet = at
+end
+local function opponent()
+	local ok, p = try(PedGetTargetPed, me)
+	if not ok or type(p) ~= "number" or p < 0 or p == me or not yes(PedIsValid, p) or yes(PedIsDead, p) or yes(PedIsInAnyVehicle, p) then return nil end
+	local x, y = PlayerGetPosXYZ()
+	if within(p, 2.3, x, y) then return p end
+end
+local function strike(now, heavy)
+	local st, p = STYLES[F.style], opponent()
+	if not p or not canFight() then F.step = 0 return end -- the game's own punch goes on
+	local mv, base = nil, ""
+	if onGround(p) then
+		mv, F.step = st.ground, 0
+	elseif heavy then
+		mv, F.step = st.heavy, 0
+	else
+		if now - F.last > 1300 or F.step >= table.getn(st.light) then F.step = 0 end
+		F.step = F.step + 1
+		mv = st.light[F.step]
+		base = mv[4] or "Short/Strikes/LightAttacks/"
+	end
+	if not mv then return end
+	try(PedSetActionNode, me, "/Global/" .. mv[1] .. "/Offense/" .. base .. mv[2], "Act/Anim/" .. mv[1] .. ".act")
+	F.last, F.next, F.tree, F.stuck = now, now + mv[3], mv[1], now + mv[3] + 1500
+end
+local function fighting(now)
+	-- at the start, and after a pause (loading, a cutscene) in which the game may have dropped the animations
+	if not F.seen or now - F.seen > 3000 and not job then F.loaded, F.want = {}, F.want or F.style end
+	F.seen = now
+	if F.want and not job then
+		local n = F.want
+		job = function() loadStyle(n) end
+		return
+	end
+	if F.stuck and now > F.stuck then -- a move that never ended by itself
+		F.stuck = nil
+		if yes(PedIsPlaying, me, "/Global/" .. F.tree, true) then normal() end
+	end
+	if open or job then F.down, F.queued = nil, nil return end
+	if down(SQUARE) then
+		if not F.down then F.down, F.used = now, false end
+		if not F.used and now - F.down >= HOLD_MS then F.used, F.queued, F.queuedT = true, "heavy", now end
+	elseif F.down then
+		if not F.used then F.queued, F.queuedT = "light", now end
+		F.down = nil
+	end
+	if F.queued and now >= F.next then
+		local kind = F.queued
+		F.queued = nil
+		if now - F.queuedT < 500 then strike(now, kind == "heavy") end -- a press from longer ago is forgotten
+	end
+end
+
 -- cheats, money and Triangle in one call: Lua 5.0 allows a function only 32 outside variables
 local function everyFrame(now)
 	cheats(now)
 	moneyMult(now)
+	carPower(now)
+	fighting(now)
+	closetHint(now)
 	if S.sprint and now - (C.sprintT or 0) > 3000 then C.sprintT = now try(PedSetInfiniteSprint, me, true) end
 	if not open then
 		triangleCars(now)
@@ -851,7 +1010,12 @@ end
 local cl = {{"Drive nearest vehicle", driveNearest}, toggle("Triangle takes any car", "tri"),
 	toggle("Get-in animation", "anim", function() T.failIn, T.failOut = 0, 0 end),
 	{"Get out", function() if yes(PlayerIsInAnyVehicle) then job = leaveCar end end},
-	toggle("People can drag you out", "drag")}
+	toggle("People can drag you out", "drag"),
+	{"Car power", function()
+		if S.power == 1 then S.power = 1.5 elseif S.power == 1.5 then S.power = 2 elseif S.power == 2 then S.power = 3 else S.power = 1 end
+		T.powerT = 0
+	end, function() return "x" .. S.power end},
+	{"Unstick car", unstick}}
 for _, c in ipairs(CARS) do
 	CAR_MODEL[c[2]] = true
 	local x = c
@@ -868,20 +1032,14 @@ page("cheats", "CHEATS", {
 	end},
 	{"Clear trouble", function() PlayerSetPunishmentPoints(0) notify("Trouble cleared") end},
 })
--- only there when the Brawling Style mod was built in (fight.lua)
-do
-	local list, added = PAGES.cheats.items()
-	PAGES.cheats.items = function()
-		if not added and type(shared) == "table" and shared.bmFight ~= nil then
-			added = true
-			table.insert(list, 6, {"Brawling style", function()
-				shared.bmFight = not shared.bmFight
-				notify(shared.bmFight and "Brawling style on" or "Brawling style off")
-			end, function() return shared.bmFight and "ON" or "OFF" end})
-		end
-		return list
-	end
+local styleItems = {}
+for i, st in ipairs(STYLES) do
+	local n, name = i, st.name
+	table.insert(styleItems, {name, function() F.want = n notify("Style: " .. name) end,
+		function() if (F.want or F.style) == n then return "ON" end return "-" end})
 end
+table.insert(styleItems, toggle("In missions too", "fightM"))
+page("fight", "FIGHTING STYLE", styleItems)
 page("unlock", "UNLOCKS AND MONEY", {
 	moneyItem,
 	{"Give $100", function() gift(10000) notify("+ $100") end},
@@ -943,7 +1101,7 @@ local function frame(now)
 	if not open then
 		if down(DOWN) then
 			downSince = downSince or now
-			if now - downSince > OPEN_MS then downSince = nil openMenu() end
+			if now - downSince > OPEN_MS then downSince = nil openMenu(F.closet and "fight") end
 		else
 			downSince = nil
 		end

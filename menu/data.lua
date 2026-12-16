@@ -59,11 +59,48 @@ local LANDMARKS = {
 		{"Townie Hideout", 123.2, -371.3, 2.3},
 	}},
 }
+-- by slot; a name followed by two numbers stands for that many items: "S_Pants", 3, 5 is S_Pants3, S_Pants4, S_Pants5
 local CLOTHES = {
-	{"S_Bhat1", "SP_Antlers", "SP_BMXHelmet", "SP_BikeHelmet", "SP_Hazmat", "SP_Basshat", "SP_Pigmask", "SP_EiffelHat", "SP_Nascar_H", "SP_Panda_H", "SP_PithHelmet", "SP_Einstein", "SP_GymDisguise", "SP_GK_Helmet", "SP_Pumpkin_head", "SP_EdnaMask", "SP_Pophat", "SP_Firehat", "SP_MortarBhat", "SP_Duncehat", "SP_VHelmet", "SP_PirateHat", "S_Bhat2", "S_Bhat3", "S_Sunvisor1", "S_Sunvisor2", "S_Sunvisor3", "C_ClownWig", "C_DevilHorns", "C_AngelHalo", "C_StrangeHat", "C_CanadaHat", "SP_Cowboyhat", "R_Hat1", "R_Hat2", "R_Hat3", "R_Hat4", "R_Hat5", "R_Hat6", "B_BHat1", "B_BHat2", "B_BHat3", "B_BHat4", "B_BHat5", "B_BHat6", "B_Various3", "B_Various4", "B_Toque1", "B_Toque2", "B_Bucket1", "B_Bucket2", "B_Hunter1", "B_Hunter2", "B_Various2", "B_Hunter3", "B_Various1", "B_Various5", "P_Bhat1", "P_Bhat2", "P_Bhat3", "P_Bhat4", "P_Bhat5", "P_Bhat6", "P_Army1", "P_Army2", "P_Army3", "P_Bandana1", "P_Bandana2", "P_Bandana3", "P_Toque1", "P_Toque2", "P_Toque3"},
-	{"SP_XmsSweater", "SP_BikeJersey", "SP_MuscleShirt", "SP_MathShirt", "SP_PieShirt", "SP_HipShirt", "SP_MusicShirt", "SP_Bandshirt", "SP_MusicPJ_T", "S_SSleeves1", "S_SSleeves2", "S_SSleeves3", "S_SSleeves4", "S_SSleeves5", "S_SSleeves6", "S_SSleeves7", "S_SSleeves8", "S_LSleeves1", "S_LSleeves2", "S_LSleeves3", "S_LSleeves4", "S_Sweater1", "S_Sweater2", "S_Jacket3", "S_Jacket4", "R_Sweater1", "C_StpdShrt", "R_Sweater5", "R_LSleeves1", "R_SSleeves1", "R_SSleeves2", "R_SSleeves4", "R_SSleeves5", "R_SSleeves6", "R_LSleeves2", "R_LSleeves3", "R_LSleeves4", "R_LSleeves5", "R_Sweater2", "R_Sweater3", "R_Sweater4", "R_Jacket5", "R_Jacket2", "R_Jacket1", "B_Jersey3", "B_Jersey4", "B_Jersey5", "B_Jersey6", "B_Jersey7", "B_Jersey8", "B_Jersey9", "B_Jersey10", "B_SSleeves1", "B_Jersey1", "B_SSleeves2", "B_SSleeves3", "B_LSleeves2", "B_LSleeves3", "B_LSleeves4", "B_Sweater2", "B_Sweater3", "B_Sweater4", "B_Jacket1", "B_Jacket2", "B_Jacket3", "P_SSleeves3", "P_SSleeves4", "P_SSleeves6", "P_SSleeves7", "P_SSleeves8", "P_SSleeves9", "P_SSleeves10", "P_SSleeves12", "P_SSleeves13", "P_SSleeves14", "P_LSleeves1", "P_LSleeves2", "P_LSleeves5", "P_LSleeves3", "P_LSleeves4", "P_LSleeves6", "P_LSleeves7", "P_LSleeves8", "P_SSleeves1", "P_SSleeves2", "P_SSleeves5", "P_LSleeves9", "P_LSleeves10", "P_Sweater1", "P_Sweater2", "P_Sweater3", "P_Sweater4", "P_Sweater5", "P_Sweater6", "P_Sweater7", "P_Sweater8", "P_Jacket4", "P_Jacket5", "P_Jacket6", "P_Jacket1", "P_Jacket3", "P_Jacket2"},
-	{"S_Wristband1", "S_Wristband4", "S_Wristband6", "C_PinkWatch", "R_Watch1", "R_Watch2", "R_Watch3", "R_Watch4", "B_Watch1", "B_Watch2", "B_Watch3", "B_Watch4", "B_Watch5", "P_Watch1"},
-	{"S_Wristband2", "S_Wristband3", "S_Wristband5", "C_BBracelets", "R_Wristband1", "R_Wristband2", "R_Wristband3", "R_Wristband4", "B_Wristband1", "B_Wristband4", "B_Wristband5", "B_Wristband2", "B_Wristband3", "P_Wristband1", "P_Wristband2", "P_Wristband3", "P_Wristband4", "P_Wristband5", "P_Wristband6", "P_Wristband7", "P_Wristband8"},
-	{"SP_MusicPJ_L", "SP_BikeShorts", "SP_Shorts", "S_Pants3", "S_Shorts1", "S_Shorts4", "S_Shorts5", "S_Shorts6", "C_ClownPants", "R_Pants2", "R_Pants3", "R_Pants4", "R_Pants5", "R_Shorts1", "R_Shorts2", "R_Shorts3", "R_Shorts4", "R_Shorts5", "R_Pants1", "B_Pants6", "B_Pants7", "B_Pants1", "B_Pants8", "B_Pants3", "B_Shorts4", "B_Shorts5", "B_Shorts2", "B_Shorts6", "B_Shorts7", "B_Shorts1", "B_Shorts3", "B_Pants4", "P_Pants7", "P_Pants2", "P_Pants3", "P_Pants5", "P_Shorts3", "P_Shorts4", "P_Pants6", "P_Shorts2", "P_Shorts1", "P_Pants1", "P_Pants4", "SP_Swimsuit"},
-	{"S_Sneakers1", "S_Sneakers2", "C_ClownShoes", "R_Sneakers2", "R_Sneakers3", "R_Sneakers5", "R_Sneakers4", "R_Boots2", "R_Boots3", "R_Sneakers1", "B_Sneakers4", "B_Sneakers5", "B_Boots3", "B_Boots4", "B_Sneakers1", "B_Sneakers11", "B_Sneakers13", "B_Sneakers6", "B_Sneakers8", "B_Sneakers9", "B_Sneakers10", "B_Sneakers12", "B_Boots5", "B_Sneakers3", "B_Sneakers2", "B_Boots2", "P_Sneakers3", "P_Sneakers4", "P_Sneakers5", "P_Sneakers6", "P_Sneakers7", "P_Sneakers11", "P_Sneakers12", "P_Sneakers13", "P_Sneakers19", "P_Sneakers9", "P_Sneakers10", "P_Sneakers14", "P_Sneakers15", "P_Sneakers17", "P_Sneakers16", "P_Sneakers18", "P_Sneakers1", "P_Sneakers8", "P_Boots1", "P_Boots4", "P_Boots3"},
+	{"S_Bhat", 1, 3, "SP_Antlers", "SP_BMXHelmet", "SP_BikeHelmet", "SP_Hazmat", "SP_Basshat", "SP_Pigmask", "SP_EiffelHat", "SP_Nascar_H", "SP_Panda_H", "SP_PithHelmet", "SP_Einstein", "SP_GymDisguise", "SP_GK_Helmet", "SP_Pumpkin_head", "SP_EdnaMask", "SP_Pophat", "SP_Firehat", "SP_MortarBhat", "SP_Duncehat", "SP_VHelmet", "SP_PirateHat", "S_Sunvisor", 1, 3, "C_ClownWig", "C_DevilHorns", "C_AngelHalo", "C_StrangeHat", "C_CanadaHat", "SP_Cowboyhat", "R_Hat", 1, 6, "B_BHat", 1, 6, "B_Various", 1, 5, "B_Toque", 1, 2, "B_Bucket", 1, 2, "B_Hunter", 1, 3, "P_Bhat", 1, 6, "P_Army", 1, 3, "P_Bandana", 1, 3, "P_Toque", 1, 3},
+	{"SP_XmsSweater", "SP_BikeJersey", "SP_MuscleShirt", "SP_MathShirt", "SP_PieShirt", "SP_HipShirt", "SP_MusicShirt", "SP_Bandshirt", "SP_MusicPJ_T", "S_SSleeves", 1, 8, "S_LSleeves", 1, 4, "S_Sweater", 1, 2, "S_Jacket", 3, 4, "R_Sweater", 1, 5, "C_StpdShrt", "R_LSleeves", 1, 5, "R_SSleeves", 1, 2, "R_SSleeves", 4, 6, "R_Jacket", 1, 2, "R_Jacket5", "B_Jersey1", "B_Jersey", 3, 10, "B_SSleeves", 1, 3, "B_LSleeves", 2, 4, "B_Sweater", 2, 4, "B_Jacket", 1, 3, "P_SSleeves", 1, 10, "P_SSleeves", 12, 14, "P_LSleeves", 1, 10, "P_Sweater", 1, 8, "P_Jacket", 1, 6},
+	{"S_Wristband1", "S_Wristband4", "S_Wristband6", "C_PinkWatch", "R_Watch", 1, 4, "B_Watch", 1, 5, "P_Watch1"},
+	{"S_Wristband", 2, 3, "S_Wristband5", "C_BBracelets", "R_Wristband", 1, 4, "B_Wristband", 1, 5, "P_Wristband", 1, 8},
+	{"SP_MusicPJ_L", "SP_BikeShorts", "SP_Shorts", "S_Pants3", "S_Shorts1", "S_Shorts", 4, 6, "C_ClownPants", "R_Pants", 1, 5, "R_Shorts", 1, 5, "B_Pants1", "B_Pants", 3, 4, "B_Pants", 6, 8, "B_Shorts", 1, 7, "P_Pants", 1, 7, "P_Shorts", 1, 4, "SP_Swimsuit"},
+	{"S_Sneakers", 1, 2, "C_ClownShoes", "R_Sneakers", 1, 5, "R_Boots", 2, 3, "B_Sneakers", 1, 6, "B_Sneakers", 8, 13, "B_Boots", 2, 5, "P_Sneakers1", "P_Sneakers", 3, 19, "P_Boots1", "P_Boots", 3, 4},
+}
+-- Fighting styles, made of the game's own fighters' moves (nothing from another mod). "Brawler" is what Jimmy starts with.
+-- groups: the animations to load. Moves are {action tree, node below Offense/, how long it needs in ms}:
+-- light = one per tap of Square, the last of them ends the combo (their nodes start with Short/Strikes/LightAttacks/
+-- unless a fourth value says otherwise); heavy = hold Square; ground = target is lying down.
+local STYLES = {
+	{name = "Brawler", groups = {"P_Striker", "G_Striker", "F_Greas"},
+		light = {{"P_Striker_A", "Jab", 330}, {"P_Striker_A", "Jab/Cross", 380},
+			{"G_Striker_A", "RightHook/LeftHook", 420}, {"G_Striker_A", "Short/Strikes/HeavyAttacks/HeavyKnee", 750, ""}},
+		heavy = {"P_Striker_A", "Short/Strikes/HeavyAttacks/UpperCut", 850}, ground = {"G_Striker_A", "GroundAttack/GroundPunch", 800}},
+	{name = "Boxer (Derby)", groups = {"P_Striker", "Boxing", "F_Preps"},
+		light = {{"BOSS_Darby", "LeftJab", 320}, {"BOSS_Darby", "LeftJab/Hook", 420},
+			{"BOSS_Darby", "LeftHook", 420}, {"BOSS_Darby", "LeftHook/FinishingCross", 700}},
+		heavy = {"BOSS_Darby", "Short/Strikes/HeavyAttacks/Hook2", 850}},
+	{name = "Greaser (Johnny)", groups = {"G_Johnny", "G_Striker", "F_Greas"},
+		light = {{"G_Johnny", "Combo1", 380}, {"G_Johnny", "Combo1/RightHook/LeftHook", 420},
+			{"G_Johnny", "Combo1/RightHook/LeftHook/RightStomach", 700}},
+		heavy = {"G_Johnny", "Short/Strikes/HeavyKick/HeavyKick", 950}, ground = {"G_Striker_A", "GroundAttack/GroundPunch", 800}},
+	{name = "Bully (Russell)", groups = {"Russell", "B_Striker", "F_BULLY"},
+		light = {{"Russell_102", "WindMill_R", 480}, {"Russell_102", "WindMill_R/Windmill_L", 480},
+			{"BOSS_Russell", "Short/Strikes/HeavyAttacks/HammerStrike_L", 900, ""}},
+		heavy = {"BOSS_Russell", "Short/Strikes/Unblockable/DoubleAxeHandle", 1100}, ground = {"BOSS_Russell", "GroundAttack/GroundStomp1", 900}},
+	{name = "Jock", groups = {"J_Striker", "J_Grappler", "F_Jocks"},
+		light = {{"J_Striker_A", "Jab", 340}, {"J_Striker_A", "Jab/Elbow", 450},
+			{"J_Striker_A", "Jab/Elbow/HeavyAttacks/Uppercut", 800}},
+		heavy = {"J_Grappler_A", "Medium/Strikes/HeavyAttacks/RightPunch/Axehandle", 950}},
+	{name = "Dropout", groups = {"DO_Striker", "DO_StrikeCombo", "F_Douts"},
+		light = {{"DO_Striker_A", "Short/DO_StrikeCombo/LightAttacks/Punch1", 380, ""}, {"DO_Striker_A", "Short/DO_StrikeCombo/LightAttacks/Punch1/Punch2", 420, ""},
+			{"DO_Striker_A", "Short/DO_StrikeCombo/LightAttacks/Punch1/Punch2/HeavyAttacks/Punch3", 800, ""}},
+		heavy = {"DO_Striker_A", "Medium/HeavyAttacks/OverhandSwing", 950}},
+	{name = "Gary", groups = {"Nemesis", "G_Striker"},
+		light = {{"Nemesis", "Jab", 330}, {"Nemesis", "LeftHook", 400},
+			{"Nemesis", "LeftHook/RightCross", 420}, {"Nemesis", "Jab/HeavyAttacks/SuperUppercut", 850}},
+		heavy = {"Nemesis", "Medium/Strikes/HeavyAttacks/JackieKick", 950},
+		ground = {"Nemesis", "GroundAttacks/GroundAttacks/LightAttacks/GroundStomp", 850}},
+	{name = "Jimmy (original)"},
 }

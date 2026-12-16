@@ -1,7 +1,7 @@
 # Bully Vita Mod Menu
 
 An in-game mod menu for the PS Vita port of **Bully: Anniversary Edition**: fast travel, weapons, cars, cheats,
-unlocks, a money multiplier, time and weather, plus a minimap with the real town map, waypoints with directions
+unlocks, fighting styles, a money multiplier, time and weather, plus a minimap with the real town map, waypoints with directions
 on the map, and car stealing. Hold **D-pad Down** in free roam to open it.
 
 The menu is a game script added to the port's script archive. A small taiHEN plugin draws it on screen, because
@@ -16,9 +16,10 @@ the port never draws text that scripts print.
 | Fast travel | Every district and its key landmarks; save a spot and return to it |
 | Map and waypoint | Minimap on/off, clock and money on/off, set a waypoint to any landmark: the route follows the streets |
 | Weapons | Any weapon with ammo, or everything Jimmy can store at once (14 items; bats, sticks and the like can only be held, so pick those one by one) |
-| Vehicles | Spawn any car, drive the nearest one, **Triangle enters any car** (on/off), getting dragged out (on/off) |
+| Vehicles | Spawn any car, drive the nearest one, **Triangle enters any car** (on/off), getting dragged out (on/off), car power (x1 to x3), unstick car |
 | Cheats | Unlimited health, never wanted, unlimited ammo, 1-hit KO, super jump, refill health, clear trouble |
 | Unlocks and money | Money multiplier (x1 to x10), give $100 / $1000, hobo fighting moves, gym wrestling moves, rubber band ball, skateboard, Pumpkin Head, Edna mask, Gnome and Grotto Master outfits, colour camera, infinite sprint, all weapons, all clothes, collectibles on the map |
+| Fighting style | Brawler (from the start), Boxer, Greaser, Bully, Jock, Dropout, Gary, or Jimmy's original moves |
 | Time and weather | Skip an hour, set the time of day, freeze the clock, change the weather |
 
 **Controls:** hold D-pad Down to open. Up/Down move, Cross selects, Circle goes back, Left/Right jump through long lists.
@@ -30,6 +31,14 @@ Bikes still work the usual way. It is off during missions.
   some fight back, the police always do, and you get some trouble for it.
 - **It works both ways:** someone who is fighting you can drag Jimmy out of a car that stands still. Drive off in time
   to avoid it, or switch "People can drag you out" off.
+- **Getting out:** Jimmy brakes first, then switches the engine off, so the car no longer rolls on by itself.
+
+**Fighting styles:** bare-handed and locked on to someone close, tap **Square** for the style's combo, hold it for the
+heavy move. Brawler, Greaser, Bully and Gary also have an attack for someone on the ground. Everything else (grabbing,
+weapons, hitting the air) stays as it was. Change the style on the menu's Fighting style page, or at the closet in the dorm or a
+hideout: hold D-pad Down there and the page opens directly. Styles work in missions too ("In missions too" switches that off),
+except in the first fights of the game, the hobo's lessons, boxing matches and the wrestling class, which need Jimmy's own moves.
+The moves belong to the game's own fighters.
 
 **Money multiplier:** money you earn (errands, missions, money you find) is multiplied. The menu's own
 "Give $" items and loading a save are not.
@@ -69,13 +78,6 @@ python tools/build.py
 python tools/install.py --vita <vita-ip>
 ```
 
-This way also allows an extra:
-
-- **Brawling Style** (a PC mod that gives Jimmy moves from the other fighters): download it yourself, then
-  `python tools/build.py --brawl path/to/STimeCycle.lur`. A switch appears on the Cheats page; it is off at first.
-
-It is new and has had little testing on a real Vita.
-
 **If you used the longer view distance from version 1.1:** delete `ide.img` and `ide.dir` in
 `ux0:data/Bully/BullyOrig/Objects/`. It makes the game load more map sections at once than it has room for, which can
 crash it. The option has been removed.
@@ -103,6 +105,11 @@ For the map, also put `bmnav.bin` and `bmmap.bin` in `out/`: `tools/build_nav.py
   turns the map with the camera and finds the route over the game's own street grid (`overlay/map.h`).
 - **Getting out of a car:** the game's `PedWarpOutOfCar` only lets go of Jimmy inside the car's body, and the physics
   then push him through the roof. The menu puts him beside the door in the same frame.
+- **Fighting styles:** a style is a list of action nodes in `menu/data.lua` (`STYLES`), played with `PedSetActionNode`
+  when Square is let go next to a target. Its animation groups are loaded when it is chosen. The closet is found by the
+  point `CM_Corona`, which the game loads with the dorm and each hideout.
+- **Script size:** the compiled menu must stay under 100,000 bytes (`tools/build.py` checks); the game is reported to
+  crash at the start with scripts over 112 KB.
 - **The game's Lua is cut down:** `string` has only `find` (a plain substring search) and `format` (numbers
   only). There's no `sub`, `len`, `gsub` or `upper`, so the menu builds every line with `..` alone.
 - **Unlocks:** the hobo's moves are the hidden missions `1_06_01` to `1_06_17` (see `Config/cht_move.txt` in the

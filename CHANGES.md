@@ -1,3 +1,14 @@
+## 1.2
+
+- **Fighting styles:** Jimmy now fights as a Brawler from the start. Also: Boxer, Greaser, Bully, Jock, Dropout, Gary, or his
+  original moves. Tap Square for a combo, hold it for a heavy move. Change the style in the menu or at the closet in the dorm
+  or a hideout. Works in missions too. This replaces the optional Brawling Style build.
+- **Cars:** Jimmy brakes and switches the engine off before getting out. "Drive nearest vehicle" no longer puts him on top
+  of a driver. New: car power (x1 to x3) and unstick car.
+- **Give all weapons** includes the skateboard and rubber band ball, and says what was really added.
+
+Tested against a mock of the game only, not yet on a real Vita. Please report problems.
+
 ## 1.1
 
 Install `BullyModMenu.vpk` with VitaShell, start it and press Cross. No PC needed.
