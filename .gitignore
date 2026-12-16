@@ -11,3 +11,6 @@ backup/
 *.velf
 overlay/*.suprx
 __pycache__/
+
+installer/build/
+*.bin

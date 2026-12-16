@@ -3,7 +3,8 @@
 
 local UP, DOWN, LEFT, RIGHT, CROSS, CIRCLE, TRIANGLE = 2, 3, 0, 1, 7, 8, 9
 local OPEN_MS, ROWS = 600, 6
-local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1}
+local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
+	map = true, info = true, anim = true, drag = true}
 local open, stack, cursor, toastText, toastT = false, {}, 1, nil, 0
 local job, dirty, drawn = nil, true, 0
 local held, rep = {}, {}
@@ -338,6 +339,90 @@ local function cheats(now)
 	end
 end
 
+-- ============================================================ HUD and street map
+-- "BM@..." texts are commands for the bmoverlay plugin (see overlay/main.c); they never show up as text.
+-- The plugin draws the map and finds the route; the position has to be sent every frame.
+local function send(s) try(TextPrintString, "BM@" .. s, 0.1, 0) end
+local N = {t = 0}
+local function whole(v) return math.floor(v + 0.5) end
+local function sendLandmarks()
+	send("L")
+	local s, n = "L", 0
+	for _, g in ipairs(LANDMARKS) do
+		for _, l in ipairs(g.list) do
+			s, n = s .. " " .. whole(l[2] * 10) .. " " .. whole(l[3] * 10), n + 1
+			if n == 12 then send(s) s, n = "L", 0 end
+		end
+	end
+	if n > 0 then send(s) end
+end
+local function setGoal(name, x, y)
+	if name then
+		N.name, N.x, N.y = name, x, y
+		send("G " .. whole(x * 10) .. " " .. whole(y * 10))
+	else
+		N.name = nil
+		send("G")
+	end
+	N.t = 0
+end
+local function statusLine(x, y, outdoors)
+	local s = ""
+	if S.info then
+		local h, m = ClockGet()
+		local half = "AM"
+		if h >= 12 then half = "PM" end
+		h = math.mod(h, 12)
+		if h == 0 then h = 12 end
+		if m < 10 then m = "0" .. m end
+		s = h .. ":" .. m .. " " .. half
+		local ok, c = try(PlayerGetMoney)
+		if ok and type(c) == "number" then
+			local d = math.floor(c / 100)
+			c = math.floor(c - d * 100)
+			if c < 10 then c = "0" .. c end
+			s = s .. "  $" .. d .. "." .. c
+		end
+	end
+	if N.name then
+		s = s .. "  " .. N.name
+		if outdoors then s = s .. " " .. whole(math.sqrt((N.x - x) * (N.x - x) + (N.y - y) * (N.y - y))) .. "m" end
+	end
+	return s
+end
+local function hud(now)
+	local x, y = PlayerGetPosXYZ()
+	local outdoors = AreaGetVisible() == 0
+	if now < N.t - 1000 or now >= N.t then -- a few times a second is enough for the rest
+		if not N.sent or now - N.sent > 20000 or now < N.sent then N.sent = now sendLandmarks() if N.name then setGoal(N.name, N.x, N.y) end end
+		N.t = now + 300
+		if N.name and outdoors and math.abs(N.x - x) < 7 and math.abs(N.y - y) < 7 then
+			notify("You have arrived: " .. N.name)
+			setGoal()
+		end
+		send("T " .. statusLine(x, y, outdoors))
+	end
+	local h, range = PedGetHeading(me), 0
+	if S.map and outdoors then
+		range = 85
+		if yes(PlayerIsInAnyVehicle) then range = 130 end
+	end
+	send("P " .. whole(x * 10) .. " " .. whole(y * 10) .. " " .. whole(math.sin(h) * 1000) .. " " .. whole(math.cos(h) * 1000) .. " " .. range)
+end
+-- waits inside a job while the map and the car doors keep moving; stops early when done() says so
+local function pause(ms, done)
+	local t = GetTimer()
+	while GetTimer() - t < ms do
+		pcall(hud, GetTimer())
+		Wait(0)
+		if done then
+			local ok, v = pcall(done)
+			if ok and v then return true end
+		end
+	end
+	return false
+end
+
 -- ============================================================ pages
 local function page(name, title, items)
 	if type(items) == "table" then
@@ -352,7 +437,7 @@ end
 local function weather(n, label) return {label, function() try(WeatherSet, n) notify(label) end} end
 
 page("main", "BULLY MODERN", {
-	link("Fast travel", "travel"), link("Weapons", "weapons"), link("Vehicles", "cars"), link("Cheats", "cheats"),
+	link("Fast travel", "travel"), link("Map and waypoint", "map"), link("Weapons", "weapons"), link("Vehicles", "cars"), link("Cheats", "cheats"),
 	link("Unlocks and money", "unlock"), link("Time and weather", "time"),
 	{"Close", function() closeMenu() end},
 })
@@ -376,6 +461,20 @@ for i, g in ipairs(LANDMARKS) do
 	page("travel" .. i, g.title, list)
 end
 page("travel", "FAST TRAVEL", districts)
+local mapItems = {
+	{"Clear waypoint", function() setGoal() notify("Waypoint cleared") end, function() return N.name or "none" end},
+	toggle("Street map", "map"), toggle("Clock and money", "info", function() N.t = 0 end),
+}
+for i, g in ipairs(LANDMARKS) do
+	table.insert(mapItems, i, link("To: " .. g.title, "goal" .. i))
+	local list = {}
+	for _, l in ipairs(g.list) do
+		local m = l
+		table.insert(list, {m[1], function() setGoal(m[1], m[2], m[3]) notify("Waypoint: " .. m[1]) end})
+	end
+	page("goal" .. i, "WAYPOINT - " .. g.title, list)
+end
+page("map", "MAP AND WAYPOINT", mapItems)
 local wl = {{"Give all + fill ammo", allWeapons}}
 for _, w in ipairs(WEAPONS) do
 	local x = w
@@ -441,38 +540,291 @@ local function moneyMult(now)
 	M.last = m
 end
 
--- Triangle gets in and out of cars: the game only lets Jimmy ride bikes and the like, so when it does nothing
--- about a Triangle press, the menu warps him into the nearest car (or out of the one he is in)
+-- ============================================================ Triangle and cars
+-- The game only lets Jimmy ride bikes and the like. When it does nothing about a Triangle press near a car:
+-- a tap gets in (throwing the driver out first) or out, holding it opens or closes the door he stands at.
 local CAR_MODEL = {}
-local T = {}
-local function triangleCars(now)
-	if not S.tri then return end
-	if down(TRIANGLE) then
-		if not T.held then T.held, T.at, T.inVeh = true, now, yes(PlayerIsInAnyVehicle) end
-	else
-		T.held = false
+local T = {failIn = 0, failOut = 0}
+local LEFT_FRONT = 2
+local function nearestCar(reach)
+	local x, y, z = PlayerGetPosXYZ()
+	local ok, list = try(VehicleFindInAreaXYZ, x, y, z, reach + 1, false)
+	local best, bestD
+	if ok and type(list) == "table" then
+		for _, v in pairs(list) do
+			local okm, model = try(VehicleGetModelId, v)
+			local okp, vx, vy = try(VehicleGetPosXYZ, v)
+			if okm and CAR_MODEL[model] and okp and vx then
+				local d = (vx - x) * (vx - x) + (vy - y) * (vy - y)
+				if d < reach * reach and (not bestD or d < bestD) then best, bestD = v, d end
+			end
+		end
 	end
-	if not T.at or now - T.at < 450 then return end
-	T.at = nil
+	return best
+end
+local function driverOf(veh)
+	local x, y, z = VehicleGetPosXYZ(veh)
+	local peds = {PedFindInAreaXYZ(x, y, z, 6)}
+	table.remove(peds, 1)
+	for _, p in ipairs(peds) do
+		if p ~= me and yes(PedIsValid, p) and yes(PedIsInVehicle, p, veh) then return p end
+	end
+end
+local function door(veh, pct)
+	if yes(VehicleIsValid, veh) then send("D " .. veh .. " " .. LEFT_FRONT .. " " .. pct) end
+end
+local function nobody(veh) -- in case the search above could not see somebody
+	send("X " .. veh)
+	pause(250)
+end
+-- >>> cars (made from _bully_modern_src/cars_shared.lua by put_cars.py: change it there)
+local GRAB, GRAB_ACT = "/Global/Actions/Grapples/Front/Grapples", "Act/Globals/GlobalActions.act"
+local GROUND = "/Global/HitTree/Standing/PostHit/"
+local BESIDE = {[288] = 2.4, [291] = 2.3, [295] = 1.95, [297] = 1.95, [290] = 1.9, [289] = 1.3, [284] = 1.3} -- centre to door, by model
+local function doorGap(veh)
+	local ok, model = try(VehicleGetModelId, veh)
+	return ok and BESIDE[model] or 1.75
+end
+-- a point beside the driver's door; h = heading of the car, which is also the heading of whoever sits in it
+local function doorSpot(veh, h, along, more)
+	if not yes(VehicleIsValid, veh) then return nil end
+	local ok, x, y, z = try(VehicleGetPosXYZ, veh)
+	if not ok or not x then return nil end
+	local out, s, c = doorGap(veh) + (more or 0), math.sin(h), math.cos(h)
+	return x - c * out - s * along, y - s * out + c * along, z + (T.dz or 0.1)
+end
+-- how far above the car's own height Jimmy stands here: used to put people on the ground again
+local function learnHeight(veh)
+	local ok, x, y, z = try(VehicleGetPosXYZ, veh)
+	if not ok or not z or yes(PlayerIsInAnyVehicle) then return end
+	local px, py, pz = PlayerGetPosXYZ()
+	local d = pz - z
+	if d > -1.2 and d < 1 then T.dz = d + 0.05 end
+end
+local function putBeside(ped, veh, h, along, more)
+	local x, y, z = doorSpot(veh, h, along, more)
+	if x then try(PedSetPosXYZ, ped, x, y, z) end
+end
+local function face(ped, h) try(PedFaceHeading, ped, math.mod(math.deg(h) + 720, 360), 0) end
+local function within(ped, r, x, y)
+	local ok, px, py = try(PedGetPosXYZ, ped)
+	return ok and px and x and (px - x) * (px - x) + (py - y) * (py - y) < r * r
+end
+-- inside the outline of the car: the game would push him up through the roof
+local function inBody(ped, veh, h)
+	if not yes(VehicleIsValid, veh) then return false end
+	local ok, x, y = try(VehicleGetPosXYZ, veh)
+	local okp, px, py = try(PedGetPosXYZ, ped)
+	if not ok or not okp or not x or not px then return false end
+	local dx, dy, s, c = px - x, py - y, math.sin(h), math.cos(h)
+	return math.abs(dx * c + dy * s) < doorGap(veh) - 0.5 and math.abs(dy * c - dx * s) < 3
+end
+local function warpOut(ped, veh, h, along, more)
+	try(PedWarpOutOfCar, ped)
+	putBeside(ped, veh, h, along, more) -- in the same frame, before the game can push him out
+end
+-- the game's own getting in/out is tried first; if Jimmy does not react he is simply put there
+local function getIn(veh)
+	local function inside() return yes(PedIsInVehicle, me, veh) end
+	learnHeight(veh)
+	if S.anim and T.failIn < 1 then
+		try(PedEnterVehicle, me, veh)
+		if pause(1500, inside) then T.failIn = 0 return true end
+		T.failIn = T.failIn + 1
+		try(PedClearObjectives, me)
+	end
+	if not yes(VehicleIsValid, veh) then return false end
+	try(PedWarpIntoCar, me, veh)
+	return pause(300, inside)
+end
+local function getOut(veh)
+	local function outside() return not yes(PlayerIsInAnyVehicle) end
+	local h = PedGetHeading(me)
+	if S.anim and T.failOut < 1 then
+		try(PedExitVehicle, me)
+		if pause(1200, outside) then
+			T.failOut = 0
+			if veh and inBody(me, veh, h) then putBeside(me, veh, h, 0.2) end
+			return
+		end
+		T.failOut = T.failOut + 1
+		try(PedClearObjectives, me)
+	end
+	if veh then warpOut(me, veh, h, 0.2) else try(PedWarpOutOfCar, me) end
+	pause(300, outside)
+end
+local function control(on) try(PlayerSetControl, on and 1 or 0) end
+local function onGround(ped)
+	if not yes(PedIsValid, ped) then return false end
+	return yes(PedIsPlaying, ped, GROUND .. "BellyUp", true) or yes(PedIsPlaying, ped, GROUND .. "BellyDown", true)
+end
+local function knockDown(ped) try(PedSetActionNode, ped, GROUND .. "BellyUp/OnGroundBounce/BounceLegsUp_L", "Act/HitTree.act") end
+local function normal() try(PedSetActionNode, me, "/Global/Player", "Act/Player.act") end
+-- Jimmy walks to the door, pulls the driver out, holds him and pushes him over towards the back of the car
+local function dragOut(driver, veh)
+	local h = PedGetHeading(driver)
+	local x, y, z = doorSpot(veh, h, 0.5)
+	if not x then return end
+	control(false)
+	try(PedMoveToXYZ, me, 1, x, y, z)
+	pause(1800, function() return within(me, 0.7, x, y) end)
+	try(PedClearObjectives, me)
+	door(veh, 100)
+	pause(250)
+	if yes(PedIsValid, driver) and yes(PedIsInVehicle, driver, veh) then
+		h = PedGetHeading(driver)
+		warpOut(driver, veh, h, -0.4)
+		if not within(me, 0.9, x, y) then putBeside(me, veh, h, 0.5) end
+		face(me, h + math.pi)
+		face(driver, h)
+		try(PedSetGrappleTarget, me, driver)
+		try(PedSetGrappleTarget, driver, me)
+		try(PedSetActionNode, me, GRAB .. "/GrappleAttempt", GRAB_ACT)
+		local function held() return yes(PedIsValid, driver) and yes(PedIsPlaying, driver, GRAB, true) end
+		if pause(700, held) then
+			pause(450)
+			try(PedSetActionNode, me, GRAB .. "/GrappleMoves/DirectionalPush/PushFwd", GRAB_ACT)
+			pause(1000, function() return not held() or onGround(driver) end)
+		end
+		normal()
+		if yes(PedIsValid, driver) and not onGround(driver) then knockDown(driver) end
+		try(PedSetGrappleTarget, me, nil)
+		if yes(PedIsValid, driver) then try(PedSetGrappleTarget, driver, nil) end
+	end
+	control(true)
+end
+local function takeCar(veh)
+	if not yes(VehicleIsValid, veh) then return end
+	local driver = driverOf(veh)
+	learnHeight(veh)
+	try(VehicleStop, veh)
+	if driver then
+		try(VehicleEnableEngine, veh, false)
+		dragOut(driver, veh)
+		if yes(PedIsValid, driver) then
+			local ok, model = try(VehicleGetModelId, veh)
+			if ok and (model == 295 or math.random(100) <= 35) then -- police always fight back, others sometimes
+				try(PedAttackPlayer, driver, 3)
+				T.angry, T.angryT = driver, GetTimer()
+			else
+				try(PedFlee, driver, me)
+			end
+		end
+		if not S.wanted then -- one bar of trouble, as for other serious mischief
+			local okp, p = try(PlayerGetPunishmentPoints)
+			if okp and type(p) == "number" and p < 300 then try(PlayerSetPunishmentPoints, math.min(300, p + 100)) end
+		end
+	else
+		door(veh, 100)
+		nobody(veh)
+	end
+	if not yes(VehicleIsValid, veh) then return end
+	if not getIn(veh) then notify("Couldn't get in") end
+	if not yes(VehicleIsValid, veh) then return end
+	try(VehicleEnableEngine, veh, true)
+	door(veh, 0)
+	T.dragT = GetTimer()
+	pause(350)
+end
+local function driving()
+	local ok, veh = try(VehicleFromDriver, me)
+	if ok and type(veh) == "number" and veh >= 0 and yes(VehicleIsValid, veh) then return veh end
+	veh = nearestCar(5)
+	if veh and yes(PedIsInVehicle, me, veh) then return veh end
+end
+local function leaveCar()
+	local veh = driving()
+	if veh then door(veh, 100) pause(200) end
+	getOut(veh)
+	if veh then door(veh, 0) pause(350) end
+end
+-- somebody who is after Jimmy comes to the door and pulls him out; driving off in time prevents it
+local function draggedOut(who, veh)
+	local h = PedGetHeading(me)
+	local x, y, z = doorSpot(veh, h, 0.5, 0.2)
+	local function off() return not yes(PedIsInVehicle, me, veh) or not within(me, 2.5, T.atX, T.atY) or not yes(PedIsValid, who) or yes(PedIsDead, who) or onGround(who) end
+	T.dragT = GetTimer()
+	if not x then return end
+	try(PedMoveToXYZ, who, 2, x, y, z)
+	pause(2500, function() return off() or within(who, 1.1, x, y) end)
+	if off() or not within(who, 1.6, x, y) then
+		if yes(PedIsValid, who) and not yes(PedIsDead, who) then try(PedAttackPlayer, who, 3) end
+		return
+	end
+	h = PedGetHeading(me)
+	control(false)
+	door(veh, 100)
+	face(who, h + math.pi)
+	pause(250)
+	if yes(PedIsInVehicle, me, veh) and yes(PedIsValid, who) then
+		warpOut(me, veh, h, -0.5)
+		putBeside(who, veh, h, 0.5)
+		try(PedSetActionNode, who, "/Global/Player/Social_Actions/HarassMoves/Shove_Still/Shove", "Act/Player.act")
+		knockDown(me)
+		pause(1200)
+	end
+	control(true)
+	if yes(VehicleIsValid, veh) then door(veh, 0) end
+	if yes(PedIsValid, who) and not yes(PedIsDead, who) then try(PedAttackPlayer, who, 3) end
+	T.dragT = GetTimer()
+end
+-- is somebody close enough to pull Jimmy out of a car that is (nearly) standing still?
+local function attackerNear(now)
+	if not S.drag or now < (T.lookT or 0) then return nil end
+	T.lookT = now + 400
+	if not yes(PlayerIsInAnyVehicle) or yes(MissionActive) then T.slow = 0 return nil end
+	local x, y, z = PlayerGetPosXYZ()
+	local dx, dy = x - (T.atX or x + 9), y - (T.atY or y)
+	T.atX, T.atY = x, y
+	if dx * dx + dy * dy > 0.4 then T.slow = 0 return nil end
+	T.slow = (T.slow or 0) + 1
+	if T.slow < 2 or now - (T.dragT or 0) < 9000 then return nil end
+	local veh = driving()
+	if not veh then return nil end -- the game does not check car numbers itself
+	local okm, model = try(VehicleGetModelId, veh)
+	if not okm or not CAR_MODEL[model] then return nil end
+	local peds = {PedFindInAreaXYZ(x, y, z, 5)}
+	table.remove(peds, 1)
+	for _, p in ipairs(peds) do
+		if p ~= me and yes(PedIsValid, p) and not yes(PedIsDead, p) and not yes(PedIsInAnyVehicle, p) and not onGround(p) then
+			local ok, t = try(PedGetTargetPed, p)
+			if (p == T.angry and now - T.angryT < 45000) or (ok and t == me and yes(PedIsInCombat, p)) then return p, veh end
+		end
+	end
+end
+-- <<< cars
+-- someone standing right in front of Jimmy: then Triangle is meant for them (grabbing)
+local function grabbing()
+	local ok, p = try(PedGetTargetPed, me)
+	if not ok or type(p) ~= "number" or p < 0 or p == me or not yes(PedIsValid, p) or yes(PedIsInAnyVehicle, p) then return false end
+	local okp, px, py = try(PedGetPosXYZ, p)
+	if not okp or not px then return false end
+	local x, y = PlayerGetPosXYZ()
+	return (px - x) * (px - x) + (py - y) * (py - y) < 3
+end
+local function triangleCars(now)
+	if not S.tri then T.go = nil return end
+	if down(TRIANGLE) then
+		if not T.held then
+			T.held, T.used, T.at, T.go, T.inVeh, T.veh = true, false, now, nil, yes(PlayerIsInAnyVehicle), nil
+			if not T.inVeh and not grabbing() then T.veh = nearestCar(5) end
+		elseif not T.used and now - T.at > 600 then
+			T.used = true
+			if T.veh and not yes(PlayerIsInAnyVehicle) then send("O " .. T.veh) end
+		end
+	elseif T.held then
+		T.held = false
+		if not T.used then T.go = math.max(now, T.at + 400) end
+	end
+	if not T.go or now < T.go then return end
+	T.go = nil
 	if yes(MissionActive) then return end
 	local inVeh = yes(PlayerIsInAnyVehicle)
 	if T.inVeh and inVeh then
-		try(PedWarpOutOfCar, me)
-	elseif not T.inVeh and not inVeh then
-		local x, y, z = PlayerGetPosXYZ()
-		local ok, list = try(VehicleFindInAreaXYZ, x, y, z, 6, false)
-		local best, bestD
-		if ok and type(list) == "table" then
-			for _, v in pairs(list) do
-				local okm, model = try(VehicleGetModelId, v)
-				local okp, vx, vy = try(VehicleGetPosXYZ, v)
-				if okm and CAR_MODEL[model] and okp and vx then
-					local d = (vx - x) * (vx - x) + (vy - y) * (vy - y)
-					if d < 25 and (not bestD or d < bestD) then best, bestD = v, d end
-				end
-			end
-		end
-		if best then try(PedWarpIntoCar, me, best) end
+		job = leaveCar
+	elseif not T.inVeh and not inVeh and T.veh and yes(VehicleIsValid, T.veh) then
+		local veh = T.veh
+		job = function() takeCar(veh) end
 	end
 end
 
@@ -481,11 +833,20 @@ local function everyFrame(now)
 	cheats(now)
 	moneyMult(now)
 	if S.sprint and now - (C.sprintT or 0) > 3000 then C.sprintT = now try(PedSetInfiniteSprint, me, true) end
-	if not open then triangleCars(now) end
+	if not open then
+		triangleCars(now)
+		if not job then
+			local who, veh = attackerNear(now)
+			if who then job = function() draggedOut(who, veh) end end
+		end
+	end
+	hud(now)
 end
 
-local cl = {{"Drive nearest vehicle", driveNearest}, toggle("Triangle enters any car", "tri"),
-	{"Get out", function() try(PedWarpOutOfCar, me) end}}
+local cl = {{"Drive nearest vehicle", driveNearest}, toggle("Triangle takes any car", "tri"),
+	toggle("Get-in animation", "anim", function() T.failIn, T.failOut = 0, 0 end),
+	{"Get out", function() if yes(PlayerIsInAnyVehicle) then job = leaveCar end end},
+	toggle("People can drag you out", "drag")}
 for _, c in ipairs(CARS) do
 	CAR_MODEL[c[2]] = true
 	local x = c
@@ -502,6 +863,20 @@ page("cheats", "CHEATS", {
 	end},
 	{"Clear trouble", function() PlayerSetPunishmentPoints(0) notify("Trouble cleared") end},
 })
+-- only there when the Brawling Style mod was built in (fight.lua)
+do
+	local list, added = PAGES.cheats.items()
+	PAGES.cheats.items = function()
+		if not added and type(shared) == "table" and shared.bmFight ~= nil then
+			added = true
+			table.insert(list, 6, {"Brawling style", function()
+				shared.bmFight = not shared.bmFight
+				notify(shared.bmFight and "Brawling style on" or "Brawling style off")
+			end, function() return shared.bmFight and "ON" or "OFF" end})
+		end
+		return list
+	end
+end
 page("unlock", "UNLOCKS AND MONEY", {
 	moneyItem,
 	{"Give $100", function() gift(10000) notify("+ $100") end},

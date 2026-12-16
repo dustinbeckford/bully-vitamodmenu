@@ -1,20 +1,22 @@
 # Bully Vita Mod Menu
 
 An in-game mod menu for the PS Vita port of **Bully: Anniversary Edition**: fast travel, weapons, cars, cheats,
-unlocks, a money multiplier, time and weather. Hold **D-pad Down** in free roam to open it.
+unlocks, a money multiplier, time and weather, plus a minimap with the real town map, waypoints with directions
+on the map, and car stealing. Hold **D-pad Down** in free roam to open it.
 
 The menu is a game script added to the port's script archive. A small taiHEN plugin draws it on screen, because
 the port never draws text that scripts print.
 
-> This repository contains no game files. You build the patched scripts from your own copy of the game.
+> This repository contains no game files. The installer builds what it needs from your own copy of the game.
 
 ## What's in the menu
 
 | Page | Contents |
 |---|---|
 | Fast travel | Every district and its key landmarks; save a spot and return to it |
+| Map and waypoint | Minimap on/off, clock and money on/off, set a waypoint to any landmark: the route follows the streets |
 | Weapons | Any weapon with ammo, or all of them at once |
-| Vehicles | Spawn any car, drive the nearest one, **Triangle enters any car** (on/off) |
+| Vehicles | Spawn any car, drive the nearest one, **Triangle enters any car** (on/off), getting dragged out (on/off) |
 | Cheats | Unlimited health, never wanted, unlimited ammo, 1-hit KO, super jump, refill health, clear trouble |
 | Unlocks and money | Money multiplier (x1 to x10), give $100 / $1000, hobo fighting moves, gym wrestling moves, rubber band ball, skateboard, Pumpkin Head, Edna mask, Gnome and Grotto Master outfits, colour camera, infinite sprint, all weapons, all clothes, collectibles on the map |
 | Time and weather | Skip an hour, set the time of day, freeze the clock, change the weather |
@@ -22,8 +24,12 @@ the port never draws text that scripts print.
 **Controls:** hold D-pad Down to open. Up/Down move, Cross selects, Circle goes back, Left/Right jump through long lists.
 
 **Triangle enters any car:** the game normally only lets Jimmy ride bikes and scooters. With this on, pressing
-Triangle next to a car (spawned or found on the street) gets him in, and pressing it again gets him out. Bikes
-still work the usual way. It is off during missions.
+Triangle next to a car, parked or in traffic, gets him in, and pressing it again gets him out beside the door.
+Bikes still work the usual way. It is off during missions.
+- **If somebody is driving,** Jimmy opens the door, pulls the driver out, holds them and pushes them away. Most run,
+  some fight back, the police always do, and you get some trouble for it.
+- **It works both ways:** someone who is fighting you can drag Jimmy out of a car that stands still. Drive off in time
+  to avoid it, or switch "People can drag you out" off.
 
 **Money multiplier:** money you earn (errands, missions, money you find) is multiplied. The menu's own
 "Give $" items and loading a save are not.
@@ -34,53 +40,48 @@ still work the usual way. It is off during missions.
 - Most items are blocked during missions so they can't break one.
 - Back up your saves before using the menu. The installer does this for you.
 
-## Requirements
-
-- A PS Vita with HENkaku/Ensō, taiHEN and VitaShell
-- The Bully Vita port, with its game data in `ux0:data/Bully` (tested with
-  [delon5/bully_vita v1.01](https://github.com/delon5/bully_vita/releases/tag/v1.01-release))
-- A Windows PC with Python 3, on the same network as the Vita
-
 ## Install
 
-1. On the Vita, open VitaShell and press **Select** to start its FTP server. Note the IP address it shows.
-2. On the PC, from this folder:
+You need a PS Vita with HENkaku/Ensō, taiHEN and VitaShell, and the Bully Vita port with its game data in
+`ux0:data/Bully` (tested with [delon5/bully_vita v1.01](https://github.com/delon5/bully_vita/releases/tag/v1.01-release)).
+No PC is needed.
 
-   ```
-   python tools/fetch_scripts.py --vita <vita-ip>
-   python tools/build.py
-   python tools/install.py --vita <vita-ip>
-   ```
+1. Copy [`release/BullyModMenu.vpk`](release/BullyModMenu.vpk) to the Vita and install it with VitaShell.
+2. Close Bully, start **Bully Mod Menu** and press **Cross**.
+3. The first time, press **Cross** again to restart the Vita.
+4. Start Bully, walk a few steps, then hold **D-pad Down**.
 
-   - `fetch_scripts.py` copies the game's original `Scripts.img` / `Scripts.dir` out of your `patch.obb` into
-     `original/`. It reads only those two entries, about 5 MB, over FTP. If you already have `patch.obb` on the
-     PC, you can use `--obb path/to/patch.obb` instead.
-   - `build.py` adds the menu to those scripts and writes the result to `out/`.
-   - `install.py` backs up your saves and `ur0:tai/config.txt` to `backup/`, then uploads the scripts and the
-     overlay plugin. It also adds this section to `ur0:tai/config.txt`:
-
-     ```
-     *BULLY0000
-     ur0:tai/bmoverlay.suprx
-     ```
-
-3. Reboot the Vita once so taiHEN loads the new config.
-4. Start Bully. A small "Bully Modern overlay loaded" box shows during loading. Walk a few steps and the hint
-   "hold D-pad Down for the menu" appears.
+The installer backs up your saves (`ux0:data/Bully/bm_backup`) and `config.txt`, adds the menu to the game's
+scripts, and builds the street grid and the map picture from your own `patch.obb` and `main.obb`. To update, install
+the new VPK and press Cross again.
 
 ## Uninstall
 
+Start **Bully Mod Menu** and press **Triangle**, then restart the Vita.
+
+## Install from a PC instead
+
+With Python 3 on Windows and VitaShell's FTP server on (**Select** in VitaShell):
+
 ```
-python tools/install.py --vita <vita-ip> --uninstall
+python tools/fetch_scripts.py --vita <vita-ip>
+python tools/build.py
+python tools/install.py --vita <vita-ip>
 ```
 
-The uninstaller:
-1. Deletes `ux0:data/Bully/BullyOrig/Scripts/Scripts.img` and `Scripts.dir`.
-2. Removes the `*BULLY0000` section from the config and deletes the plugin.
-3. Leaves your original config on the Vita as `ur0:tai/config.txt.before_bmoverlay`.
+This way also allows two extras:
 
-Reboot afterwards. You can also remove the mod by hand: delete those two script files, then remove the
-`*BULLY0000` section from `ur0:tai/config.txt`.
+- **Longer view distance:** `python tools/view_distance.py original out/objects 1.5` before `install.py`. Buildings,
+  trees and roads show up from 1.5 times as far away. It costs speed, so raise the number with care. To undo it, delete
+  `ux0:data/Bully/BullyOrig/Objects/ide.img` and `ide.dir`.
+- **Brawling Style** (a PC mod that gives Jimmy moves from the other fighters): download it yourself, then
+  `python tools/build.py --brawl path/to/STimeCycle.lur`. A switch appears on the Cheats page; it is off at first.
+
+Both extras are new and have had little testing on a real Vita.
+
+For the map, also put `bmnav.bin` and `bmmap.bin` in `out/`: `tools/build_nav.py` makes the first from your
+`patch.obb`, `tools/build_map.py` the second from a PC copy of the game. The VPK does both without a PC.
+`python tools/install.py --vita <vita-ip> --uninstall` takes everything off again.
 
 ## How it works
 
@@ -96,6 +97,11 @@ Reboot afterwards. You can also remove the mod by hand: delete those two script 
   frame it reads those slots from the game's memory and draws any that start with `BM:`. It finds the slots
   through `libBully.so`, which the port loads at `0x98000000`. It checks the address before reading, so a
   different game build just shows nothing.
+- **Map:** scripts cannot draw, so the menu sends short commands through the same text call: `BM@P` position, `BM@G`
+  waypoint, `BM@L` landmarks, `BM@T` clock and money, and so on. The plugin catches them before they reach a text slot,
+  turns the map with the camera and finds the route over the game's own street grid (`overlay/map.h`).
+- **Getting out of a car:** the game's `PedWarpOutOfCar` only lets go of Jimmy inside the car's body, and the physics
+  then push him through the roof. The menu puts him beside the door in the same frame.
 - **The game's Lua is cut down:** `string` has only `find` (a plain substring search) and `format` (numbers
   only). There's no `sub`, `len`, `gsub` or `upper`, so the menu builds every line with `..` alone.
 - **Unlocks:** the hobo's moves are the hidden missions `1_06_01` to `1_06_17` (see `Config/cht_move.txt` in the
@@ -109,6 +115,7 @@ Reboot afterwards. You can also remove the mod by hand: delete those two script 
   library, and presses its buttons thousands of times.
 - **Plugin:** install the [VitaSDK](https://vitasdk.org) and the taiHEN stubs (`vdpm taihen`), then
   `VITASDK=/path/to/vitasdk sh overlay/build.sh`. A prebuilt copy is in `release/`.
+- **Installer:** `python tools/build.py --lur-only`, then `VITASDK=/path/to/vitasdk sh installer/build.sh`.
 - **vluac:** `tools/vluac.c` is compiled against the Lua 5.0.2 sources, with `tools/num.h` force-included so
   numbers are 32-bit floats like the game's.
 

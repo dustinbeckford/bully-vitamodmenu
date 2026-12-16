@@ -1,9 +1,10 @@
 """Adds the menu to the game's Scripts.img / Scripts.dir.
 
-usage: python tools/build.py [--original original] [--out out] [--luac tools/vluac.exe]
+usage: python tools/build.py [--original original] [--out out] [--luac tools/vluac.exe] [--brawl STimeCycle.lur]
 
 original/  the game's own Scripts.img and Scripts.dir (get them with tools/fetch_scripts.py)
 out/       the patched pair, ready for tools/install.py
+--brawl    adds the PC mod "Brawling Style" from your own download (its STimeCycle.lur) as a switch in the menu
 
 How it works: the game's main script imports SLvesEff once at startup. That entry is pointed at a small boot
 script (menu/boot.lua) that runs the original (kept as SLvesOrg) and then launches the menu (BModMenu).
@@ -19,6 +20,8 @@ def main():
     ap.add_argument('--original', default=os.path.join(ROOT, 'original'))
     ap.add_argument('--out', default=os.path.join(ROOT, 'out'))
     ap.add_argument('--luac', default=os.path.join(ROOT, 'tools', 'vluac.exe'))
+    ap.add_argument('--lur-only', action='store_true', help='only compile the two scripts into installer/build/')
+    ap.add_argument('--brawl', help='STimeCycle.lur of the Brawling Style mod')
     a = ap.parse_args()
 
     tmp = tempfile.mkdtemp()
@@ -29,10 +32,25 @@ def main():
 
     def comp(p):
         o = os.path.join(tmp, os.path.basename(p) + 'c')
-        subprocess.check_call([a.luac, p, o])
+        # run from the file's own folder: the compiler stores the name it is given inside the script
+        subprocess.check_call([os.path.abspath(a.luac), os.path.basename(p), o], cwd=os.path.dirname(os.path.abspath(p)))
         return open(o, 'rb').read()
-    menu, boot = comp(full), comp(os.path.join(menu_dir, 'boot.lua'))
+    boot_src = os.path.join(menu_dir, 'boot.lua')
+    if a.brawl:
+        mod = open(a.brawl, 'rb').read()
+        assert mod[:4] == b'\x1bLua' and b'FrontPedIsHitByPlayer' in mod, 'this is not the Brawling Style script'
+        text = open(boot_src).read() + 'LaunchScript("BMFight.lua")\n'
+        boot_src = os.path.join(tmp, 'boot.lua')
+        open(boot_src, 'w', newline='\n').write(text)
+    menu, boot = comp(full), comp(boot_src)
     assert len(menu) < 100000
+    if a.lur_only:
+        b = os.path.join(ROOT, 'installer', 'build')
+        os.makedirs(b, exist_ok=True)
+        open(os.path.join(b, 'BModMenu.lur'), 'wb').write(menu)
+        open(os.path.join(b, 'boot.lur'), 'wb').write(boot)
+        print('compiled into', b)
+        return
 
     d = bytearray(open(os.path.join(a.original, 'Scripts.dir'), 'rb').read())
     im = bytearray(open(os.path.join(a.original, 'Scripts.img'), 'rb').read())
@@ -49,6 +67,9 @@ def main():
     d += d[k:k + 8] + b'SLvesOrg.lur'.ljust(24, b'\0')   # the original script under a new name
     d[k:k + 8] = struct.pack('<II', *add(boot))           # its old name now starts the menu as well
     d += struct.pack('<II', *add(menu)) + b'BModMenu.lur'.ljust(24, b'\0')
+    if a.brawl:
+        d += struct.pack('<II', *add(mod)) + b'BMBrawl.lur'.ljust(24, b'\0')
+        d += struct.pack('<II', *add(comp(os.path.join(menu_dir, 'fight.lua')))) + b'BMFight.lur'.ljust(24, b'\0')
 
     os.makedirs(a.out, exist_ok=True)
     open(os.path.join(a.out, 'Scripts.dir'), 'wb').write(d)

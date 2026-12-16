@@ -1,0 +1,15 @@
+# pushing a tag such as v1.1 publishes a release with the files in release/
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh release create "$GITHUB_REF_NAME" release/BullyModMenu.vpk release/bmoverlay.suprx --title "Bully Vita Mod Menu ${GITHUB_REF_NAME#v}" --notes-file CHANGES.md
+        env:
+          GH_TOKEN: ${{ github.token }}

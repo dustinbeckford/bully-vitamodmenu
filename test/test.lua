@@ -10,7 +10,11 @@ Wait=function(n) coroutine.yield(n) end
 SLOTS={}
 local function vis() local t={} for i=1,5 do local x=SLOTS[i] if x and x.e>=T then table.insert(t,ssub(x.s,4)) end end if table.getn(t)==0 then return nil end return table.concat(t,'|') end
 TextClear=function() SLOTS={} end
-TextPrintString=function(s,d,st) assert(st==0,'style') assert(ssub(s,1,3)=='BM:','marker') assert(slen(s)<=255,'too long '..slen(s))
+CMD={} LAST={}
+TextPrintString=function(s,d,st) assert(st==0,'style')
+ if ssub(s,1,3)=='BM@' then -- a command for the plugin: numbers must be plain whole numbers
+  local op=ssub(s,4,4) LAST[op]=s if op~='P' and op~='T' then table.insert(CMD,ssub(s,4)) end
+  if op~='T' then assert(not sfind(s,'[^%d%- ]',5),'bad number in '..s) end return end assert(ssub(s,1,3)=='BM:','marker') assert(slen(s)<=255,'too long '..slen(s))
  for i=1,5 do if not SLOTS[i] then SLOTS[i]={s=s,e=T+d*1000} return end end error('no free slot') end
 GetStickValue=function(b,p) if PAD[b] then return 1 end return 0 end
 SystemIsReady=function() return true end AreaIsLoading=function() return false end IsInTitleMenu=function() return false end GetCutsceneRunning=function() return 0 end
@@ -58,26 +62,98 @@ run(3500) assert(not SCREEN) for i=1,60 do W.x=W.x+0.1 run(33) end show('boot') 
 PAD[D]=true run(300) PAD[D]=nil run(100) assert(W.ctl==1,'short press opened it')
 open() assert(SCREEN and sfind(SCREEN,'>')) assert(W.ctl==0) show('open') 
 press(X) show('travel') press(X) press(D) show('academy') press(X) run(1500) assert(W.ctl==1) assert(math.abs(W.x-271.2)<.01)
-open() press(D) press(X) show('weapons') press(D) press(X) run(500) assert(W.wep==303) press(O)
-press(D) press(X) press(D) press(D) press(D) press(X) run(1500) assert(W.car) assert(W.ctl==1)
-open() press(D) press(D) press(D) press(X) for i=1,5 do press(X) press(D) end show('cheats') run(1000)
+open() press(D) press(D) press(X) show('weapons') press(D) press(X) run(500) assert(W.wep==303) press(O)
+press(D) press(X) for i=1,5 do press(D) end press(X) run(1500) assert(W.car) assert(W.ctl==1)
+open() for i=1,4 do press(D) end press(X) for i=1,5 do press(X) press(D) end show('cheats') run(1000)
 assert(W.hp==200 and W.pp==0 and W.inv) EHP=40 run(400) assert(EHP==0)
 W.am=2 run(1200) assert(W.am==50)
 press(U) show('wrap') press(O) press(D) press(X) press(U) press(U) press(X) run(6000) show('clothes') local n=0 for _ in pairs(W.cl) do n=n+1 end print('clothes',n)
 press(O) press(D) press(X) press(X) assert(W.h==11) for i=1,5 do press(D) end press(X) assert(W.frz) show('time') press(O) press(O) assert(W.ctl==1)
 W.mission=true open() press(X) press(X) press(X) run(200) show('mission block') W.mission=false for i=1,5 do press(O) end assert(W.ctl==1)
 -- money multiplier x2, then earning $5
-open() for i=1,4 do press(D) end press(X) press(X) assert(SCREEN and sfind(SCREEN,'x2'),SCREEN) press(O) press(O)
+open() for i=1,5 do press(D) end press(X) press(X) assert(SCREEN and sfind(SCREEN,'x2'),SCREEN) press(O) press(O)
 run(500) W.money=W.money+500 run(300) assert(W.money==1500,'money '..W.money) print('money ok',W.money)
 -- the menu's own gift is not multiplied
-local before=W.money open() for i=1,4 do press(D) end press(X) press(D) press(X) run(1500) assert(W.money==before+10000,'gift '..W.money) press(O) press(O)
+local before=W.money open() for i=1,5 do press(D) end press(X) press(D) press(X) run(1500) assert(W.money==before+10000,'gift '..W.money) press(O) press(O)
 -- hobo moves
-open() for i=1,4 do press(D) end press(X) press(D) press(D) press(D) press(X) assert(DONE['1_06_17'] and DONE['1_06_01'] and not DONE['C_Wrestling_1']) show('unlocks') press(O) press(O)
--- Triangle: a police SUV (model 295) is close, a bike (273) is closer
-local TRI=9 CARS_NEAR={50,51} local oldPos=VehicleGetPosXYZ VehicleGetPosXYZ=function(v) if v==51 then return W.x+1,W.y,W.z end return W.x+3,W.y,W.z end W.car=false PedWarpIntoCar=function(p,v) W.car=v L('in car '..v) end
-PAD[TRI]=true run(60) PAD[TRI]=nil run(600) assert(W.car==50,'should enter the car, got '..tostring(W.car))
-PAD[TRI]=true run(60) PAD[TRI]=nil run(600) assert(not W.car,'should get out')
-CARS_NEAR=nil VehicleGetPosXYZ=oldPos print('triangle ok')
+open() for i=1,5 do press(D) end press(X) press(D) press(D) press(D) press(X) assert(DONE['1_06_17'] and DONE['1_06_01'] and not DONE['C_Wrestling_1']) show('unlocks') press(O) press(O)
+-- Triangle: a police SUV (model 295) is close, a bike (273) is closer; nobody is in it
+-- people and cars have real places here, so the test sees where everybody ends up
+W.z0=W.z local TRI,H=9,0.9 local oldPos,oldXYZ,oldHead=VehicleGetPosXYZ,PlayerGetPosXYZ,PedGetHeading
+local CAR={x=W.x+3,y=W.y,z=W.z+0.4} local COP={x=0,y=0,z=0} local node={} local alive,grabs=true,true
+local function pos(p) if p==0 then return W end assert(p==5,'ped '..tostring(p)) return COP end
+VehicleGetPosXYZ=function(v) assert(v==50 or v==51) if v==51 then return W.x+1,W.y,W.z end return CAR.x,CAR.y,CAR.z end
+PlayerGetPosXYZ=function() if W.car then return CAR.x,CAR.y,CAR.z end return W.x,W.y,W.z end
+PedGetPosXYZ=function(p) if p==0 then return PlayerGetPosXYZ() end return COP.x,COP.y,COP.z end
+local driverIn,anim=false,true
+PedGetHeading=function(p) if (p==0 and W.car) or (p==5 and driverIn) then return H end return 0 end
+PedSetPosXYZ=function(p,x,y,z) assert(type(z)=='number') local q=pos(p) assert(z>W.z0-0.1 and z<W.z0+0.3,'put at height '..z) q.x,q.y,q.z=x,y,W.z0 L('put '..p) end
+PedMoveToXYZ=function(p,how,x,y,z) if anim then PedSetPosXYZ(p,x,y,z) end L('walks '..p) end
+PedFaceHeading=function(p,d) assert(d>=0 and d<=360) end PedSetGrappleTarget=function() end
+PedSetActionNode=function(p,n,f) assert(type(n)=='string' and type(f)=='string') L('node '..p..' '..n) node[p]=n
+ if sfind(n,'GrappleAttempt',1,true) and grabs then node[5]='/Global/Actions/Grapples/Front/Grapples/Hold_Idle/RCV' end
+ if sfind(n,'PushFwd',1,true) then node[5]='/Global/HitTree/Standing/PostHit/BellyUp/On_Ground' end end
+PedIsPlaying=function(p,n) return node[p] and sfind(node[p],n,1,true)==1 end
+PedIsValid=function(p) return p==5 and alive or p==0 end
+W.car=false CARS_NEAR={50,51} VehicleIsValid=function(v) return v==50 or v==51 end
+PedWarpIntoCar=function(p,v) assert(p==0) assert(not driverIn,'warped onto the driver') W.car=v L('warp in '..v) end
+PedIsInVehicle=function(p,v) if p==0 then return W.car==v end return driverIn and v==50 end VehicleFromDriver=function(p) return W.car or nil end
+local function seat(p) local q=pos(p) q.x,q.y,q.z=CAR.x-math.cos(H)*0.4,CAR.y-math.sin(H)*0.4,CAR.z if p==0 then W.car=false else driverIn=false end end
+PedWarpOutOfCar=function(p) L('warp out '..p) seat(p) end -- as in the game: he stays where the seat is
+PedEnterVehicle=function(p,v) assert(not driverIn,'got in on top of the driver') if anim then W.car=v end L('walk in '..v) end
+PedExitVehicle=function(p) L('walk out '..p) if anim then seat(p) end end
+PedClearObjectives=function(p) assert(p==0) L('clear') end PedIsInAnyVehicle=function(p) return p==5 and driverIn end
+VehicleStop=function(v) assert(v==50) end VehicleEnableEngine=function(v,on) L('engine '..tostring(on)) end
+PedAttackPlayer=function(p) L('attacks '..p) end PedFlee=function(p) L('flees '..p) end
+TARGET=-1 PedGetTargetPed=function() return TARGET end FIGHT=false PedIsInCombat=function() return FIGHT end
+local function tap(hold) LOG={} CMD={} node={} PAD[TRI]=true run(hold or 60) PAD[TRI]=nil run(9000) return table.concat(LOG,' | ')..' || '..table.concat(CMD,' | ') end
+local function has(s,...) for i=1,arg.n do assert(sfind(s,arg[i],1,true),'no "'..arg[i]..'" in: '..s) end end
+-- on the ground at the driver's side, outside the car's body
+local function beside(p,what) local q=pos(p) local dx,dy=q.x-CAR.x,q.y-CAR.y local side=dx*math.cos(H)+dy*math.sin(H) local along=dy*math.cos(H)-dx*math.sin(H)
+ assert(side<-1.6 and side>-2.6 and math.abs(along)<1,what..': side '..side..' along '..along) assert(math.abs(q.z-6.4)<0.3 or math.abs(q.z-W.z0)<0.3,what..' height '..q.z) end
+local r=tap() assert(W.car==50) has(r,'walk in 50','D 50 2 100','D 50 2 0','X 50') assert(not sfind(r,'warp'))
+r=tap() assert(not W.car) has(r,'walk out 0') beside(0,'out')
+-- a cop is driving: he is pulled out, held, pushed over, and comes after Jimmy
+W.pp=0 driverIn=true r=tap() assert(W.car==50 and not driverIn) has(r,'walks 0','warp out 5','GrappleAttempt','PushFwd','node 0 /Global/Player','walk in 50','attacks 5','engine false','engine true','D 50 2 100') assert(W.pp==0,'never wanted is on')
+beside(5,'cop') assert(W.ctl==1 and not sfind(r,'BounceLegs',1,true)) tap()
+-- the grab does not work (no room, for example): he goes down all the same
+grabs=false driverIn=true r=tap() assert(W.car==50) has(r,'GrappleAttempt','node 5 /Global/HitTree/Standing/PostHit/BellyUp/OnGroundBounce') assert(not sfind(r,'PushFwd',1,true) and W.ctl==1) tap() grabs=true
+-- an ordinary driver runs, or now and then hits back
+local oldModel=VehicleGetModelId VehicleGetModelId=function(v) return ({[50]=286,[51]=273})[v] end
+local ran,fought=0,0 for i=1,24 do driverIn=true r=tap() assert(W.car==50 and W.ctl==1) if sfind(r,'flees 5',1,true) then ran=ran+1 else has(r,'attacks 5') fought=fought+1 end tap() assert(not W.car) beside(0,'out again') end
+print('drivers: ran',ran,'fought',fought) assert(ran>fought and fought>0)
+-- the driver vanishes just then
+alive=true driverIn=true local wo=PedWarpOutOfCar PedWarpOutOfCar=function(p) wo(p) if p==5 then alive=false end end r=tap() assert(W.car==50 and W.ctl==1) PedWarpOutOfCar=wo alive=true tap()
+-- nobody reacts to the game's own commands: everyone is moved by hand, twice with waiting, then at once
+anim=false driverIn=true r=tap() assert(W.car==50) has(r,'warp out 5','clear','warp in 50') beside(5,'by hand') r=tap() assert(not W.car) has(r,'warp out 0','put 0') beside(0,'out by hand')
+tap() tap() r=tap() assert(W.car==50 and not sfind(r,'walk in'),r) tap() assert(not W.car) beside(0,'out at once') anim=true
+-- holding Triangle only works the door
+r=tap(900) assert(not W.car) has(r,'O 50')
+-- someone right in front of Jimmy: leave Triangle to the game
+COP.x,COP.y,COP.z=W.x+1,W.y,W.z TARGET=5 r=tap() assert(not W.car and not sfind(r,'warp')) TARGET=-1
+-- not during missions, and not with no car about
+W.mission=true tap() assert(not W.car) W.mission=false CARS_NEAR=nil tap() assert(not W.car) CARS_NEAR={50,51}
+-- pulled out of a parked car by somebody who is fighting Jimmy; not by a bystander, not in a mission, not while driving
+local function wait(ms) LOG={} node={} run(ms) return table.concat(LOG,' | ') end
+local function near() COP.x,COP.y,COP.z=CAR.x-3,CAR.y,W.z0 end
+PedFindInAreaXYZ=function() return true,0,5 end run(50000) near() W.car=50 TARGET=0
+assert(not sfind(wait(15000),'warp out',1,true),'bystander') FIGHT=true W.mission=true assert(not sfind(wait(5000),'warp out',1,true),'mission') W.mission=false
+local px=CAR.x for i=1,40 do CAR.x=CAR.x+1 near() assert(not sfind(wait(330),'warp out',1,true),'driving') end
+r=wait(6000) has(r,'walks 5','warp out 0','Shove','node 0 /Global/HitTree/Standing/PostHit/BellyUp/OnGroundBounce','attacks 5') assert(not W.car and W.ctl==1) beside(0,'dragged out') beside(5,'attacker')
+-- driving off in time
+run(12000) near() W.car=50 anim=false for i=1,60 do run(100) if sfind(table.concat(LOG,'|'),'walks 5',1,true) and i>1 then break end end LOG={} CAR.x=CAR.x+6 r=wait(3000) assert(W.car==50 and W.ctl==1 and not sfind(r,'warp out',1,true)) anim=true
+-- switched off in the menu
+W.car=false FIGHT=false TARGET=-1 CAR.x=px
+VehicleGetPosXYZ,PlayerGetPosXYZ,PedGetHeading=oldPos,oldXYZ,oldHead VehicleGetModelId=oldModel CARS_NEAR=nil print('triangle ok')
+-- HUD and map
+W.area=0 W.h=0 W.money=5 run(400) W.money=12305 -- (the x2 multiplier from above is still on)
+run(400) assert(W.money==24605) print(LAST.T,LAST.P) assert(LAST.T=='BM@T 12:00 AM  $246.05',LAST.T)
+assert(LAST.P=='BM@P '..math.floor(W.x*10+.5)..' '..math.floor(W.y*10+.5)..' 0 1000 85',LAST.P)
+W.area=14 run(400) has(LAST.P,' 0 1000 0') W.area=0
+CMD={} open() press(D) press(X) press(X) press(X) press(O) press(O) press(O) run(400) print(CMD[1],LAST.T) has(CMD[1],'G ') has(LAST.T,'m')
+local _,_,gx,gy=sfind(CMD[1],'G (%-?%d+) (%-?%d+)') CMD={} W.x,W.y=tonumber(gx)/10,tonumber(gy)/10 run(400) assert(CMD[1]=='G','no arrival') assert(sfind(SCREEN,'arrived'))
+run(21000) local pts=0 for _,c in ipairs(CMD) do if ssub(c,1,2)=='L ' then local _,k=sgsub(c,'%d+','') pts=pts+k/2 end end print('landmarks sent',pts) assert(pts>20 and pts<=64)
+print('map ok')
 -- every page, every entry runs
 for i=1,14 do press(O) if W.ctl==1 then break end end
 math.randomseed(5) open() for i=1,6000 do if W.ctl==1 then open() end press(math.random(0,9)>7 and O or ({U,D,LF,R,X,X})[math.random(1,6)]) if math.random(1,40)==1 then W.z=W.z+1 end end

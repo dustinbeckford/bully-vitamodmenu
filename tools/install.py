@@ -6,6 +6,8 @@ usage:
 
 What it changes on the Vita:
   ux0:data/Bully/BullyOrig/Scripts/Scripts.img, Scripts.dir   the patched scripts (loose files win over patch.obb)
+  ux0:data/Bully/bmnav.bin, bmmap.bin                         street grid and map picture, if they are in out/
+  ux0:data/Bully/BullyOrig/Objects/ide.img, ide.dir           longer view distance, if out/objects/ is there
   ur0:tai/bmoverlay.suprx                                     the overlay plugin that draws the menu
   ur0:tai/config.txt                                          gets a "*BULLY0000" section that loads it for Bully only
 Before anything is written, your saves and taiHEN config are copied to backup/ on this computer, and the
@@ -16,6 +18,7 @@ import argparse, ftplib, io, os, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = '/ux0:/data/Bully'
 SCRIPTS = DATA + '/BullyOrig/Scripts'
+OBJECTS = DATA + '/BullyOrig/Objects'
 TAI = '/ur0:/tai'
 PLUGIN = 'bmoverlay.suprx'
 LINE = 'ur0:tai/' + PLUGIN
@@ -97,6 +100,12 @@ def install(v, a):
     if v.ls(SCRIPTS) is None: v.step('mkdir Scripts', lambda f: f.mkd(SCRIPTS))
     for n in ('Scripts.img', 'Scripts.dir'):
         v.put(SCRIPTS, n, open(os.path.join(a.out, n), 'rb').read())
+    for n in ('bmnav.bin', 'bmmap.bin'):
+        if os.path.exists(os.path.join(a.out, n)): v.put(DATA, n, open(os.path.join(a.out, n), 'rb').read())
+        else: print('no out/%s: the map will %s' % (n, 'not be shown' if n == 'bmnav.bin' else 'show the streets only'))
+    if os.path.exists(os.path.join(a.out, 'objects', 'ide.img')):
+        if v.ls(OBJECTS) is None: v.step('mkdir Objects', lambda f: f.mkd(OBJECTS))
+        for n in ('ide.img', 'ide.dir'): v.put(OBJECTS, n, open(os.path.join(a.out, 'objects', n), 'rb').read())
     v.put(TAI, PLUGIN, open(a.plugin, 'rb').read())
     cfg = v.get(TAI, 'config.txt')
     if LINE.encode() in cfg:
@@ -118,6 +127,10 @@ def uninstall(v, a):
     if v.ls(SCRIPTS) == []:
         try: v.step('remove folder', lambda f: f.rmd(SCRIPTS))
         except ftplib.error_perm: pass
+    for n in ('bmnav.bin', 'bmmap.bin'):
+        if n in names(v.ls(DATA)): v.delete(DATA, n)
+    if 'ide.img' in names(v.ls(OBJECTS)) and os.path.exists(os.path.join(a.out, 'objects', 'ide.img')):  # only if it came from here
+        for n in ('ide.img', 'ide.dir'): v.delete(OBJECTS, n)
     cfg = v.get(TAI, 'config.txt'); new = without_section(cfg)
     if new != cfg: v.put(TAI, 'config.txt', new)
     if PLUGIN in names(v.ls(TAI)): v.delete(TAI, PLUGIN)
