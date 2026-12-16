@@ -4,7 +4,7 @@
 local UP, DOWN, LEFT, RIGHT, CROSS, CIRCLE, TRIANGLE = 2, 3, 0, 1, 7, 8, 9
 local OPEN_MS, ROWS = 600, 6
 local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
-	map = true, info = true, anim = true, drag = true}
+	map = false, info = false, anim = true, drag = true}
 local open, stack, cursor, toastText, toastT = false, {}, 1, nil, 0
 local job, dirty, drawn = nil, true, 0
 local held, rep = {}, {}
@@ -42,8 +42,14 @@ local function show(lines, secs)
 end
 local function say(s, secs) show({"#" .. s}, secs) end
 
+-- For calls made every frame. try() and yes() build a table each time ("..." in Lua 5.0), and the game stands still
+-- while such leftovers are cleared up; this does not. Only for functions without arguments.
+local function is(f)
+	local ok, v = pcall(f)
+	return ok and v and v ~= 0
+end
 local function ready()
-	if not yes(SystemIsReady) or yes(AreaIsLoading) or yes(IsInTitleMenu) or yes(GetCutsceneRunning) then return false end
+	if not is(SystemIsReady) or is(AreaIsLoading) or is(IsInTitleMenu) or is(GetCutsceneRunning) then return false end
 	local hp = PlayerGetHealth()
 	return hp and hp > 0
 end
@@ -55,7 +61,7 @@ end
 -- ============================================================ buttons
 -- IsButtonPressed only reports new presses in this version of the game, so the live state is read instead
 local function down(b)
-	local ok, v = try(GetStickValue, b, 0)
+	local ok, v = pcall(GetStickValue, b, 0)
 	return ok and type(v) == "number" and v > 0.5
 end
 local function hit(b, now, rpt) -- true once per press, then repeating if rpt
@@ -265,7 +271,7 @@ local function endJump()
 	end
 end
 local function superJump(now)
-	if not S.jump or yes(PlayerIsInAnyVehicle) then endJump() C.z = nil return end
+	if not S.jump or is(PlayerIsInAnyVehicle) then endJump() C.z = nil return end
 	local _, _, z = PlayerGetPosXYZ()
 	local dt = now - C.t
 	if C.z and dt > 0 and dt < 250 then
@@ -341,7 +347,8 @@ end
 
 -- ============================================================ HUD and street map
 -- "BM@..." texts are commands for the bmoverlay plugin (see overlay/main.c); they never show up as text.
--- The plugin draws the map and finds the route; the position has to be sent every frame.
+-- The plugin draws the map and finds the route. Nothing is sent while there is nothing to show: the game has its own
+-- round map, so this one only comes up with a waypoint (or when it is switched on for good).
 local function send(s) try(TextPrintString, "BM@" .. s, 0.1, 0) end
 local N = {t = 0}
 local function whole(v) return math.floor(v + 0.5) end
@@ -390,12 +397,19 @@ local function statusLine(x, y, outdoors)
 	end
 	return s
 end
-local function hud(now)
+-- fast: every frame, for jobs that move car doors (the plugin moves them a step with every position)
+local function hud(now, fast)
+	local busy = fast or now < (N.busy or 0)
+	if not busy then
+		if not (S.map or S.info or N.name) then return end
+		if N.p and now < N.p and N.p - now < 1000 then return end
+		N.p = now + 60
+	end
 	local x, y = PlayerGetPosXYZ()
 	local outdoors = AreaGetVisible() == 0
 	if now < N.t - 1000 or now >= N.t then -- a few times a second is enough for the rest
 		if not N.sent or now - N.sent > 20000 or now < N.sent then N.sent = now sendLandmarks() if N.name then setGoal(N.name, N.x, N.y) end end
-		N.t = now + 300
+		N.t = now + 500
 		if N.name and outdoors and math.abs(N.x - x) < 7 and math.abs(N.y - y) < 7 then
 			notify("You have arrived: " .. N.name)
 			setGoal()
@@ -403,9 +417,9 @@ local function hud(now)
 		send("T " .. statusLine(x, y, outdoors))
 	end
 	local h, range = PedGetHeading(me), 0
-	if S.map and outdoors then
+	if (S.map or N.name) and outdoors then
 		range = 85
-		if yes(PlayerIsInAnyVehicle) then range = 130 end
+		if is(PlayerIsInAnyVehicle) then range = 130 end
 	end
 	send("P " .. whole(x * 10) .. " " .. whole(y * 10) .. " " .. whole(math.sin(h) * 1000) .. " " .. whole(math.cos(h) * 1000) .. " " .. range)
 end
@@ -413,7 +427,7 @@ end
 local function pause(ms, done)
 	local t = GetTimer()
 	while GetTimer() - t < ms do
-		pcall(hud, GetTimer())
+		pcall(hud, GetTimer(), true)
 		Wait(0)
 		if done then
 			local ok, v = pcall(done)
@@ -463,7 +477,7 @@ end
 page("travel", "FAST TRAVEL", districts)
 local mapItems = {
 	{"Clear waypoint", function() setGoal() notify("Waypoint cleared") end, function() return N.name or "none" end},
-	toggle("Street map", "map"), toggle("Clock and money", "info", function() N.t = 0 end),
+	toggle("Always show map", "map"), toggle("Clock and money", "info", function() N.t = 0 end),
 }
 for i, g in ipairs(LANDMARKS) do
 	table.insert(mapItems, i, link("To: " .. g.title, "goal" .. i))
@@ -527,7 +541,8 @@ end, function() return "x" .. S.money end}
 local M = {last = nil, skip = 0}
 local function gift(cents) M.skip = GetTimer() + 600 PlayerAddMoney(cents, false) end
 local function moneyMult(now)
-	local ok, m = try(PlayerGetMoney)
+	if S.money <= 1 then M.last = nil return end
+	local ok, m = pcall(PlayerGetMoney)
 	-- not checked for a while (loading, a save being loaded): start over rather than multiply the jump
 	if not ok or type(m) ~= "number" or now - (M.t or 0) > 1000 then M.last = nil end
 	M.t = now
@@ -810,7 +825,11 @@ local function triangleCars(now)
 			if not T.inVeh and not grabbing() then T.veh = nearestCar(5) end
 		elseif not T.used and now - T.at > 600 then
 			T.used = true
-			if T.veh and not yes(PlayerIsInAnyVehicle) then send("O " .. T.veh) end
+			if T.veh and not yes(PlayerIsInAnyVehicle) then
+				N.busy = now + 1200        -- long enough for the door to swing
+				hud(now)                   -- the plugin needs to know where Jimmy stands
+				send("O " .. T.veh)
+			end
 		end
 	elseif T.held then
 		T.held = false
@@ -913,7 +932,7 @@ page("time", "TIME AND WEATHER", {
 local downSince
 local H = {walk = 0}
 local function frame(now)
-	local ok, id = try(PlayerGetPedIndex)
+	local ok, id = pcall(PlayerGetPedIndex)
 	if ok and id then me = id end
 	if toastText and now - toastT > 2500 then toastText, dirty = nil, true end
 	if not ready() then

@@ -5,7 +5,7 @@ set -e
 : "${VITASDK:?set VITASDK to your VitaSDK folder}"
 export PATH="$VITASDK/bin:$PATH"
 cd "$(dirname "$0")"
-arm-vita-eabi-gcc -Os -std=gnu17 -Wall -Wno-attribute-alias -Wl,-q -nostartfiles -nostdlib -fno-builtin \
+arm-vita-eabi-gcc -O2 -std=gnu17 -Wall -Wno-attribute-alias -Wl,-q -nostartfiles -nostdlib -fno-builtin \
   -o bmoverlay.elf main.c -ltaihen_stub -lSceDisplay_stub -lSceSysmem_stub -lSceIofilemgr_stub -lSceLibKernel_stub -lgcc
 vita-elf-create -e exports.yml bmoverlay.elf bmoverlay.velf
 vita-make-fself -c bmoverlay.velf bmoverlay.suprx

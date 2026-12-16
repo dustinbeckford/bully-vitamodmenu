@@ -147,12 +147,16 @@ W.car=false FIGHT=false TARGET=-1 CAR.x=px
 VehicleGetPosXYZ,PlayerGetPosXYZ,PedGetHeading=oldPos,oldXYZ,oldHead VehicleGetModelId=oldModel CARS_NEAR=nil print('triangle ok')
 -- HUD and map
 W.area=0 W.h=0 W.money=5 run(400) W.money=12305 -- (the x2 multiplier from above is still on)
-run(400) assert(W.money==24605) print(LAST.T,LAST.P) assert(LAST.T=='BM@T 12:00 AM  $246.05',LAST.T)
+run(400) assert(W.money==24605)
+LAST.P,LAST.T=nil,nil run(3000) assert(not LAST.P and not LAST.T,'something sent with nothing to show')
+open() press(D) press(X) press(U) press(X) press(U) press(X) press(O) press(O) run(600) -- both switched on
+print(LAST.T,LAST.P) assert(LAST.T=='BM@T 12:00 AM  $246.05',LAST.T)
 assert(LAST.P=='BM@P '..math.floor(W.x*10+.5)..' '..math.floor(W.y*10+.5)..' 0 1000 85',LAST.P)
 W.area=14 run(400) has(LAST.P,' 0 1000 0') W.area=0
-CMD={} open() press(D) press(X) press(X) press(X) press(O) press(O) press(O) run(400) print(CMD[1],LAST.T) has(CMD[1],'G ') has(LAST.T,'m')
-local _,_,gx,gy=sfind(CMD[1],'G (%-?%d+) (%-?%d+)') CMD={} W.x,W.y=tonumber(gx)/10,tonumber(gy)/10 run(400) assert(CMD[1]=='G','no arrival') assert(sfind(SCREEN,'arrived'))
-run(21000) local pts=0 for _,c in ipairs(CMD) do if ssub(c,1,2)=='L ' then local _,k=sgsub(c,'%d+','') pts=pts+k/2 end end print('landmarks sent',pts) assert(pts>20 and pts<=64)
+open() press(D) press(X) press(U) press(X) press(U) press(X) press(O) press(O) run(600) LAST.P=nil run(600) assert(not LAST.P) -- both off again
+CMD={} open() press(D) press(X) press(X) press(X) press(O) press(O) press(O) run(700) print(CMD[1],LAST.T,LAST.P) has(CMD[1],'G ') has(LAST.T,'m') has(LAST.P,' 85') -- the map comes up with the waypoint
+local _,_,gx,gy=sfind(CMD[1],'G (%-?%d+) (%-?%d+)') CMD={} W.x,W.y=tonumber(gx)/10,tonumber(gy)/10 run(700) assert(CMD[1]=='G','no arrival') assert(sfind(SCREEN,'arrived'))
+open() press(D) press(X) press(U) press(U) press(X) press(O) press(O) CMD={} run(41000) local pts=0 for _,c in ipairs(CMD) do if ssub(c,1,2)=='L ' then local _,k=sgsub(c,'%d+','') pts=pts+k/2 end end print('landmarks sent',pts) assert(pts>20 and pts<=192)
 print('map ok')
 -- every page, every entry runs
 for i=1,14 do press(O) if W.ctl==1 then break end end
