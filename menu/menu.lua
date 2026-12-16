@@ -131,8 +131,10 @@ local WEAPONS = {
 	{"Sledgehammer", 324, 1}, {"Water Pipe", 342, 1}, {"Umbrella", 404, 1}, {"Devil Fork", 409, 1},
 	{"Pinky Wand", 410, 1}, {"Dead Rat", 346, 10}, {"Banana", 358, 10}, {"Kick Me Sign", 372, 5},
 }
+-- everything Jimmy can store, rubber band ball (325) and skateboard (437) included. Bats, sticks and the like can
+-- only be held: the game drops them for the next weapon. Snowballs, kick me signs etc. are not known to be storable.
 local KEEP = {{303, 50}, {306, 50}, {305, 30}, {396, 30}, {307, 20}, {301, 20}, {349, 10}, {309, 20},
-	{394, 10}, {312, 30}, {321, 1}, {328, 1}}
+	{394, 10}, {312, 30}, {321, 1}, {328, 1}, {325, 1}, {437, 1}}
 local AMMO = {}
 for _, w in ipairs(WEAPONS) do if w[3] > 1 then AMMO[w[2]] = w[3] end end
 
@@ -145,11 +147,14 @@ local function giveWeapon(w)
 	end
 end
 local function allWeapons()
+	local have, all = 0, table.getn(KEEP)
 	for _, w in ipairs(KEEP) do
 		if not yes(PlayerHasWeapon, w[1]) then try(GiveWeaponToPlayer, w[1], false) end
 		if w[2] > 1 then try(GiveAmmoToPlayer, w[1], w[2], false) end
+		if yes(PlayerHasWeapon, w[1]) then have = have + 1 end
 	end
-	notify("All weapons added, ammo filled")
+	if have == all then notify("All " .. all .. " storable weapons added, ammo filled")
+	else notify("Got " .. have .. " of " .. all .. " storable weapons") end
 end
 
 -- ============================================================ clothes

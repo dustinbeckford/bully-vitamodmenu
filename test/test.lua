@@ -62,7 +62,13 @@ run(3500) assert(not SCREEN) for i=1,60 do W.x=W.x+0.1 run(33) end show('boot') 
 PAD[D]=true run(300) PAD[D]=nil run(100) assert(W.ctl==1,'short press opened it')
 open() assert(SCREEN and sfind(SCREEN,'>')) assert(W.ctl==0) show('open') 
 press(X) show('travel') press(X) press(D) show('academy') press(X) run(1500) assert(W.ctl==1) assert(math.abs(W.x-271.2)<.01)
-open() press(D) press(D) press(X) show('weapons') press(D) press(X) run(500) assert(W.wep==303) press(O)
+open() press(D) press(D) press(X) show('weapons')
+-- "Give all": everything that can be stored, and an honest count when the game refuses one
+do local give=GiveWeaponToPlayer GiveWeaponToPlayer=function(w) if w~=437 then give(w) end end
+ press(X) assert(sfind(SCREEN,'Got 13 of 14',1,true),SCREEN) GiveWeaponToPlayer=give
+ press(X) assert(sfind(SCREEN,'All 14 storable',1,true),SCREEN) local n=0 for _ in pairs(W.owned) do n=n+1 end
+ assert(n==14 and W.owned[325] and W.owned[437] and not W.owned[300]) print('give all ok',n) end
+press(D) press(X) run(500) assert(W.wep==303) press(O)
 press(D) press(X) for i=1,5 do press(D) end press(X) run(1500) assert(W.car) assert(W.ctl==1)
 open() for i=1,4 do press(D) end press(X) for i=1,5 do press(X) press(D) end show('cheats') run(1000)
 assert(W.hp==200 and W.pp==0 and W.inv) EHP=40 run(400) assert(EHP==0)
