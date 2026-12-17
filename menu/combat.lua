@@ -286,6 +286,8 @@ end
 -- stick: F.flick = when it was pushed out of the middle (not towards Jimmy), F.sy F.sx = where it is. Up is positive.
 local function readStick(now)
 	local x, y = stick(16), stick(17)
+	local side = E.side and E.side() -- the camera looks from the side: towards the opponent is right (1) or left (-1)
+	if side then x, y = y * side, -x * side end
 	local out = x * x + y * y
 	if out < 0.09 then F.centre = true
 	elseif out > 0.3 and F.centre then
@@ -363,6 +365,7 @@ local function choose(st, p, now, heavy, press)
 	end
 	if p and E.onGround(p) and not press.script then F.step = 0 return st.ground end
 	local mv, id = nil, nil
+	if press.mv then F.step, F.keys = 0, "" return press.mv, nil, press.id end
 	if press.id then
 		F.step, F.keys = 0, ""
 		if press.id == "heavy" then return st.heavy, nil, "heavy" end
@@ -383,6 +386,10 @@ local function choose(st, p, now, heavy, press)
 	return st.light[F.step]
 end
 local function node(mv) try(PedSetActionNode, E.me(), "/Global/" .. mv[1] .. (mv[4] or "/Offense/") .. mv[2], "Act/Anim/" .. mv[1] .. ".act") end
+local function shield(now, ms) -- what hits Jimmy until then does not count
+	if not F.hp then F.hp, F.hpT = num(PlayerGetHealth), 0 end
+	F.hpT = math.max(F.hpT, now + ms)
+end
 local function go(now)
 	local s = F.start
 	local mv = s.mv
@@ -393,7 +400,7 @@ local function go(now)
 	F.blow = nil
 	if s.p and (mv.act or flow()) then
 		F.blow = {mv = mv, id = s.id, follow = s.follow, p = s.p, air = s.air, from = now + 80, t = now + (mv.act and mv[5] or mv[3] - 30), was = plays(s.p, HIT), hp = num(PedGetHealth, s.p)}
-		if mv.spark or mv.safe then F.hp, F.hpT = num(PlayerGetHealth), now + mv[5] end
+		if mv.spark or mv.safe then shield(now, mv[5]) end
 		if mv.shot then F.blow.from = F.blow.t end
 	end
 end
@@ -499,8 +506,11 @@ end
 local function hurt(p, n)
 	local hp, max = num(PlayerGetHealth), num(PedGetMaxHealth, E.me())
 	if hp and max and hp < max * 0.3 then n = n * 1.5 end -- rage
+	if F.super then n = n * 1.6 end
 	try(PedApplyDamage, p, n)
 end
+-- The power meter: three bars of 100. It fills with every blow that lands, with what Jimmy takes, and with every parry.
+local function charge(n) F.power = math.max(0, math.min(300, (F.power or 0) + n)) end
 local function finished()
 	local c = F.combo
 	F.combo = nil
@@ -517,6 +527,7 @@ local function count(now, b)
 	c.n, c.t = c.n + 1, now
 	if b.hp then c.dmg = c.dmg + math.max(0, b.hp - (num(PedGetHealth, b.p) or b.hp)) end
 	if b.mv.label or b.mv.name then c.label, c.labelT = b.mv.label or b.mv.name, now end
+	if F.super then hurt(b.p, 3) elseif not b.mv.ex then charge(9) end
 	F.next = math.min(F.next, now + CANCEL_MS)
 	if E.landed and b.id then E.landed(b.id) end
 	local s = F.script
@@ -539,7 +550,7 @@ local function land(now, seen)
 	end
 	if not yes(PedIsValid, p) or yes(PedIsDead, p) then return end
 	if not b.flew and (distance(p) > 2 or plays(E.me(), HIT)) then return goOn(now) end
-	if plays(p, HIT .. "/Standing/BlockHits") and not mv.spark then return goOn(now) end -- blocked; the electric goes through
+	if plays(p, HIT .. "/Standing/BlockHits") and not mv.spark and not mv.through then return goOn(now) end -- blocked; the electric and throws go through
 	if mv.fx then
 		local ok, x, y, z = try(PedGetPosXYZ, p)
 		if ok and x then try(EffectCreate, mv.fx, x, y, z + 1.1) try(EffectCreate, mv.fx, x, y, z + 1.5) end
@@ -636,10 +647,22 @@ local function ground(now) -- down, or something got in the way
 	if not j then return end
 	F.jump = nil
 	try(PedSetEffectedByGravity, E.me(), true)
+	F.fall = {t = now or j.last, still = now or j.last, z = j.z} -- no new jump before his feet are on the ground
 	if not j.hit then F.next = (now or j.last) + 60 end
 	if now and not j.hit and plays(E.me(), j.pose) then E.normal() end
 end
+-- After a jump he has to come to rest first. Without this a jump that ended early (a hit, a step, a camera or target change) could be
+-- followed by the next one from where he was, higher and higher.
+local LAND_MS, STILL_MS = 380, 130
+local function settle(now)
+	local f = F.fall
+	if not f or F.jump then return end
+	local _, _, z = PlayerGetPosXYZ()
+	if math.abs(z - f.z) > 0.03 then f.z, f.still = z, now end
+	if now - f.t >= LAND_MS and now - f.still >= STILL_MS or now - f.t > 4000 or now < f.t then F.fall = nil end
+end
 function jump(now, row)
+	if F.fall then return end
 	if F.jump or F.start or not E.can() or not row and now < F.next and not (F.combo and now - F.combo.t < 400) then return end
 	if not row and E.threat and E.threat(now) then return end
 	F.blow, F.check, F.stuck, F.queued, F.queued2 = nil, nil, nil, nil, nil
@@ -715,6 +738,121 @@ local function inAir(now)
 	try(PlayerSetPosSimple, j.x, j.y, j.z)
 	if down then ground(now) end
 end
+-- ------------------------------------------------------------ guard, footwork, throws and power, as in a fighting game
+local THROW = m("knee", "fall", 9, "Throw") -- goes through a guard
+THROW.through, THROW.throw = true, true
+local EVADE = {b = "Back", l = "Left/Left", r = "Right/Right"}
+local function evade(now, way) -- out of the way: nothing hits him at the start of it
+	F.queued, F.queued2, F.start, F.blow, F.script, F.check = nil, nil, nil, nil, nil, nil
+	try(PedSetActionNode, E.me(), "/Global/Nemesis/Defense/Evade/" .. EVADE[way], "Act/Anim/Nemesis.act")
+	shield(now, 260)
+	F.tree, F.stuck, F.next = "Nemesis", now + 1100, now + 340
+end
+local function rush(now) -- a dash at the opponent
+	local r = F.rush
+	local d = distance(r.p)
+	local want = F.style.reach or 1.4
+	local ok, px, py = try(PedGetPosXYZ, r.p)
+	if now > r.t or d <= want + 0.05 or d > 12 or not ok or not px or F.start or F.jump or not E.can() then F.rush = nil return end
+	local x, y, z = PlayerGetPosXYZ()
+	if r.x and (x - r.x) * (x - r.x) + (y - r.y) * (y - r.y) > 0.015 then F.rush = nil return end -- a wall or a fence
+	local part = math.min(d - want, 10 * (now - r.last) / 1000, DASH_STEP) / d
+	r.last, r.x, r.y = now, x + (px - x) * part, y + (py - y) * part
+	try(PlayerSetPosSimple, r.x, r.y, z)
+end
+local function twice(now) -- the stick pushed the same way twice: f b l r
+	local x, y = F.sx, F.sy
+	local out = x * x + y * y
+	if out < 0.12 then A.mid = true
+	elseif out > 0.5 and A.mid then
+		A.mid = nil
+		local way
+		if math.abs(y) >= math.abs(x) then if y > 0 then way = "f" else way = "b" end elseif x > 0 then way = "l" else way = "r" end
+		if A.way == way and now - A.wayT < 320 then A.way = nil return way end
+		A.way, A.wayT = way, now
+	end
+end
+local function footwork(now)
+	local way = twice(now)
+	if not way or F.jump or F.fall or F.start or not E.can() or now < (A.stepT or 0) or now < F.next and not (F.combo and now - F.combo.t < 400) then return end
+	local p = opponent(11)
+	if not p then return end
+	A.stepT = now + 420
+	if way == "f" then F.rush = {p = p, t = now + 420, last = now}
+	else try(PedFaceObjectNow, E.me(), p, 2) evade(now, way) end
+end
+local function pay(n, what)
+	if (F.power or 0) < n then E.notify(what .. " needs " .. n / 100 .. (n > 100 and " bars" or " bar") .. " of power") return false end
+	charge(-n)
+	return true
+end
+local function better(mv) -- a special with power: harder, and nothing stops it
+	if not mv.more then
+		local t = {}
+		for k, v in pairs(mv) do t[k] = v end
+		t.hurt, t.spark, t.fx, t.ex, t.label = mv.hurt * 1.6, true, mv.fx or SPARK, true, "Power " .. (mv.name or "move")
+		mv.more = t
+	end
+	return mv.more
+end
+local function wounded(p) return (num(PedGetHealth, p) or 1) <= (num(PedGetMaxHealth, p) or 100) * 0.2 end
+local function super(now) -- all three bars, or one to finish somebody who can hardly stand
+	local p = opponent(E.dash and E.dash() or FAR)
+	if not p or E.onGround(p) or F.jump or not E.can() then return end
+	local need = 300
+	if wounded(p) then need = 100 end
+	if not pay(need, "The super") then return end
+	local ids = {"L1", "L2", "L3", "launcher", "air1", "air2", "air3"}
+	if E.missions() then ids = {"L1", "L2", "L3", "finisher"} end
+	F.queued2, F.start, F.blow = nil, nil, nil
+	F.script = {ids = ids, k = 1, full = true, demo = true}
+	F.super, F.next = now + 6000, math.min(F.next, now + 60)
+	shield(now, 2600)
+	F.queued = {script = true, at = now, t = now, x = 0, y = 0}
+	if E.shout then E.shout("SUPER", F.style.name) end
+end
+local function breaker(now) -- out of somebody's combo
+	local p = opponent(2.6)
+	if not plays(E.me(), HIT) or plays(E.me(), HIT .. "/Standing/BlockHits") or not p or not pay(100, "A breaker") then return end
+	E.normal()
+	shield(now, 900)
+	F.next = now + 200
+	hurt(p, 2)
+	if not E.missions() then try(PedSetActionNode, p, HIT .. REACT.fall, "Act/HitTree.act") end
+	if E.shout then E.shout("BREAKER", "") end
+end
+-- R held: guard. With a button it is one of the strong moves. True while R has the buttons.
+local function guarding(now)
+	local held = E.guard and E.guard()
+	if held and not A.guard then A.guard = now if not plays(E.me(), HIT) then F.queued, F.queued2 = nil, nil end
+	elseif not held then A.guard = nil end
+	if not held then return false end
+	if edge(LIGHT) then
+		A.guard = 0 -- no parry any more
+		F.queued = {t = now, at = now, x = 0, y = 0, adv = true, id = "throw", mv = THROW}
+	end
+	if edge(TRIANGLE) then A.guard = 0 super(now) end
+	if edge(CIRCLE) then
+		A.guard = 0
+		local key = "n"
+		if F.sy > 0.5 then key = "up" elseif F.sy < -0.5 then key = "back" elseif math.abs(F.sx) > 0.5 then key = "side" end
+		local id = place(F.style, key)
+		local mv = id == "heavy" and F.style.heavy or specials(F.style)[id]
+		if mv and mv.act and opponent(mv.shot and SHOT or E.dash and E.dash()) and pay(100, "A power move") then
+			F.queued = {t = now, at = now, x = 0, y = 0, adv = true, id = id, mv = better(mv)}
+		end
+	end
+	if edge(CROSS) then A.guard = 0 breaker(now) end
+	return true
+end
+function COMBAT.power() return F.power or 0 end
+function COMBAT.guard(now) -- how long he has been guarding (ms); nil = he is not. Not while he hits somebody himself
+	if not A.on or not A.guard or A.seen ~= now and now - A.seen > 100 or F.jump or F.start or F.script or now < F.next then return nil end
+	return now - A.guard
+end
+function COMBAT.parried(now) charge(25) COMBAT.dodged(now) end
+function COMBAT.wounded() return F.style and F.style.light and (F.power or 0) >= 100 and A.on and opponent(4) and wounded(opponent(4)) end
+
 local function advanced(now, off)
 	local aim = not off and E.aim and F.style and F.style.light and E.aim()
 	A.aim = aim
@@ -735,6 +873,12 @@ local function advanced(now, off)
 		E.lock(true)
 	end
 	local st = F.style
+	local hp = num(PlayerGetHealth) or 0
+	if A.hp and hp < A.hp and not F.hp then charge((A.hp - hp) * 0.8) end
+	A.hp = hp
+	if guarding(now) then flickRight(now) return end
+	if F.rush then rush(now) end
+	footwork(now)
 	if edge(LIGHT) then push(now, {}) end
 	if edge(TRIANGLE) then push(now, {heavy = true}) end
 	if edge(CIRCLE) then
@@ -754,7 +898,7 @@ end
 function COMBAT.advanced() return A.on end
 function COMBAT.aiming() return A.aim end
 function COMBAT.jumping() return F.jump ~= nil end
-function COMBAT.release() ground() give() A.on, A.aim, A.aimed = nil, nil, nil end
+function COMBAT.release() ground() give() A.on, A.aim, A.aimed, A.guard, A.hp, F.rush = nil, nil, nil, nil, nil, nil end
 
 function COMBAT.start(env) E = env end
 function COMBAT.tree() return F.stuck and F.tree end -- the fighter whose move Jimmy is in right now
@@ -781,6 +925,7 @@ function COMBAT.update(now, off)
 	if F.style and F.style.light then readStick(now) end
 	advanced(now, off)
 	if off or not F.style or not F.style.light then ground() F.queued2 = nil F.down, F.queued, F.start, F.blow, F.hp = nil, nil, nil, nil, nil return end
+	if F.super and (now > F.super or not F.script or not F.script.ids[F.script.k] and not F.blow and not F.start) then F.super = nil end
 	if F.script and F.sy < -0.6 and not F.script.demo then
 		F.script = nil
 		if F.queued and F.queued.script then F.queued = nil end
@@ -807,6 +952,7 @@ function COMBAT.update(now, off)
 		local less = b.hp and (num(PedGetHealth, b.p) or b.hp) < b.hp
 		if now >= b.t or less or (react and not b.was) then land(now, less or react and not b.was) end
 	end
+	settle(now)
 	if F.jump then inAir(now) end
 	if A.locked then F.down = nil
 	elseif F.wait then F.wait = E.attack() or nil -- still held from before

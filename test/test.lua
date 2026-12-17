@@ -30,7 +30,7 @@ TextPrintString=function(s,d,st) assert(st==0,'style') assert(slen(s)<255,'too l
   elseif k=='D' then assert(slen(rest)<240 and not sfind(rest,'|',1,true),rest) M.desc=rest
   elseif k=='S' then local c=cells(rest) assert(sfind(c[1],'^ %-?%d+$') and table.getn(c)==3,rest) assert(slen(c[2])<48 and slen(c[3])<40,rest) table.insert(M.side,c)
   elseif k=='E' then assert(M.row[M.cur+1],'nothing selected in '..M.title) local x=M M={row={},side={},shown=x}
-  elseif k=='X' then M.shown=nil elseif k=='K' then assert(M.shown) elseif k=='T' then assert(table.getn(cells(rest))==(UI.TABS==PHONE.TABS and 7 or 8)) elseif k=='C' then assert(sfind(rest,'^ %d+ %d+ %d+$')) else error('M'..k) end return end
+  elseif k=='X' then M.shown=nil elseif k=='K' then assert(M.shown) elseif k=='T' then assert(table.getn(cells(rest))==(UI.TABS==PHONE.TABS and 8 or 7)) elseif k=='C' then assert(sfind(rest,'^ %d+ %d+ %d+$')) else error('M'..k) end return end
  if op=='N' then local c=cells(rest) assert(table.getn(c)==3 and slen(c[1])==1,rest) assert(slen(c[2])<64 and slen(c[3])<120,rest) table.insert(NOTES,{t=T,s=c[2]..(c[3]~='' and ': '..c[3] or '')}) return end
  if op=='K' then local _,_,a,b=sfind(rest,'^ (%d+) (%-?%d+)$') assert(a,'keep '..rest) assert(a+0<1024) KEPT[a+0]=b return end
  if op=='C' or op=='I' or op=='Y' or op=='F' or op=='Z' then FIGHTS[op]={t=T,s=rest} assert(op=='I' or op=='Y' or op=='F' or sfind(rest,'^ %d+ %d+ %d+'),s) if op=='I' then assert(slen(rest)<205,slen(rest)..rest) end return end
@@ -80,10 +80,11 @@ local function press(b) PAD[b]=true run(40) PAD[b]=nil run(70) assert(not MISSIN
 local U,D,LF,R,X,O=2,3,0,1,7,8
 local function show(t) print('--- '..t) print(sgsub(SCREEN or '(nothing)','|','\n')) end
 local function open() PAD[D]=true run(900) PAD[D]=nil run(100) end
-local TABS={MAP=1,CARS=2,FIGHT=3,CREW=4,JIMMY=5,WORLD=6,CHEATS=7,SETTINGS=8}
+local TABS={PHONE=1,CARS=2,FIGHT=3,JIMMY=4,WORLD=5,CHEATS=6,SETTINGS=7}
 local function shut() for i=1,9 do if not UI.open then return end press(O) end error('menu stays open') end
 local function at(l) for i=1,60 do local p=M.shown assert(p,'menu closed, looking for '..l) if ssub(p.row[p.cur+1].l,1,slen(l))==l then return p.row[p.cur+1] end press(D) end error('no entry "'..l..'" in '..tostring(SCREEN)) end
-local function go(tab,...) if UI.open then shut() end open() assert(UI.open,'not open') for i=1,9 do if M.shown.tab==TABS[tab]-1 then break end press(12) end assert(M.shown.tab==TABS[tab]-1) for i=1,arg.n do at(arg[i]) press(X) end end
+local APP={MAP='Map',FRIENDS='Contacts',JOBS='Jobs',GARAGE='Garage',CAMERA='Camera',ME='Jimmy'}
+local function go(tab,...) if APP[tab] then if UI.open then shut() end open() for i=1,9 do if M.shown.tab==0 then break end press(12) end at(APP[tab]) press(X) assert(UI.open and UI.TABS==PHONE.TABS,tab) for i=1,arg.n do at(arg[i]) press(X) end return end if UI.open then shut() end open() assert(UI.open,'not open') for i=1,9 do if M.shown.tab==TABS[tab]-1 then break end press(12) end assert(M.shown.tab==TABS[tab]-1) for i=1,arg.n do at(arg[i]) press(X) end end
 local function val(l) local r=at(l) if r.k=='1' then return 'ON' elseif r.k=='0' then return 'OFF' end return r.v end
 run(3500) assert(not SCREEN) for i=1,60 do W.x=W.x+0.1 run(33) end show('boot') assert(SCREEN and sfind(SCREEN,'D%-pad')) assert(UI.loaded) run(3000) W.x=270
 PAD[D]=true run(300) PAD[D]=nil run(100) assert(W.ctl==1,'short press opened it')
@@ -294,23 +295,23 @@ PedCreateXYZ=function(m,x,y,z) L('ped '..m) EHP=50 COP.x,COP.y,COP.z=x,y,z retur
 VehicleFaceHeading=function() end VehicleSetOwner=function() end PedSetHealth=function(p,h) if p==5 then EHP=h end end GetTotalMissionSuccessCount=function() return 3 end
 local function quiet() W.area=0 W.car=false W.mission=false driverIn=false TARGET=-1 FIGHTING=false alive=true W.pp=0 end
 quiet() shut() for _,l in ipairs({'Unlimited health','1-hit KO','Super jump'}) do go('CHEATS') local v=val(l) if v=='ON' then press(X) end end shut() EHP=50 run(500)
-local home=W.x LOG={} local m0=W.money go('CREW','Fight club','1. Rookie') run(1500) assert(W.area==54 and BM.busy) assert(FIGHTS.Y and T-FIGHTS.Y.t<400 and sfind(FIGHTS.Y.s,'Rookie',1,true),FIGHTS.Y and FIGHTS.Y.s) assert(W.ctl==0)
-run(3000) assert(W.ctl==1) has(table.concat(LOG,' | '),'ped 72','still 5 true','still 5 false','attack 5 0') assert(sfind(FIGHTS.F.s,'JIMMY|100|Ivan',1,true),FIGHTS.F.s) EHP=0 run(6000)
+local home=W.x LOG={} local m0=W.money go('JOBS','Fight club','1. Rookie') run(1500) assert(W.area==54 and BM.busy) assert(FIGHTS.Y and T-FIGHTS.Y.t<400 and sfind(FIGHTS.Y.s,'Rookie',1,true),FIGHTS.Y and FIGHTS.Y.s) assert(W.ctl==0)
+run(3000) assert(W.ctl==1) has(table.concat(LOG,' | '),'ped 72','still 5 true','still 5 false','attack 5 0') assert(sfind(FIGHTS.F.s,'|100|Ivan',1,true),FIGHTS.F.s) EHP=0 run(6000)
 assert(W.area==0 and math.abs(W.x-home)<.1 and not BM.busy and W.min==0) assert(W.money-m0>=1000,W.money-m0) run(3000) assert(KEPT[103]=='1' and KEPT[121]=='1','rank is kept') 
 -- one that is lost, and one he walks out of
-go('CREW','Fight club','2. Brawler') run(4500) W.hp=13 run(5000) assert(W.area==0 and W.hp==200 and CLUB.title()=='Rookie') go('CREW','Fight club','2. Brawler') run(4500) open() at('Leave') press(X) run(4500) assert(W.area==0 and W.ctl==1 and not BM.busy)
+go('JOBS','Fight club','2. Brawler') run(4500) W.hp=13 run(5000) assert(W.area==0 and W.hp==200 and CLUB.title()=='Rookie') go('JOBS','Fight club','2. Brawler') run(4500) open() at('Leave') press(X) run(4500) assert(W.area==0 and W.ctl==1 and not BM.busy)
 -- practice: in, the right hits in the right order, the next combo, out
 quiet() run(500) go('FIGHT') if val('Combo system')=='OFF' then press(X) end go('FIGHT','Combo practice') run(2500) assert(W.area==54 and TRAIN.on() and sfind(FIGHTS.I.s,'FREE',1,true)) press(R) run(300) assert(sfind(FIGHTS.I.s,'1 / ',1,true),FIGHTS.I.s)
 local tr=TRAIN.list()[1] for i=2,table.getn(tr) do TRAIN.landed(tr[i]) end run(400) assert(sfind(FIGHTS.Y.s,'DONE',1,true) and TRAIN.done(1)) run(2200) assert(sfind(FIGHTS.I.s,'2 / ',1,true),FIGHTS.I.s) press(U) run(300) assert(sfind(FIGHTS.Y.s,'WATCH',1,true))
 open() at('Leave') press(X) run(3000) assert(W.area==0 and not TRAIN.on()) run(3000) assert(KEPT[400]==nil and KEPT[401]=='1') print('club ok')
 -- perks, friends, courier, garage
-KEPT[100]='500' LIFE.set(100,500) go('JIMMY','Perks','Heavy hands') assert(sfind(SCREEN,'1 / 3',1,true),SCREEN) shut() assert(math.abs(LIFE.damage()-1.15)<.001)
-BM.S.money=1 W.money=100000 run(300) go('CREW','Friends','Petey','Present: Comic') assert(W.money==99600) press(X) assert(W.money==99600,'one a day') press(O) for i=1,3 do press(D) end shut() LIFE.set(200,50)
-W.x,W.y=270,-110 go('CREW','Friends','Petey','Hang out: Comic') run(1500) assert(BM.goalName()=='Comic Shop with Petey') assert(STREET.friend==5) W.x,W.y=517,-56 COP.x,COP.y=516,-55 run(6000) assert(not STREET.friend and not BM.goalName()) assert(LIFE.stat('outings')==1)
-go('CREW','Courier job') local g=BM.goalName() assert(g and sfind(g,'Delivery',1,true)) run(500) assert(sfind(FIGHTS.I.s,':',1,true)) local _,_,gx,gy=sfind(CMD[table.getn(CMD)],'G (%-?%d+) (%-?%d+)') W.x,W.y=gx/10,gy/10 run(800) assert(LIFE.stat('couriers')==1)
-quiet() CARS_NEAR=nil W.x,W.y=270,-110 go('CARS','My vehicles','Buy a vehicle','Taxi') run(1500) assert(KEPT[300] or true) run(6000) assert(KEPT[300]=='286',tostring(KEPT[300])) go('CARS','My vehicles','Taxi','Sell') run(3000) assert(KEPT[300]=='0') print('life ok')
+KEPT[100]='500' LIFE.set(100,500) go('ME','Perks','Heavy hands') assert(sfind(SCREEN,'1 / 3',1,true),SCREEN) shut() assert(math.abs(LIFE.damage()-1.15)<.001)
+BM.S.money=1 W.money=100000 run(300) go('FRIENDS','Petey','Present: Comic') assert(W.money==99600) press(X) assert(W.money==99600,'one a day') press(O) for i=1,3 do press(D) end shut() LIFE.set(200,50)
+W.x,W.y=270,-110 go('FRIENDS','Petey','Hang out: Comic') run(1500) assert(BM.goalName()=='Comic Shop with Petey') assert(STREET.friend==5) W.x,W.y=517,-56 COP.x,COP.y=516,-55 run(6000) assert(not STREET.friend and not BM.goalName()) assert(LIFE.stat('outings')==1)
+go('JOBS','Courier job') local g=BM.goalName() assert(g and sfind(g,'Delivery',1,true)) run(500) assert(sfind(FIGHTS.I.s,':',1,true)) local _,_,gx,gy=sfind(CMD[table.getn(CMD)],'G (%-?%d+) (%-?%d+)') W.x,W.y=gx/10,gy/10 run(800) assert(LIFE.stat('couriers')==1)
+quiet() CARS_NEAR=nil W.x,W.y=270,-110 go('GARAGE','Buy a vehicle','Taxi') run(1500) assert(KEPT[300] or true) run(6000) assert(KEPT[300]=='286',tostring(KEPT[300])) go('GARAGE','Taxi','Sell') run(3000) assert(KEPT[300]=='0') print('life ok')
 -- settings come back: another start of the game
-go('FIGHT') assert(val('Advanced targeting')=='ON','on from the start') press(X) shut() run(2500) assert(KEPT[17]=='0') UI.loaded=false BM.S.advanced=true run(3000) assert(UI.loaded and BM.S.advanced==false,'comes back as it was') go('FIGHT','Advanced targeting') shut() run(2500) assert(KEPT[17]=='1') assert(KEPT[3]=='1','ammo')
+go('FIGHT') assert(val('Fighter controls')=='ON','on from the start') press(X) shut() run(2500) assert(KEPT[17]=='0') UI.loaded=false BM.S.advanced=true run(3000) assert(UI.loaded and BM.S.advanced==false,'comes back as it was') go('FIGHT','Fighter controls') shut() run(2500) assert(KEPT[17]=='1') assert(KEPT[3]=='1','ammo')
 -- lock-on
 do local kept PedLockTarget=function(a,b,c) kept=b end TARGET=-1 FIGHTING=true COP.x,COP.y,COP.z=W.x+18,W.y,W.z local oldT=PedGetTargetPed PedGetTargetPed=function(p) if p==5 then return 0 end return kept or -1 end alive=true EHP=50
  PAD[10]=true run(600) assert(kept==5 and FIGHTS.Z and T-FIGHTS.Z.t<300 and sfind(FIGHTS.Z.s,'^ 18 '),'lock '..tostring(kept)) PAD[10]=nil run(300) assert(kept==-1)
@@ -344,20 +345,76 @@ do local kept PedLockTarget=function(a,b,c) kept=b end TARGET=-1 FIGHTING=true C
   LOCK.release() PedIsPlaying,PedIsValid,PedSetActionNode=oldP,oldV,oldS end
  PedGetTargetPed=oldT FIGHTING=false print('lock ok') end
 quiet() CARS_NEAR=nil
+-- fighter controls: jump, guard and parry, footwork, throws, power, K.O., locking on by itself, the camera from the side
+do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIGHT.choose(1) run(4000) BM.S.lk_auto='Off' BM.S.camera='Off' BM.S.advanced=true BM.S.tri=false
+ local SQ,TR,CI,XX,RB=6,9,8,7,12 if BM.S.auto~='Off' then BM.S.auto='Off' end
+ local old={} for _,k in ipairs({'PedLockTarget','PedGetTargetPed','PlayerSetPosSimple','PedSetActionNode','PedIsPlaying','PedApplyDamage','PedFaceObjectNow','EffectCreate','GetStickValue','PedSetEffectedByGravity','PedGetWeapon','PedIsDead','PedFindInAreaXYZ','PedGetMaxHealth','CameraSetXYZ','CameraReturnToPlayer'}) do old[k]=_G[k] end
+ PedGetWeapon=function() return -1 end
+ local kept,mine,theirs,cur,busyT,react,hurt,atk,held=nil,{},{},'',0,0,0,false,false local FLOOR,grav,vz,top=6.4,true,0,0
+ local hers='' PedLockTarget=function(a,b) kept=b end PedGetTargetPed=function(p) if p==5 then return 0 end return kept and kept>=0 and kept or -1 end FIGHTING=true alive=true EHP=100
+ PedIsDead=function(p) return p==5 and EHP<=0 end PedGetMaxHealth=function(p) if p==5 then return 100 end return 200 end
+ PlayerSetPosSimple=function(x,y,z) W.x,W.y,W.z=x,y,z end PedFaceObjectNow=function() end EffectCreate=function() end
+ PedSetEffectedByGravity=function(p,v) grav=v if not v then vz=0 end end
+ PedSetActionNode=function(p,n) if p==0 then table.insert(mine,n) cur=n busyT=T+400 if n=='/Global/Player' then busyT=0 end else table.insert(theirs,n) hers=n react=T+700 end end
+ PedIsPlaying=function(p,n) if p==0 then if held and n=='/Global/HitTree' then return true end return T<busyT and sfind(cur..'/',n..'/',1,true)==1 end
+  if T<react and sfind(hers..'/',n..'/',1,true)==1 then return true end
+  return p==5 and (n=='/Global/G_Melee_A' or atk and n=='/Global/G_Melee_A/Offense') end
+ PedApplyDamage=function(p,d) hurt=hurt+d EHP=EHP-d end
+ local ST={[16]=0,[17]=0,[18]=0,[19]=0} GetStickValue=function(b) return ST[b] or PAD[b] and 1 or 0 end
+ -- he falls whenever the script doesn't hold him
+ local function step(ms) local e=T+ms while T<e do run(33) if grav and W.z>FLOOR then vz=vz-9.8*.033 W.z=math.max(FLOOR,W.z+vz*.033) if W.z==FLOOR then vz=0 end end top=math.max(top,W.z) end end
+ local function tap(b,ms) PAD[b]=true step(ms or 60) PAD[b]=nil step(40) end
+ local function push(x,y) ST[16],ST[17]=x,y step(60) ST[16],ST[17]=0,0 step(60) end
+ local function last() return mine[table.getn(mine)] or '' end
+ local function fresh() step(2600) mine,theirs,hurt={},{},0 COP.x,COP.y,COP.z=W.x+1.2,W.y,W.z EHP=100 W.hp=200 end
+ local function has(list,w) for _,n in ipairs(list) do if sfind(n,w,1,true) then return true end end end
+ COP.x,COP.y,COP.z=W.x+1.2,W.y,W.z step(500) tap(10,100) step(300) assert(kept==5 and COMBAT.advanced(),'locked on')
+ -- jumping: once, up and down; X over and over, whatever ends the jump early, never gets him higher than one jump
+ fresh() top=0 tap(XX) step(150) assert(COMBAT.jumping() and W.z>FLOOR+.5,'jumps') step(1500) assert(W.z==FLOOR and not COMBAT.jumping()) assert(top<FLOOR+1.3,top)
+ for how=1,5 do top=0 for i=1,60 do tap(XX,40) step(math.mod(i*37,170)) if how==2 then tap(10,60) elseif how==3 then held=true step(40) held=false elseif how==4 then BM.S.advanced=not BM.S.advanced step(40) BM.S.advanced=true elseif how==5 and COMBAT.jumping() then COMBAT.release() end end
+  assert(top<FLOOR+1.75,'climbs '..how..': '..(top-FLOOR)) print('highest',how,top-FLOOR) step(3000) assert(W.z==FLOOR and grav) if not LOCK.kept() then tap(10,100) step(300) end end
+ fresh() tap(XX) step(1300) tap(XX) step(100) assert(COMBAT.jumping(),'and again, once he stands') step(1500)
+ -- guard: a blow costs one point; just in time it is a parry and the next hit a counter; R alone hits nobody
+ fresh() PAD[RB]=true step(600) assert(not mine[1] and sfind(FIGHTS.I.s,'GUARD',1,true)) atk=true step(80) W.hp=180 step(60) assert(W.hp>=199,'guarded '..W.hp) held=true step(60) assert(last()=='/Global/Player','stays on his feet') held=false atk=false step(400) assert(not has(theirs,'Breaker')) PAD[RB]=nil step(900)
+ fresh() local p0=COMBAT.power() atk=true PAD[RB]=true step(100) assert(has(theirs,'Breaker') and COMBAT.power()>=p0+25,'parry '..COMBAT.power()-p0) assert(sfind(FIGHTS.Y.s,'PARRY',1,true)) PAD[RB]=nil atk=false step(100) tap(SQ) step(500) assert(has(theirs,'BODYSTUN') or has(mine,'KickThrust'),'counter '..last())
+ -- without a guard it hurts, and that fills the meter
+ fresh() p0=COMBAT.power() W.hp=170 step(100) assert(W.hp==170 and COMBAT.power()>p0)
+ -- footwork
+ fresh() COP.x=W.x+5 local x0=W.x push(0,1) push(0,1) step(500) assert(COP.x-W.x<1.6 and COP.x-W.x>1,'dash '..COP.x-W.x) assert(not mine[1])
+ fresh() push(0,-1) assert(not mine[1],'once is walking') push(0,-1) assert(has(mine,'Evade/Back')) fresh() push(1,0) push(1,0) assert(has(mine,'Evade/Left')) fresh() push(-1,0) push(-1,0) assert(has(mine,'Evade/Right')) fresh() push(0,-1) step(500) push(0,-1) assert(not mine[1],'too slow')
+ -- throw, power move, super, breaker
+ fresh() PAD[RB]=true step(60) tap(SQ) step(700) PAD[RB]=nil assert(has(theirs,'KNOCKDOWN') and hurt>=9,'throw '..hurt)
+ COMBAT.use(COMBAT.STYLES[1]) fresh() local function power(n) while COMBAT.power()<n do COMBAT.parried(T) end end
+ power(300) fresh() PAD[RB]=true step(60) tap(CI) step(900) PAD[RB]=nil assert(COMBAT.power()<=209 and COMBAT.power()>=200 and hurt>=16,'power move '..hurt..' '..COMBAT.power())
+ power(300) fresh() EHP=500 PAD[RB]=true step(60) tap(TR) PAD[RB]=nil assert(COMBAT.power()==0) assert(sfind(FIGHTS.Y.s,'SUPER',1,true)) W.hp=150 step(60) assert(W.hp==200,'nothing hurts him') step(6000) assert(table.getn(mine)>=7 and hurt>25,'super '..table.getn(mine)..' '..hurt) assert(COMBAT.power()<40,'it does not pay for itself '..COMBAT.power()) print('super',hurt,table.getn(mine))
+ fresh() power(50) while COMBAT.power()>=100 do break end mine={} PAD[RB]=true step(60) tap(TR) PAD[RB]=nil step(300) if COMBAT.power()<300 then assert(not has(mine,'RightHook') or EHP<=20) end
+ power(150) fresh() held=true PAD[RB]=true step(60) tap(XX) PAD[RB]=nil held=false assert(has(theirs,'KNOCKDOWN') and sfind(FIGHTS.Y.s,'BREAKER',1,true))
+ -- one bar ends somebody who can hardly stand: K.O.
+ power(120) fresh() EHP=12 step(300) assert(sfind(FIGHTS.I.s,'FINISH',1,true),FIGHTS.I.s) assert(sfind(FIGHTS.F.s,'|12|',1,true) and T-FIGHTS.F.t<300,FIGHTS.F.s) PAD[RB]=true step(60) tap(TR) PAD[RB]=nil for i=1,40 do if EHP<=0 then break end step(100) end assert(EHP<=0,EHP) step(300) assert(sfind(FIGHTS.Y.s,'K.O.',1,true) and T-FIGHTS.Y.t<300,FIGHTS.Y.s) LOCK.release()
+ -- locks on by himself when he hits back, lets go when it is over, and not again right after a press of L
+ EHP=100 COP.x=W.x+2 step(3000) assert(kept==-1 or kept==nil or not LOCK.kept()) BM.S.lk_auto='When I attack' step(1000) assert(not LOCK.kept()) tap(SQ) step(200) assert(LOCK.kept() and kept==5,'by himself') tap(10,100) step(200) assert(not LOCK.kept()) tap(SQ) step(300) assert(not LOCK.kept(),'he said no') step(4500) tap(SQ) step(200) assert(LOCK.kept())
+ COP.x=W.x+9 step(500) assert(not LOCK.kept(),'walked away') COP.x=W.x+2 BM.S.lk_auto='Always' step(800) assert(LOCK.kept()) FIGHTING=false PedGetTargetPed=function(p) if p==5 then return -1 end return kept or -1 end step(3500) assert(not LOCK.kept(),'it is over') FIGHTING=true
+ PedGetTargetPed=function(p) if p==5 then return 0 end return kept and kept>=0 and kept or -1 end BM.S.lk_mode='Hold' step(600) assert(LOCK.kept(),'with Hold too') BM.S.lk_mode='Tap or hold'
+ -- the camera: off in the street, from the side when it is always on; forward is then towards him on the screen; back to the game's with a menu
+ local cam,ret=nil,0 CameraSetXYZ=function(x,y,z,a,b,c) cam={x,y,z,a,b,c} end CameraReturnToPlayer=function() ret=ret+1 end
+ BM.S.camera='Fight club' step(500) assert(not cam) BM.S.camera='Always' fresh() step(1500) assert(cam,'camera') local side=math.abs(cam[2]-W.y) assert(side>3 and math.abs(cam[1]-(W.x+.6))<.3,'from the side '..side)
+ local right=(cam[5]-cam[2])*1 COP.x=W.x+5 local s=-1 if cam[5]<cam[2] then s=1 end push(s,0) push(s,0) step(500) assert(not has(mine,'Evade') and COP.x-W.x<1.6,'forward is sideways on the stick '..COP.x-W.x..' '..last())
+ local n=ret open() assert(ret==n+1) shut() BM.S.camera='Off' step(1000) cam=nil step(300) assert(not cam)
+ LOCK.release() BM.S.lk_auto='When I attack' BM.S.camera='Fight club' for k,v in pairs(old) do _G[k]=v end for _,k in ipairs({'CameraSetXYZ','CameraReturnToPlayer'}) do _G[k]=old[k] end BM.S.tri=true FIGHTING=false quiet() COMBAT.release() run(3000) print('fighter ok') end
 -- replay, pins, races, drifting, photo mode, combo maker
 do local oldG,oldV,oldH=VehicleGetModelId,VehicleGetPosXYZ,PedGetHeading VehicleGetPosXYZ=function() return CAR.x,CAR.y,CAR.z end CARS_NEAR={50} VehicleGetModelId=function() return W.model or 295 end
  local oldMoney,oldMult=W.money,BM.S.money BM.S.money=1 W.money=100000 local function note(s) for _,n in ipairs(NOTES) do if sfind(n.s,s,1,true) then return n.s end end end
  -- going steady: as on the PC. Not before they are good friends, one at a time, and it can end
- local function who(n) go('CREW','Friends',n) end LIFE.set(100,0) who('Zoe') LIFE.set(208,60) at('Ask to go steady') press(X) assert(note('get to know each other') and LIFE.get(106,0)==0)
+ local function who(n) go('FRIENDS',n) end LIFE.set(100,0) who('Zoe') LIFE.set(208,60) at('Ask to go steady') press(X) assert(note('get to know each other') and LIFE.get(106,0)==0)
  LIFE.set(208,80) local x0=LIFE.get(100,0) press(X) assert(LIFE.get(106,0)==3 and note('You and Zoe are going steady')) assert(LIFE.get(100,0)-x0==220,LIFE.get(100,0)-x0) run(2500) assert(KEPT[106]=='3')
  who('Lola') LIFE.set(216,75) at('Ask to go steady') press(X) assert(LIFE.get(106,0)==5 and LIFE.get(208,0)==50) who('Lola') at('Break up') press(X) assert(LIFE.get(106,0)==0 and LIFE.get(216,0)==60) at('Ask to go steady')
  for _,n in ipairs({'Petey','Russell','Algie','Casey','Norton','Omar'}) do who(n) for i=1,12 do assert(not sfind(SCREEN,'go steady',1,true),n) press(D) end end shut() print('steady ok')
  -- replay: only finished missions, asks first, starts the right one
  local started ForceStartMission=function(c) started=c W.mission=true end DONE['1_03'],DONE['5_B']=true,true
- go('JIMMY','Replay missions') assert(val('Chapter 1')=='1 of 13' and val('Chapter 5')=='1 of 9' and val('Finale')=='0 of 3',SCREEN) at('Chapter 1') press(X) assert(sfind(SCREEN,'The Setup',1,true) and not sfind(SCREEN,'Save Algie',1,true),SCREEN)
+ go('JOBS','Replay missions') assert(val('Chapter 1')=='1 of 13' and val('Chapter 5')=='1 of 9' and val('Finale')=='0 of 3',SCREEN) at('Chapter 1') press(X) assert(sfind(SCREEN,'The Setup',1,true) and not sfind(SCREEN,'Save Algie',1,true),SCREEN)
  press(X) assert(not started and note('Have you saved your game?')) press(X) run(900) assert(started=='1_03' and not UI.open) W.mission=false run(500) assert(LIFE.stat('replays')==1)
- started=nil ForceStartMission=function() end go('JIMMY','Replay missions','Chapter 5') press(X) press(X) run(16000) assert(note('did not start'),'a mission that does not start says so')
- ForceStartMission=nil go('JIMMY','Replay missions','Chapter 5') press(X) assert(note("can't do that")) shut()
+ started=nil ForceStartMission=function() end go('JOBS','Replay missions','Chapter 5') press(X) press(X) run(16000) assert(note('did not start'),'a mission that does not start says so')
+ ForceStartMission=nil go('JOBS','Replay missions','Chapter 5') press(X) assert(note("can't do that")) shut()
  for _,c in ipairs(REPLAY.CHAPTERS) do assert(math.mod(table.getn(c[2]),2)==0) for i=1,table.getn(c[2]),2 do assert(rfind(c[2][i],'^[1-6]_%w+$') and slen(c[2][i+1])>3) end end print('replay ok')
  -- pins: kept by the plugin, travelled to, shown on the map, eight at the most
  W.x,W.y,W.z,W.area=566,-100,6,0 go('MAP','My pins','Pin this spot') assert(note('Pinned: 1. Near Town Square')) run(3000) assert(KEPT[500]=='1' and KEPT[501]=='5660' and KEPT[502]=='-1000' and KEPT[504]=='0',tostring(KEPT[501]))
@@ -369,30 +426,30 @@ do local oldG,oldV,oldH=VehicleGetModelId,VehicleGetPosXYZ,PedGetHeading Vehicle
  for _,c in ipairs(RACE.COURSES) do for i,n in ipairs(c[2]) do assert(by[n],'no such place: '..n) if i>1 then local a,b=by[n],by[c[2][i-1]] assert((a[2]-b[2])^2+(a[3]-b[3])^2>1600,'gates too close: '..n) end end end
  local course=RACE.COURSES[2] local function to(n) local l=by[n] CAR.x,CAR.y=l[2]+3,l[3] W.x,W.y=CAR.x,CAR.y end
  local function drive(ms) for i,n in ipairs(course[2]) do assert(RACE.on(),'ended early') assert(BM.goalName()=='Race: '..n,tostring(BM.goalName())) if i>1 then run(ms) end to(n) run(200) end end
- W.car=50 W.model=295 CAR.x,CAR.y=0,0 W.money=100000 go('CARS','Races and drifting',course[1]) assert(RACE.on() and not UI.open) local xp=LIFE.get(100,0)
+ W.car=50 W.model=295 CAR.x,CAR.y=0,0 W.money=100000 go('JOBS','Races and drifting',course[1]) assert(RACE.on() and not UI.open) local xp=LIFE.get(100,0)
  drive(5000) assert(not RACE.on() and not BM.goalName()) local rec=LIFE.get(559+4,0) assert(rec>15000 and rec<16500,rec) assert(note('GOLD!') and W.money==100000+11500,W.money) assert(LIFE.stat('races')==1 and LIFE.get(100,0)>xp) assert(FIGHTS.I and sfind(FIGHTS.I.s,'3 / 3',1,true) or sfind(FIGHTS.I.s,'2 / 3',1,true),FIGHTS.I.s)
- run(3000) CAR.x,CAR.y=0,0 go('CARS','Races and drifting') assert(sfind(val(course[1]),'car 0:15',1,true),val(course[1])) at(course[1]) press(X) drive(9000) assert(LIFE.get(563,0)==rec and W.money==111500,'no prize twice')
+ run(3000) CAR.x,CAR.y=0,0 go('JOBS','Races and drifting') assert(sfind(val(course[1]),'car 0:15',1,true),val(course[1])) at(course[1]) press(X) drive(9000) assert(LIFE.get(563,0)==rec and W.money==111500,'no prize twice')
  -- on a bike it is another record; out of the saddle for too long, a mission, giving up: all of them end it
- W.model=273 CAR.x,CAR.y=0,0 go('CARS','Races and drifting',course[1]) drive(60000) assert(LIFE.get(562,0)>150000 and LIFE.get(563,0)==rec)
- local function start() CAR.x,CAR.y=0,0 W.car=50 go('CARS','Races and drifting',course[1]) to(course[2][1]) run(300) assert(RACE.on()) end
+ W.model=273 CAR.x,CAR.y=0,0 go('JOBS','Races and drifting',course[1]) drive(60000) assert(LIFE.get(562,0)>150000 and LIFE.get(563,0)==rec)
+ local function start() CAR.x,CAR.y=0,0 W.car=50 go('JOBS','Races and drifting',course[1]) to(course[2][1]) run(300) assert(RACE.on()) end
  start() W.car=false run(9000) assert(RACE.on()) run(5000) assert(not RACE.on() and note('You left your vehicle')) start() W.mission=true run(300) assert(not RACE.on() and not BM.goalName()) W.mission=false
- start() go('CARS','Races and drifting','Give up the race') assert(not RACE.on()) start() go('CREW','Courier job') assert(note('Finish the race first')) shut() RACE.stop() start() W.area=14 run(300) assert(not RACE.on()) W.area=0
+ start() go('JOBS','Races and drifting','Give up the race') assert(not RACE.on()) start() go('JOBS','Courier job') assert(note('Finish the race first')) shut() RACE.stop() start() W.area=14 run(300) assert(not RACE.on()) W.area=0
  print('races ok')
  -- drifting: sideways counts, straight on does not, a wall takes it all. H is where the car points
  PedGetHeading=function() return H end local function move(ms,v,a) local e=T+ms while T<e do W.x,W.y=CAR.x,CAR.y local dt=34 CAR.x,CAR.y=CAR.x-math.sin(H+a)*v*dt/1000,CAR.y+math.cos(H+a)*v*dt/1000 run(30) end end
  W.model=295 W.car=50 CAR.x,CAR.y=0,0 W.x,W.y=0,0 run(3000) FIGHTS.I=nil LIFE.set(140,0) local was=LIFE.stat('drift') assert(was==0) move(3000,15,0) assert(not FIGHTS.I,'straight on is no drift') move(2000,15,.7) assert(FIGHTS.I,"no drift shown v="..tostring(STREET.speed)) assert(sfind(FIGHTS.I.s,'Drift',1,true)) move(1600,15,0) local d=LIFE.stat('drift') assert(d>400 and d<900,'drift '..d..' before '..was)
  move(2000,15,-.7) run(1) move(400,0,0) move(1500,15,0) assert(LIFE.stat('drift')==d and note('Crashed'),'a crash') FIGHTS.I=nil move(1500,10,math.pi) assert(not FIGHTS.I,'backwards is no drift')
  W.model=273 FIGHTS.I=nil move(1500,15,.7) assert(not FIGHTS.I,'a bike does not drift') W.model=295 BM.S.drift=false move(1500,15,.7) assert(not FIGHTS.I,'switched off') BM.S.drift=true
- move(2000,15,0) go('CARS','Races and drifting','Drift run') assert(RACE.on()) for i=1,14 do move(3000,15,.7) move(1400,15,0) end assert(not RACE.on()) assert(LIFE.get(599,0)>3000,LIFE.get(599,0)) print('drift ok',LIFE.get(599,0)) W.car=false
+ move(2000,15,0) go('JOBS','Races and drifting','Drift run') assert(RACE.on()) for i=1,14 do move(3000,15,.7) move(1400,15,0) end assert(not RACE.on()) assert(LIFE.get(599,0)>3000,LIFE.get(599,0)) print('drift ok',LIFE.get(599,0)) W.car=false
  PedGetHeading=oldH
  -- photo mode: the camera moves, the clock comes back, a blow ends it
  local cam,fov,back CameraSetXYZ=function(x,y,z,a,b,c) assert(c) cam={x,y,z,a,b,c} end CameraSetFOV=function(f) fov=f end CameraReturnToPlayer=function() back=true end
  local oldS=GetStickValue local stk={} GetStickValue=function(b,p) return stk[b] or oldS(b,p) end
- W.x,W.y,W.z,W.h,W.hp=270,-110,6.4,10,200 go('WORLD','Photo mode') run(300) assert(PHOTO.on() and cam and W.ctl==0 and not UI.open) assert(math.abs(cam[1]-270)<.01 and math.abs(cam[2]+107)<.01 and cam[5]<cam[2],'in front of him, looking back')
+ W.x,W.y,W.z,W.h,W.hp=270,-110,6.4,10,200 go('CAMERA','Photo mode') run(300) assert(PHOTO.on() and cam and W.ctl==0 and not UI.open) assert(math.abs(cam[1]-270)<.01 and math.abs(cam[2]+107)<.01 and cam[5]<cam[2],'in front of him, looking back')
  local y0=cam[2] stk[17]=1 run(500) stk[17]=nil assert(cam[2]<y0-1,'forwards') local x0=cam[1] stk[16]=-1 run(500) stk[16]=nil assert(math.abs(cam[1]-x0)>1) stk[17]=-1 run(20000) stk[17]=nil assert((cam[1]-270)^2+(cam[2]+110)^2<=401,'stays near him')
  PAD[12]=true run(5000) PAD[12]=nil assert(fov==20) press(U) assert(W.h==11) press(R) FIGHTS.I=nil run(400) assert(FIGHTS.I) press(6) FIGHTS.I=nil run(600) assert(not FIGHTS.I,'a clean picture') PAD[D]=true run(1500) PAD[D]=nil assert(not UI.open)
- press(O) assert(not PHOTO.on() and back and W.ctl==1 and W.h==10,'all as before '..W.h) go('WORLD','Photo mode') run(200) W.hp=150 run(100) assert(not PHOTO.on() and W.ctl==1,'hurt') W.hp=200
- go('WORLD','Photo mode') run(200) local ld=AreaIsLoading AreaIsLoading=function() return true end run(100) assert(not PHOTO.on()) AreaIsLoading=ld run(100) CameraSetXYZ=nil go('WORLD','Photo mode') assert(note("can't do that") and not PHOTO.on()) shut() GetStickValue=oldS print('photo ok')
+ press(O) assert(not PHOTO.on() and back and W.ctl==1 and W.h==10,'all as before '..W.h) go('CAMERA','Photo mode') run(200) W.hp=150 run(100) assert(not PHOTO.on() and W.ctl==1,'hurt') W.hp=200
+ go('CAMERA','Photo mode') run(200) local ld=AreaIsLoading AreaIsLoading=function() return true end run(100) assert(not PHOTO.on()) AreaIsLoading=ld run(100) CameraSetXYZ=nil go('CAMERA','Photo mode') assert(note("can't do that") and not PHOTO.on()) shut() GetStickValue=oldS print('photo ok')
  -- the combo maker: changes are kept, come back, and are what Jimmy does
  local mine,at_=COMBAT.find('My style') assert(at_==table.getn(COMBAT.STYLES)) go('FIGHT','Make your own style') assert(val('1st hit')=='Left jab') at('1st hit') press(LF) assert(val('1st hit')=='Windmill','no fireball for a tap: '..val('1st hit')) press(R) press(R) assert(val('1st hit')=='Right jab') assert(mine.light[1][2]==COMBAT.MOVES[2][2][2])
  at('Flick, then tap') for i=1,7 do press(LF) end assert(val('Flick, then tap')=='Fireball',val('Flick, then tap')) assert(mine.special.wind.shot and mine.special.wind.act=='fall') at('Back + tap') press(R) press(R) assert(mine.special.sweep.name=='Axe handle 2' or mine.special.sweep.name=='Axe handle',mine.special.sweep.name)
@@ -419,7 +476,7 @@ do quiet() shut() W.x,W.y=270,-110 LIFE.set(106,0) LIFE.set(101,LIFE.get(101,1)+
  BM.S.calls='Off' tapU() assert(UI.open and UI.TABS==PHONE.TABS) shut() assert(W.ctl==1)
  PAD[U]=true run(500) PAD[U]=nil run(200) assert(not UI.open,'held: not the phone') W.mission=true tapU() assert(not UI.open,'mission') W.mission=false W.area=14 tapU() assert(not UI.open,'indoors') W.area=0
  PAD[10]=true tapU() PAD[10]=nil run(200) assert(not UI.open,'aiming') run(500)
- go('CREW') assert(UI.TABS~=PHONE.TABS and M.shown.tab==3) at('Phone') press(X) assert(UI.open and UI.TABS==PHONE.TABS) shut() go('MAP') shut()
+ go('SETTINGS') assert(UI.TABS~=PHONE.TABS) for i=1,9 do if M.shown.tab==0 then break end press(12) end at('Contacts') press(X) assert(UI.open and UI.TABS==PHONE.TABS) shut() go('MAP') shut()
  for i=620,631 do LIFE.set(i,0) end phone(1) assert(sfind(SCREEN,'No messages',1,true)) phone(2) at('Zoe') press(X) at('Write a message') press(X) assert(note('Message sent')) press(X) assert(note("hasn't answered")) shut()
  run(8000) assert(msgs()==1 and math.floor(LIFE.get(620,0)/1000)==3 and LIFE.get(208,0)>=7,LIFE.get(620,0)) phone(1) assert(sfind(SCREEN,'Zoe: new',1,true),SCREEN) press(X) assert(math.mod(LIFE.get(620,0),10)==0) at('Delete') press(X) assert(msgs()==0 and sfind(SCREEN,'No messages',1,true),SCREEN) shut()
  for i=1,14 do PHONE.receive(i,1) end assert(msgs()==12 and LIFE.get(620,0)==14011 and LIFE.get(631,0)==3011) run(6000) assert(KEPT[620]=='14011','kept') phone(1) for i=1,12 do press(D) end at('Delete all') press(X) assert(msgs()==0) shut()
@@ -429,7 +486,7 @@ do quiet() shut() W.x,W.y=270,-110 LIFE.set(106,0) LIFE.set(101,LIFE.get(101,1)+
  W.x,W.y=270,-110 phone(2) at('Petey') press(X) at('Call') press(X) run(3000) need('already today') run(5000) assert(not PHONE.busy())
  -- calls that come in, every kind, with every answer
  BM.S.calls='Often' local seen={} LIFE.set(103,0)
- for i=1,60 do W.mission=true run(1000) quiet() W.x,W.y=270,-110 for k=620,631 do LIFE.set(k,0) end run(16000) if not PHONE.busy() then phone(7) at('Ring me now') press(X) run(2000) end
+ for i=1,60 do W.mission=true run(1000) quiet() W.x,W.y=270,-110 for k=620,631 do LIFE.set(k,0) end run(16000) if not PHONE.busy() then phone(8) at('Ring me now') press(X) run(2000) end
   local how=math.mod(i,3) if PHONE.busy() then need('is calling') local _,_,who=sfind(FIGHTS.I.s,'^(.-) is calling') seen[who]=(seen[who] or 0)+1 assert(not UI.open)
    if how==0 then run(16000) assert(not PHONE.busy(),'rings for ever') if who~='Unknown number' then assert(msgs()>=1,'missed '..who..' '..msgs()..' '..LIFE.get(620,0)..' '..LIFE.get(621,0)) end
    elseif how==1 then tapD() assert(not PHONE.busy() and not UI.open)
@@ -439,7 +496,7 @@ do quiet() shut() W.x,W.y=270,-110 LIFE.set(106,0) LIFE.set(101,LIFE.get(101,1)+
   else seen.text=(seen.text or 0)+1 end shut() end
  for w,n in pairs(seen) do print('phone',w,n) end assert(seen['Courier office'] and seen['Fight club'] and seen.Petey and seen.text)
  -- a mission, or the menu, ends a call; an invitation can be accepted from the inbox
- W.mission=true run(1000) W.mission=false local r=math.random math.random=function(a,b) if b then return b end return 1 end run(16000) phone(7) at('Ring me now') press(X) run(2000) assert(PHONE.busy()) W.mission=true run(200) assert(not PHONE.busy()) W.mission=false math.random=r
+ W.mission=true run(1000) W.mission=false local r=math.random math.random=function(a,b) if b then return b end return 1 end run(16000) phone(8) at('Ring me now') press(X) run(2000) assert(PHONE.busy()) W.mission=true run(200) assert(not PHONE.busy()) W.mission=false math.random=r
  BM.S.calls='Off' LIFE.set(101,LIFE.get(101,1)+1) run(1000) for i=1,60 do if SOCIAL.invitation() then break end run(30000) end local inv=SOCIAL.invitation() assert(inv) phone(1) press(X) at('Accept') press(X) run(1500) assert(sfind(BM.goalName() or '',' with ',1,true)) W.x=900 W.mission=true run(1500) W.mission=false quiet() W.x,W.y=270,-110 run(500)
  print('phone ok') end
 shut() math.randomseed(5) open() for i=1,9000 do if not UI.open and not BM.busy then for k=1,9 do if UI.open then break end open() end end press(math.random(0,9)>7 and O or ({U,D,LF,R,X,X,D,12,10})[math.random(1,9)]) if math.random(1,40)==1 then W.z=W.z+1 end end

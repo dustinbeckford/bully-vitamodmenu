@@ -12,7 +12,7 @@ local UP, DOWN, TRIANGLE = 2, 3, 9
 local OPEN_MS = 600
 local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
 	map = false, info = false, anim = true, drag = true, power = 1, fightM = true, flow = true, auto = "Off", hits = true,
-	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then"}
+	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, lk_auto = "When I attack", camera = "Fight club", bars = true, style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then"}
 for k, v in pairs(STREET.DEFAULTS) do S[k] = v end
 BM.S = S
 local try, yes, is, down, send, notify, whole, hit = BM.try, BM.yes, BM.is, BM.down, BM.send, BM.notify, BM.whole, BM.hit
@@ -172,7 +172,7 @@ local function endJump()
 	end
 end
 local function superJump(now)
-	if not S.jump or is(PlayerIsInAnyVehicle) then endJump() C.z = nil return end
+	if not S.jump or COMBAT.jumping() or is(PlayerIsInAnyVehicle) then endJump() C.z = nil return end
 	local _, _, z = PlayerGetPosXYZ()
 	local dt = now - C.t
 	if C.z and dt > 0 and dt < 250 then
@@ -803,7 +803,7 @@ STREET.start({S = S, notify = notify, me = function() return me end, lesson = FI
 	free = function() return not is(MissionActive) and not job and not BM.busy end,
 	hold = function() return not UI.open and not PHONE.busy() and down(UP) end,
 	rode = SOCIAL.rode, painted = GARAGE.painted, bribed = function() LIFE.count("bribes") end,
-	sit = BM.sit,
+	sit = BM.sit, guard = function() return COMBAT.guard(GetTimer()) end, parried = FIGHT.parried,
 	tune = function(row, a, b, c, d, e) send("H " .. row .. " " .. a .. " " .. b .. " " .. c .. " " .. d .. " " .. e) end})
 local function street(now)
 	STREET.update(now)
@@ -856,20 +856,18 @@ for _, c in ipairs(CARS) do
 	table.insert(spawn, {x[1], function() spawnCar(x) end})
 end
 page("spawn", "SPAWN A VEHICLE", spawn)
-page("cars", "CARS", {link("My vehicles", "garage"), link("Spawn a vehicle", "spawn"), link("Tuning and paint", "tuning"), link("Races and drifting", "races"),
+page("cars", "CARS", {link("Spawn a vehicle", "spawn"), link("Tuning and paint", "tuning"),
 	{"Drive nearest vehicle", driveNearest}, {"Unstick car", unstick}, {"Get out", function() if yes(PlayerIsInAnyVehicle) then job = leaveCar end end},
 	pick("Car power", "power", {1, 1.5, 2, 3}, true, function() T.powerT = 0 end),
 	toggle("Friends ride along", "st_ride"), toggle("Triangle takes any car", "tri"),
 	toggle("Get-in animation", "anim", function() T.failIn, T.failOut = 0, 0 end),
 	toggle("People can drag you out", "drag"), toggle("Crashes hurt", "st_crash"), pick("Speedometer", "st_speedo", STREET.UNITS)})
-page("crew", "CREW AND FRIENDS", {
-	{"Phone", function() PHONE.open() end}, link("Friends", "friends"),
+page("crew", "YOUR CREW", {
 	{"Recruit student", STREET.recruitNearest},
 	{"Crew: attack my target", STREET.attack, function() return STREET.crewSize() .. " of " .. STREET.MAX end},
 	{"Send the crew home", function() STREET.dismiss() end},
 	{"Bribe prefect or police", STREET.bribeNearest},
 	toggle("Hold D-pad Up for it", "st_talk"),
-	{"Courier job", function() JOBS.start() end, JOBS.label}, link("Fight club", "club"),
 })
 page("cheats", "CHEATS", {
 	toggle("Unlimited health", "god"), toggle("Never wanted", "wanted"),
@@ -896,7 +894,7 @@ page("unlock", "UNLOCKS AND CLOTHES", {
 	end},
 })
 page("jimmy", "JIMMY", {
-	link("Perks", "perks"), link("Daily challenges", "challenges"), link("Statistics", "stats"), link("Weapons", "weapons"), link("Unlocks and clothes", "unlock"), link("Replay missions", "replay"),
+	link("Weapons", "weapons"), link("Unlocks and clothes", "unlock"),
 	pick("Money multiplier", "money", {1, 2, 3, 5, 10}, true),
 }, LIFE.side)
 page("world", "WORLD", {
@@ -914,7 +912,6 @@ page("world", "WORLD", {
 	weather(0, "Weather 1"), weather(1, "Weather 2"), weather(2, "Weather 3"), weather(3, "Weather 4"),
 	weather(4, "Weather 5"), weather(5, "Weather 6"),
 	{"Normal weather", function() try(WeatherRelease) notify("Normal weather") end},
-	{"Photo mode", PHOTO.start},
 })
 
 page("map", "MAP", mapTop)
@@ -928,7 +925,7 @@ page("settings", "SETTINGS", {
 	{"Settings are kept", nil, function() if UI.loaded then return "yes" end return "no" end, d = "Everything you set here is there again next time, whichever save you load. If this says no, the overlay plugin is an older one."},
 })
 FIGHT.pages()
-UI.tabs({{"MAP", "map"}, {"CARS", "cars"}, {"FIGHT", "fight"}, {"CREW", "crew"}, {"JIMMY", "jimmy"}, {"WORLD", "world"}, {"CHEATS", "cheats"}, {"SETTINGS", "settings"}})
+UI.tabs({{"PHONE", "phone"}, {"CARS", "cars"}, {"FIGHT", "fight"}, {"JIMMY", "jimmy"}, {"WORLD", "world"}, {"CHEATS", "cheats"}, {"SETTINGS", "settings"}})
 
 -- what is kept, and where (never change a number: the file on the memory card goes by it)
 UI.settings(S)
@@ -942,6 +939,9 @@ UI.keep(56, "lk_mode", LOCK.MODES)
 UI.keep(34, "drift")
 UI.keep(57, "phone")
 UI.keep(58, "calls", PHONE.CALLS)
+UI.keep(59, "lk_auto", LOCK.AUTO)
+UI.keep(60, "camera", FIGHT.CAMERAS)
+UI.keep(61, "bars")
 UI.keep(54, "colour", {"Gold", "Blue", "Green", "Red", "Purple", "White"})
 -- the name of a combo is kept as its number in the list of the style; "Best" is the first
 local function comboAt(put)
@@ -1004,7 +1004,7 @@ local function frame(now)
 		if now - downSince > OPEN_MS then
 			downSince = nil
 			FIGHT.release()
-			UI.show(FIGHT.atCloset() and {3, "styles"} or BM.busy and {4, "club"})
+			if BM.busy then UI.show({3, "club"}, PHONE.TABS) else UI.show(FIGHT.atCloset() and {3, "styles"}) end
 		end
 	else downSince = nil end
 end

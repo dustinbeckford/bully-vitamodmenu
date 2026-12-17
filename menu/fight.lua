@@ -101,29 +101,96 @@ local function draw(now)
 		if c.label and c.labelT and now - c.labelT < 900 then word = c.label end
 		send("C " .. c.n .. " " .. math.floor(c.dmg) .. " " .. left .. "|" .. word)
 	end
-	local m, hp, n = LOCK.info()
+	local m, hp, n, foe = LOCK.info()
 	if m then send("Z " .. m .. " " .. hp .. " " .. n) end
+	local power = COMBAT.power()
+	if m and S.bars and m < 8 and COMBAT.aiming() and S.advanced and not CLUB.foes() then
+		local max = BM.num(PedGetMaxHealth, BM.me) or 100
+		send("F" .. math.max(0, math.min(100, math.floor((PlayerGetHealth() or 0) * 100 / math.max(1, max)))) .. "|" .. FIGHT.me() .. "|" .. hp .. "|" .. STREET.name(foe))
+	end
 	local kept = LOCK.kept()
 	if kept and not F.kept then F.keptT = now end
 	F.kept = kept
-	if kept and now >= F.keptT and now - F.keptT < 2000 then send("ILOCKED ON|Tap L to let go   Right stick or its click: next opponent")
-	elseif COMBAT.aiming() then
+	if COMBAT.aiming() then
 		F.aimT = F.aimT or now
 		if not F.hintT then F.hintT = now end
-		if S.hints or now - F.hintT < 2500 and now >= F.hintT then
-			if S.advanced then send("IADVANCED TARGETING|Square light   Triangle heavy   Circle special   X jump   Right stick: flick   D-pad left / right: vanilla")
-			else send("IVANILLA TARGETING|D-pad left / right: advanced targeting") end
+		if S.advanced and down(12) or S.advanced and down(13) then send("IGUARD|+ Square throw   + Triangle super   + Circle power move   + X breaker")
+		elseif COMBAT.wounded() then send("IFINISH IT!|Hold R and press Triangle")
+		elseif S.hints or now - F.hintT < 3500 and now >= F.hintT then
+			if S.advanced then send("IFIGHTER CONTROLS|Square light   Triangle heavy   Circle special   X jump   R guard   Stick twice: dash   D-pad left / right: off")
+			else send("IVANILLA CONTROLS|D-pad left / right: fighter controls") end
 		end
 	else
 		if F.aimT and now - F.aimT > 20000 then F.hintT = nil end
 		F.aimT = nil
+		if kept and now >= F.keptT and now - F.keptT < 2000 then send("ILOCKED ON|Tap L to let go   Right stick or its click: next opponent") end
 	end
+	if F.shout and now < F.shoutT and F.shoutT - now < 3000 then send("Y" .. F.shout) else F.shout = nil end
+end
+function FIGHT.me() -- Jimmy's name over his health, with the power meter behind it
+	if not S.advanced or not FIGHT.style().light then return "JIMMY" end
+	local p = math.floor(COMBAT.power())
+	if p >= 300 then return "JIMMY  POWER MAX" end
+	return "JIMMY  POWER " .. math.floor(p / 100) .. "." .. math.floor(math.mod(p, 100) / 10)
+end
+local function shout(big, small, ms) F.shout, F.shoutT = big .. "|" .. (small or ""), GetTimer() + (ms or 900) end
+-- the one he was fighting is down
+local function watch(now)
+	local p = LOCK.target()
+	local hp = PlayerGetHealth() or 0
+	if F.foe and p ~= F.foe then
+		local old, t = F.foe, F.foeT
+		F.foe = nil
+		if S.advanced and S.bars and now - t < 400 and not CLUB.foes() and not TRAIN.on() and yes(PedIsValid, old) and (yes(PedIsDead, old) or (BM.num(PedGetHealth, old) or 1) <= 0) then
+			if hp >= F.foeHp then shout("K.O.", "PERFECT", 1400) else shout("K.O.", nil, 1200) end
+		end
+	end
+	if p then
+		if F.foe ~= p then F.foe, F.foeHp = p, hp end
+		F.foeT = now
+	end
+end
+-- ============================================================ the camera of a fighting game: from the side, both of them in the picture
+FIGHT.CAMERAS = {"Off", "Fight club", "Always"}
+local function cameraOff()
+	if not F.cam then return end
+	F.cam = nil
+	try(CameraReturnToPlayer)
+end
+local function camera(now)
+	local p = LOCK.target()
+	local want = p and S.camera ~= "Off" and S.advanced and (S.camera == "Always" or CLUB.foes()) and not is(MissionActive) and COMBAT.aiming() and yes(PedIsValid, p)
+	local ok, px, py, pz
+	if want then ok, px, py, pz = pcall(PedGetPosXYZ, p) end
+	if not want or not ok or not px or type(CameraSetXYZ) ~= "function" then
+		if F.cam and now - F.cam.seen > 350 then cameraOff() end
+		return
+	end
+	local x, y, z = PlayerGetPosXYZ()
+	local dx, dy = px - x, py - y
+	local d = math.sqrt(dx * dx + dy * dy)
+	if d > 7 then if F.cam and now - F.cam.seen > 350 then cameraOff() end return end
+	local c = F.cam
+	if d > 0.3 then dx, dy = dx / d, dy / d elseif c then dx, dy = c.dx, c.dy else return end
+	local mx, my, mz = (x + px) / 2, (y + py) / 2, (z + pz) / 2
+	local far = math.max(3.8, 2.6 + d)
+	local nx, ny = -dy, dx -- of the two sides the one the camera is on already
+	if c and (c.x - mx) * nx + (c.y - my) * ny < 0 then nx, ny = dy, -dx end
+	local tx, ty, tz = mx + nx * far, my + ny * far, mz + 1.4
+	if not c then c = {x = tx, y = ty, z = tz, mx = mx, my = my, mz = mz, t = now} F.cam = c end
+	local k = math.min(1, math.max(0, now - c.t) * 0.007)
+	c.x, c.y, c.z = c.x + (tx - c.x) * k, c.y + (ty - c.y) * k, c.z + (tz - c.z) * k
+	c.mx, c.my, c.mz = c.mx + (mx - c.mx) * k, c.my + (my - c.my) * k, c.mz + (mz - c.mz) * k
+	c.t, c.seen, c.dx, c.dy = now, now, dx, dy
+	local right = dx * (c.my - c.y) - dy * (c.mx - c.x) -- is the opponent on the right of the picture?
+	if right >= 0 then c.side = 1 else c.side = -1 end
+	try(CameraSetXYZ, c.x, c.y, c.z, c.mx, c.my, c.mz + 0.9)
 end
 
 function FIGHT.start(s)
 	S = s
 	LOCK.start({S = S, me = function() return BM.me end, mine = function(p) return STREET.mine(p) end,
-		hold = function() return down(TARGET) end, click = function() return down(15) end,
+		hold = function() return down(TARGET) end, attack = function() return down(SQUARE) end, click = function() return down(15) end,
 		bare = function() local ok, w = pcall(PedGetWeapon, BM.me) return ok and w == -1 end,
 		can = function()
 			if is(PlayerIsInAnyVehicle) or is(MinigameIsActive) or lesson() or ownButtons() then return false end
@@ -138,9 +205,9 @@ function FIGHT.start(s)
 			F.hintT = GetTimer()
 			try(SoundPlay2D, "ButtonUp")
 		end,
-		button = down,
-		lock = function(on) -- everything but Square, Triangle, Circle, Cross, D-pad left/right and the right stick
-			if on then try(PlayerLockButtonInputsExcept, true, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 24) else try(PlayerLockButtonInputsExcept, false) end
+		button = down, guard = function() return down(12) or down(13) end, shout = shout, side = function() return F.cam and F.cam.side end,
+		lock = function(on) -- everything but Square, Triangle, Circle, Cross, R, D-pad left/right and the right stick
+			if on then try(PlayerLockButtonInputsExcept, true, 2, 3, 4, 5, 10, 11, 14, 15, 16, 17, 24) else try(PlayerLockButtonInputsExcept, false) end
 		end,
 		threat = function(now) return S.st_guard == "Off" and S.st_dodge and STREET.threat(now) end,
 		flow = function() return S.flow or TRAIN.on() end,
@@ -160,7 +227,8 @@ function FIGHT.start(s)
 			if LIFE.best("combo", n) and old > 0 then UI.toast("NEW BEST COMBO", n .. " hits, " .. math.floor(dmg) .. " damage", "gold") end
 		end})
 end
-function FIGHT.release() COMBAT.release() LOCK.release() end
+function FIGHT.release() cameraOff() COMBAT.release() LOCK.release() end
+function FIGHT.parried(now, p) COMBAT.parried(now) LOCK.to(p) shout("PARRY", nil, 450) try(SoundPlay2D, "NavUp") end
 local function flickAside() -- the right stick, while advanced targeting doesn't need it
 	if not LOCK.target() or COMBAT.advanced() then F.centre = nil return end
 	local ok, x = pcall(GetStickValue, 18, 0)
@@ -182,7 +250,7 @@ function FIGHT.update(now, off)
 		return
 	end
 	LOCK.update(now, off)
-	if not off then flickAside() end
+	if off then cameraOff() else flickAside() watch(now) camera(now) end
 	COMBAT.update(now, off)
 	if not off then draw(now) end
 end
@@ -236,6 +304,23 @@ UI.page("styles", "FIGHTING STYLE", function()
 	end
 	return items
 end)
+local function row(name, how, d) return {name, nil, function() return how end, d = d} end
+UI.page("controls", "FIGHTER CONTROLS", {
+	row("Light attack", "Square", "Three in a row make the basic combo. Lock on first: tap L, or just hit somebody who is after you."),
+	row("Heavy attack", "Triangle", "After light hits it launches, finishes or stuns."),
+	row("Specials", "Circle", "With the stick forward, back or sideways it is another one. The style decides which."),
+	row("Guard", "hold R", "Blows hardly hurt, and Jimmy stays on his feet. Grabs go through a guard: step away from those."),
+	row("Parry", "R just in time", "Guard right before the blow lands: they stumble, power goes up, and your next hit is a counter."),
+	row("Throw", "R + Square", "Goes through a guard and puts them on the floor."),
+	row("Power move", "R + Circle", "One bar: the special of that direction, much harder, and nothing stops it."),
+	row("Super", "R + Triangle", "Three bars: a whole combo. Only one bar when they have a fifth of their health left."),
+	row("Breaker", "R + X", "One bar, while somebody is hitting you: throws him off."),
+	row("Dash in", "Forward twice", "Runs up to them, also from farther away."),
+	row("Dodge back", "Back twice", "Nothing hits Jimmy at the start of it."),
+	row("Sidestep", "Left or right twice", "Round them, out of the way of a straight blow."),
+	row("Jump", "X", "Square or Triangle in the air attack. X just as a blow comes dodges it."),
+	row("Next opponent", "Right stick", "Flick it to that side, or click it for the next one round."),
+})
 local function stepStyle(way)
 	local n = table.getn(STYLES)
 	FIGHT.choose(math.mod((F.want or F.style) - 1 + way + n, n) + 1)
@@ -255,7 +340,8 @@ function FIGHT.pages()
 		UI.link("Combo list", "guide"),
 		{"Combo practice", function() TRAIN.start(0) end, to = true},
 		UI.link("Make your own style", "maker"), UI.link("Make your own combo", "mycombo"),
-		UI.toggle("Lock-on", "lk_on"), UI.pick("Lock-on button", "lk_mode", LOCK.MODES), UI.toggle("Dash attacks", "lk_dash"), UI.toggle("Advanced targeting", "advanced"), UI.toggle("Combo system", "flow"),
+		UI.toggle("Fighter controls", "advanced"), UI.link("Fighter controls: the list", "controls"), UI.pick("Fight camera", "camera", FIGHT.CAMERAS), UI.toggle("Health and power bars", "bars"),
+		UI.toggle("Lock-on", "lk_on"), UI.pick("Lock-on button", "lk_mode", LOCK.MODES), UI.pick("Lock on by itself", "lk_auto", LOCK.AUTO), UI.toggle("Dash attacks", "lk_dash"), UI.toggle("Combo system", "flow"),
 		UI.toggle("Reverse grabs of adults", "st_reverse"), UI.toggle("X to dodge", "st_dodge"), UI.pick("Auto defence", "st_guard", STREET.GUARDS),
 		UI.toggle("Styles in missions too", "fightM"), UI.toggle("Hit counter", "hits"), UI.toggle("Always show the buttons", "hints"),
 	}, function()

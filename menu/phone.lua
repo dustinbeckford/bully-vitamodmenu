@@ -172,9 +172,9 @@ local function plan(now)
 	local e = EVERY[BM.S.calls] or EVERY["Now and then"]
 	P.next = now + math.random(e[1], e[2])
 end
-function PHONE.open()
+function PHONE.open(app)
 	if FIGHT then FIGHT.release() end
-	UI.show(unread() > 0 and {1}, PHONE.TABS)
+	UI.show(app and {app} or unread() > 0 and {1}, PHONE.TABS)
 end
 function PHONE.update(now)
 	if not UI.loaded then return end
@@ -230,10 +230,11 @@ UI.page("message", "MESSAGE", function()
 	add("Delete", function() remove(m.n) UI.back() end)
 	return items
 end)
-UI.page("phonejobs", "JOBS", {{"Courier job", function() JOBS.start() end, JOBS.label}, UI.link("Fight club", "club"), UI.link("Races and drifting", "races"), UI.link("Daily challenges", "challenges")})
+UI.page("phonejobs", "JOBS", {{"Courier job", function() JOBS.start() end, JOBS.label}, UI.link("Fight club", "club"), UI.link("Races and drifting", "races"), UI.link("Replay missions", "replay")})
+UI.page("profile", "JIMMY", {UI.link("Perks", "perks"), UI.link("Daily challenges", "challenges"), UI.link("Statistics", "stats")}, LIFE.side)
 UI.page("phonecam", "CAMERA", {{"Photo mode", PHOTO.start}})
 UI.page("phoneset", "PHONE OPTIONS", {
-	UI.toggle("Short D-pad Up opens it", "phone", nil, "Outdoors and outside of missions. Holding Up still recruits and bribes. Off: open it from the Crew tab."),
+	UI.toggle("Short D-pad Up opens it", "phone", nil, "Outdoors and outside of missions. Holding Up still recruits and bribes. Off: open it from the menu."),
 	UI.pick("Calls", "calls", PHONE.CALLS),
 	{"Ring me now", function()
 		UI.close()
@@ -241,6 +242,15 @@ UI.page("phoneset", "PHONE OPTIONS", {
 		P.next, P.hurt = GetTimer() + 1500, nil
 	end, d = "Somebody gets in touch at once. Only outdoors, and not while something else is going on."},
 })
-PHONE.TABS = {{"MESSAGES", "inbox"}, {"CONTACTS", "friends"}, {"JOBS", "phonejobs"}, {"GARAGE", "garage"}, {"MAP", "map"}, {"CAMERA", "phonecam"}, {"OPTIONS", "phoneset"}}
-UI.TEXT["Phone"] = "Messages, contacts, jobs, garage, map and camera. Outdoors, a short press of D-pad Up opens it too."
+PHONE.TABS = {{"MESSAGES", "inbox"}, {"CONTACTS", "friends"}, {"JOBS", "phonejobs"}, {"GARAGE", "garage"}, {"MAP", "map"}, {"CAMERA", "phonecam"}, {"JIMMY", "profile"}, {"OPTIONS", "phoneset"}}
+-- the first tab of the menu: the same apps, for where the short press doesn't work
+local APPS = {{"Messages", "What people wrote. Friends also call."}, {"Contacts", "Friends, your crew, and everything you can do with them."},
+	{"Jobs", "Courier job, fight club, races and drifting, and missions to play again."}, {"Garage", "Your own vehicles: buy, bring, sell."},
+	{"Map", "Fast travel, waypoints and your pins."}, {"Camera", "Photo mode."}, {"Jimmy", "Perks, daily challenges and statistics."}, {"Phone options", "Calls, and how the phone opens."}}
+local items = {}
+for i, a in ipairs(APPS) do
+	local n = i
+	table.insert(items, {a[1], function() PHONE.open(n) end, n == 1 and function() local k = unread() if k > 0 then return k .. " new" end return "" end or nil, to = true, d = a[2]})
+end
+UI.page("phone", "PHONE", items)
 UI.TEXT["Calls"] = "How often somebody calls. Off: friends send messages instead."

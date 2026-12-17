@@ -539,6 +539,7 @@ UI.page("friends", "FRIENDS", function()
 	if O.inv then
 		table.insert(items, {"Accept: " .. O.inv.p[1], SOCIAL.accept, d = "Wants to hang out at the " .. O.inv.place[1] .. "."})
 	end
+	table.insert(items, UI.link("Your crew", "crew", "Recruit students, give orders, pay off prefects and police."))
 	for _, p in ipairs(PEOPLE) do
 		local q = p
 		table.insert(items, {q[1], function() O.who = q UI.push("friend") end, function() return status(q) end, to = true, side = function() return {{"Friendship", status(q), like(q)}, {"Likes", q[3]}} end})
@@ -667,7 +668,7 @@ local function bout(title, foes) -- one fight; true when he wins, nil when nobod
 	BM.pause(300000, function()
 		local now = GetTimer()
 		if AreaGetVisible() ~= 54 or C.quit then won = false return true end
-		local up, bars = 0, "F" .. math.max(0, math.floor(((PlayerGetHealth() or 0) - 12) * 100 / math.max(1, max - 12))) .. "|JIMMY"
+		local up, bars = 0, "F" .. math.max(0, math.floor(((PlayerGetHealth() or 0) - 12) * 100 / math.max(1, max - 12))) .. "|" .. FIGHT.me()
 		for _, f in ipairs(C.foes) do
 			local hp = num(PedGetHealth, f.ped)
 			if not yes(PedIsValid, f.ped) or yes(PedIsDead, f.ped) or not hp or hp <= 0 then f.hp = 0 else f.hp = hp up = up + 1 end
@@ -787,6 +788,7 @@ local function bet() -- one fight against somebody, for money
 	end)
 end
 function CLUB.hold() return C.hold end
+function CLUB.foes() return C.foes ~= nil end -- a fight is on: the club shows the bars itself
 function CLUB.next() -- who is next, and for how much; nothing when he is the champion
 	local r = LADDER[get(103, 0) + 1]
 	if r then return r[1][2] .. (r[2] and ", " .. r[2][2] or "") .. (r[3] and ", " .. r[3][2] or ""), dollars(r.prize) end

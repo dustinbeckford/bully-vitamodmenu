@@ -89,6 +89,10 @@ local function letGo(i, ambient)
 		nxt.boss = boss
 	end
 end
+function STREET.name(p) -- for the bar over his health
+	local k = kind(p)
+	return ALL_STUDENTS[k] or k == PREFECT and "Prefect" or k == COP and "Police" or "Opponent"
+end
 function STREET.mine(p) return inCrew(p) ~= nil or p == STREET.friend end -- nobody to fight
 function STREET.crewSize() return table.getn(crew) end
 function STREET.dismiss(quiet)
@@ -352,6 +356,7 @@ end
 -- Grabs: dodged, never parried. An attempt is one of the attacker's own moves or the game's common grapple. Once he has hold of Jimmy there is
 -- a short moment to break free. Prefects and police too, before they get him busted: they end up on the floor (st_reverse).
 local GRAPPLE = "/Global/Actions/Grapples"
+local PARRY_MS = 260 -- a guard that goes up this late is a parry
 local FREE_MS, GRIP_MS = 900, 1400 -- prefects, police and other grown-ups: Jimmy can turn their grip around for a little longer
 local function throw(p, now) -- what the grown-up gets for it: on the floor, and Jimmy is free
 	D.downP, D.downT = p, now + 250
@@ -390,7 +395,8 @@ function STREET.threat(now) return D.tryBy ~= nil and now - D.tryT < 120 end -- 
 local function runGuard(now)
 	-- with the cheat off he can still dodge by hand: Cross, just when a punch or kick comes
 	local byHand = S.st_guard == "Off"
-	if byHand and not S.st_dodge then return end
+	local held = E.guard and E.guard() -- fighter controls: how long he has been guarding, in ms
+	if byHand and not S.st_dodge and not held and not D.hp and not D.stuck then return end
 	local me = E.me()
 	if byHand then
 		local c = E.cross and E.cross()
@@ -401,6 +407,12 @@ local function runGuard(now)
 		local hp = num(PlayerGetHealth)
 		if hp and hp > 0 and hp < D.hp then try(PlayerSetHealth, D.hp) end
 		if now > D.hpT then D.hp = nil end
+	end
+	if D.block then -- behind his guard: a blow doesn't throw him back
+		if now > D.block then D.block = nil
+		elseif plays(me, "/Global/HitTree") and not plays(me, "/Global/HitTree/Standing/BlockHits") then
+			try(PedSetActionNode, me, "/Global/Player", "Act/Player.act")
+		end
 	end
 	if D.stuck and now > D.stuck then -- a move that never ended by itself
 		D.stuck = nil
@@ -452,7 +464,21 @@ local function runGuard(now)
 	if from then D.tryBy, D.tryT = from, now end
 	if breakFree(me, now, byHand) then return end
 	if not from or now < D.nextT or not canGuard(me) then return end
+	if held and not grab then -- a grab goes through a guard
+		if held <= PARRY_MS then -- just in time: thrown back, and the next attack is a counter
+			try(PedFaceObject, me, from, 2, 0)
+			try(PedSetActionNode, from, "/Global/HitTree/Standing/BlockHits/Breaker/Breaker", "Act/HitTree.act")
+			D.hp, D.hpT, D.nextT, D.was[from] = num(PlayerGetHealth), now + 650, now + 500, nil
+			if E.parried then E.parried(now, from) end
+		else
+			D.hp, D.hpT = math.max(1, (num(PlayerGetHealth) or 1) - 1), now + 450
+			D.block, D.nextT = now + 450, now + 200
+			if E.blocked then E.blocked(now) end
+		end
+		return
+	end
 	if byHand then
+		if not S.st_dodge then return end
 		if not D.press or now - D.press > 350 then return end
 		D.press = nil
 		if COMBAT.dodged then COMBAT.dodged(now) end

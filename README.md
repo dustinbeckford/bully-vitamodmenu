@@ -13,12 +13,11 @@ the port never draws text that scripts print.
 
 | Tab | Contents |
 |---|---|
-| Map | Fast travel to every district and its landmarks, **pins of your own**, waypoints with a route along the streets, street map and clock on or off |
-| Cars | **My vehicles** (register, buy, sell, have them brought to you), spawn any car, tuning and paint, **races and drift scoring**, drive the nearest one, car power, friends ride along, Triangle enters any car, crash damage, speedometer |
-| Fight | Fighting style, **one-button combo** and which combo it does, combo list, **combo practice**, **your own style and combo**, **lock-on**, **advanced targeting**, reversing grabs, dodge, auto defence |
-| Crew | **Phone**, **friends**, recruit students, orders, bribes, **courier job**, **fight club** |
-| Jimmy | **Level and perks**, **daily challenges**, **statistics**, weapons, unlocks and clothes, **replay missions**, money multiplier |
-| World | How smart prefects, police and students are, dorm rooms open, time of day, weather, **photo mode** |
+| Phone | Opens the phone at one of its apps: messages, **contacts and crew**, **jobs** (courier, fight club, races and drifting, mission replay), **garage**, **map** (fast travel, waypoints, pins, street map), **camera**, **Jimmy** (perks, daily challenges, statistics), options |
+| Cars | Spawn any car, tuning and paint, drive the nearest one, car power, friends ride along, Triangle enters any car, crash damage, speedometer |
+| Fight | Fighting style, **fighter controls**, **fight camera**, **lock-on**, **one-button combo** and which combo it does, combo list, **combo practice**, **your own style and combo**, reversing grabs, dodge, auto defence |
+| Jimmy | Weapons, unlocks and clothes, money multiplier |
+| World | How smart prefects, police and students are, dorm rooms open, time of day, weather |
 | Cheats | Unlimited health, never wanted, unlimited ammo, 1-hit KO, super jump, infinite sprint, refill health, clear trouble |
 | Settings | Colour of the menu, what is shown on the screen |
 
@@ -122,7 +121,9 @@ down, it moves on by itself.
 
 **Dash attacks:** locked on, an attack from up to 7 metres away makes Jimmy rush at that opponent first. A wall or fence stops him.
 
-**Advanced targeting** (D-pad left or right while locked on switches it on and off):
+**Locking on by itself:** hit somebody who is after Jimmy and he stays on them, without L. It lets go when the fight is over or you walk away, and a tap of L stops it. "Lock on by itself" can be set to "Always" or "Off".
+
+**Fighter controls** (D-pad left or right while locked on switches them on and off):
 
 | Button | Move |
 |---|---|
@@ -131,6 +132,17 @@ down, it moves on by itself.
 | Circle, with a direction | Specials of the style |
 | X | Jump: Square or Triangle in the air attack |
 | Right stick flick | More specials. Left and right change the opponent when nobody is close |
+| Hold R | Guard: blows hardly hurt. Grabs go through it |
+| R just before a blow lands | Parry: they stumble, and the next hit is a counter |
+| R + Square | Throw, goes through a guard |
+| R + Circle, with a direction | Power move: that special, much harder (one bar) |
+| R + Triangle | Super: a whole combo (three bars, or one when they have a fifth of their health left) |
+| R + X, while being hit | Breaker (one bar) |
+| Stick forward twice | Dash in |
+| Stick back twice, or sideways twice | Dodge back, sidestep |
+
+The power meter fills with hits, parries, and the hits Jimmy takes. Both fighters' health is at the top of the screen. The **fight camera** shows the fight from the side: never,
+in the fight club, or always. With it, forward on the stick is towards the opponent on the screen.
 
 **Combo practice:** in an empty warehouse, with somebody who can take anything. D-pad left and right choose the combo, up shows it, hold down for the menu.
 
@@ -153,7 +165,7 @@ down, it moves on by itself.
 - **Speedometer** in km/h or mph, with the state of the vehicle.
 - **Collisions:** crashes hurt Jimmy (never fatally), and people hit by the car fall over. Sedans and the police SUV get a realistic weight, so bikes and small things no longer stop them.
 
-**Races and drifting** (Cars tab):
+**Races and drifting** (phone, Jobs):
 - **Races:** choose a course, drive to its start, and the time runs from there. The map shows the way from gate to gate. Cars and bikes have records and medals of their own, and every medal pays once. There are no opponents.
 - **Drift points:** the more sideways and the faster, the more points. Keep it going for a higher factor (up to x5). Going straight for a moment banks the points, a crash loses them. The Drift setup under Tuning helps.
 - **Drift run:** as many points as you can in 60 seconds.
@@ -161,9 +173,9 @@ down, it moves on by itself.
 **Your own style and combo** (Fight tab): choose what every tap, hold and stick move does, then pick "My style". A combo of your own has up to eight
 steps and works with every style; steps a style doesn't have are left out, and after a launcher the next three hits land in the air.
 
-**Replay missions** (Jimmy tab): the mission runs for real in the game you are playing, with the Jimmy you have now. Save first, in a slot you can go back to.
+**Replay missions** (phone, Jobs): the mission runs for real in the game you are playing, with the Jimmy you have now. Save first, in a slot you can go back to.
 
-**Photo mode** (World tab): sticks move and look, Triangle and X go up and down, L and R zoom, D-pad changes time and weather, Square hides the help,
+**Photo mode** (phone, Camera): sticks move and look, Triangle and X go up and down, L and R zoom, D-pad changes time and weather, Square hides the help,
 Circle leaves. PS button and START take the picture. The time and weather go back to normal afterwards.
 
 **Money multiplier:** money you earn (errands, missions, money you find) is multiplied. The menu's own

@@ -1,5 +1,10 @@
 ## 1.4 (not released yet)
 
+- **Fighter controls** (were "Advanced targeting"): guard and parry with R, throws, dashes and sidesteps, a power meter with power moves, a super and a breaker, health bars and K.O.
+- **Fight camera** from the side: in the fight club, always, or off.
+- **Locking on** by itself when Jimmy hits back. It now prefers whoever is closest, also behind him.
+- **Fixed:** while locked on, Jimmy could jump again in the air, higher and higher.
+- **The phone has more apps:** contacts and crew, jobs, garage, map, camera and Jimmy's progress moved there. The first tab of the menu opens them too.
 - **Phone:** a short press of D-pad Up opens it outdoors. Messages that are kept, contacts you can call, jobs, garage, map and camera. Friends, the courier office and the fight club call you while you walk around.
 - **Replay missions:** play every mission you finished again. Save your game first.
 - **Street races:** seven courses against the clock, with bronze, silver and gold for cars and for bikes. There are no opponents: you race the time.
