@@ -129,11 +129,13 @@ local function draw(now)
 end
 function FIGHT.me() -- Jimmy's name over his health, with the power meter behind it
 	if not S.advanced or not FIGHT.style().light then return "JIMMY" end
+	if COMBAT.rage() then return "JIMMY  RAGE" end
 	local p = math.floor(COMBAT.power())
 	if p >= 300 then return "JIMMY  POWER MAX" end
 	return "JIMMY  POWER " .. math.floor(p / 100) .. "." .. math.floor(math.mod(p, 100) / 10)
 end
 local function shout(big, small, ms) F.shout, F.shoutT = big .. "|" .. (small or ""), GetTimer() + (ms or 900) end
+FIGHT.shout = shout
 -- the one he was fighting is down
 local function watch(now)
 	local p = LOCK.target()
@@ -309,6 +311,12 @@ UI.page("controls", "FIGHTER CONTROLS", {
 	row("Light attack", "Square", "Three in a row make the basic combo. Lock on first: tap L, or just hit somebody who is after you."),
 	row("Heavy attack", "Triangle", "After light hits it launches, finishes or stuns."),
 	row("Specials", "Circle", "With the stick forward, back or sideways it is another one. The style decides which."),
+	row("Side, back, forward", "Stick + Square", "At the start of a combo: side hook, sweep, or a lunge from farther away. Square goes on from there."),
+	row("Kicks and uppercut", "Stick + Triangle", "Forward and sideways are kicks, back is an uppercut. For Tekken fighters back is the unblockable: slow, but no guard stops it."),
+	row("Out of a dash", "Forward x2, button", "A running punch or knee. Tekken fighters: Square Wind God Fist (at once: electric), Circle their low, Triangle the 10-hit combo."),
+	row("10-hit combo", "Dash, Triangle", "Tekken fighters. Then one press of any button for each of the other nine blows."),
+	row("Somebody else", "Stick at him", "Attack with the stick towards a second enemy: hits him, and the lock stays."),
+	row("Rage", "R + Triangle", "With a quarter of his health left Jimmy hits harder, and one super is free."),
 	row("Guard", "hold R", "Blows hardly hurt, and Jimmy stays on his feet. Grabs go through a guard: step away from those."),
 	row("Parry", "R just in time", "Guard right before the blow lands: they stumble, power goes up, and your next hit is a counter."),
 	row("Throw", "R + Square", "Goes through a guard and puts them on the floor."),
@@ -340,7 +348,7 @@ function FIGHT.pages()
 		UI.link("Combo list", "guide"),
 		{"Combo practice", function() TRAIN.start(0) end, to = true},
 		UI.link("Make your own style", "maker"), UI.link("Make your own combo", "mycombo"),
-		UI.toggle("Fighter controls", "advanced"), UI.link("Fighter controls: the list", "controls"), UI.pick("Fight camera", "camera", FIGHT.CAMERAS), UI.toggle("Health and power bars", "bars"),
+		UI.toggle("Fighter controls", "advanced"), UI.link("Fighter controls: the list", "controls"), UI.pick("Fight camera", "camera", FIGHT.CAMERAS), UI.toggle("Health and power bars", "bars"), UI.pick("Smarter enemies", "foes", {"Off", "Normal", "Hard"}),
 		UI.toggle("Lock-on", "lk_on"), UI.pick("Lock-on button", "lk_mode", LOCK.MODES), UI.pick("Lock on by itself", "lk_auto", LOCK.AUTO), UI.toggle("Dash attacks", "lk_dash"), UI.toggle("Combo system", "flow"),
 		UI.toggle("Reverse grabs of adults", "st_reverse"), UI.toggle("X to dodge", "st_dodge"), UI.pick("Auto defence", "st_guard", STREET.GUARDS),
 		UI.toggle("Styles in missions too", "fightM"), UI.toggle("Hit counter", "hits"), UI.toggle("Always show the buttons", "hints"),

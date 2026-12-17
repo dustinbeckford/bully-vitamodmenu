@@ -8,7 +8,7 @@ ImportScript = function(f) -- the same parts as in tools/build.py
  if f == 'BModFgt.lua' then part('combat', readAll('menu/combat.lua'))
  elseif f == 'BModStr.lua' then part('street', readAll('menu/data.lua') .. 'BMDATA = {LANDMARKS, CLOTHES}\n' .. readAll('menu/street.lua')) part('race', readAll('menu/race.lua'))
  elseif f == 'BModUi.lua' then for _, n in ipairs({'ui', 'text', 'lock', 'fight', 'maker'}) do part(n, readAll('menu/' .. n .. '.lua')) end
- elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'extra', 'phone'}) do part(n, readAll('menu/' .. n .. '.lua')) end else error(f) end end
+ elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'extra', 'phone', 'foe', 'tekken'}) do part(n, readAll('menu/' .. n .. '.lua')) end else error(f) end end
 T=0 PAD={} LOG={} W={area=0,x=270,y=-110,z=6.4,hp=100,pp=200,mission=false,car=false,wep=-1,owned={},cl={},ctl=1,h=10}
 local function L(s) table.insert(LOG,T..' '..s) end
 GetTimer=function() return T end
@@ -346,7 +346,7 @@ do local kept PedLockTarget=function(a,b,c) kept=b end TARGET=-1 FIGHTING=true C
  PedGetTargetPed=oldT FIGHTING=false print('lock ok') end
 quiet() CARS_NEAR=nil
 -- fighter controls: jump, guard and parry, footwork, throws, power, K.O., locking on by itself, the camera from the side
-do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIGHT.choose(1) run(4000) BM.S.lk_auto='Off' BM.S.camera='Off' BM.S.advanced=true BM.S.tri=false
+do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIGHT.choose(1) run(4000) BM.S.foes='Off' BM.S.lk_auto='Off' BM.S.camera='Off' BM.S.advanced=true BM.S.tri=false
  local SQ,TR,CI,XX,RB=6,9,8,7,12 if BM.S.auto~='Off' then BM.S.auto='Off' end
  local old={} for _,k in ipairs({'PedLockTarget','PedGetTargetPed','PlayerSetPosSimple','PedSetActionNode','PedIsPlaying','PedApplyDamage','PedFaceObjectNow','EffectCreate','GetStickValue','PedSetEffectedByGravity','PedGetWeapon','PedIsDead','PedFindInAreaXYZ','PedGetMaxHealth','CameraSetXYZ','CameraReturnToPlayer'}) do old[k]=_G[k] end
  PedGetWeapon=function() return -1 end
@@ -400,6 +400,41 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
  BM.S.camera='Fight club' step(500) assert(not cam) BM.S.camera='Always' fresh() step(1500) assert(cam,'camera') local side=math.abs(cam[2]-W.y) assert(side>3 and math.abs(cam[1]-(W.x+.6))<.3,'from the side '..side)
  local right=(cam[5]-cam[2])*1 COP.x=W.x+5 local s=-1 if cam[5]<cam[2] then s=1 end push(s,0) push(s,0) step(500) assert(not has(mine,'Evade') and COP.x-W.x<1.6,'forward is sideways on the stick '..COP.x-W.x..' '..last())
  local n=ret open() assert(ret==n+1) shut() BM.S.camera='Off' step(1000) cam=nil step(300) assert(not cam)
+ -- tekken: 10-hit combos, dashes, directions, the unblockable, somebody else, rage
+ local two=false PedFindInAreaXYZ=function() if two then return true,0,5,6 end return true,0,5 end local oldPos,oldIn,oldTree,fac=PedGetPosXYZ,PedIsInCombat,PedGetTargetPed,PedGetFaction local O2={x=0,y=0} local oldV=PedIsValid PedIsValid=function(p) return p==6 or oldV(p) end
+ PedGetPosXYZ=function(p) if p==6 then return O2.x,O2.y,W.z end return oldPos(p) end PedIsInCombat=function(p) if p==6 then return two end return oldIn(p) end PedGetTargetPed=function(p) if p==6 then return 0 end return oldTree(p) end
+ local oldD=PedApplyDamage local who={} PedApplyDamage=function(p,d) who[p]=(who[p] or 0)+d return oldD(p,d) end
+ local ids,oldL={},TRAIN.landed TRAIN.landed=function(id) table.insert(ids,id) end
+ local function ready(name) local _,i=COMBAT.find(name) FIGHT.choose(i) step(1500) W.hp=200 if not LOCK.kept() then tap(10,100) step(300) end fresh() EHP=1000 ids,who={},{} assert(LOCK.kept() and COMBAT.advanced(),name) end
+ local function hits(w) for _,i in ipairs(ids) do if i==w then return true end end end
+ local function dash() push(0,1) push(0,1) end
+ local order={['Mishima (Kazuya)']={2,1,2,2,3,4,4,3,2,1},['Jin Kazama']={2,3,3,3,2,1,2,3,4,2},['King']={1,2,1,1,2,4,4,4,1,3}}
+ for _,n in ipairs({'Mishima (Kazuya)','Jin Kazama','Heihachi Mishima','Paul Phoenix','King'}) do local st=COMBAT.find(n) assert(st.special.ten10 and not st.special.ten11)
+  if order[n] then for i=1,9 do local want=({'LeftCharge','RightCharge','MidKick','JackieKick'})[order[n][i]] assert(sfind(st.special['ten'..i][2],want,1,true),n..i) end end
+  ready(n) COP.x=W.x+3 dash() tap(TR) for i=1,60 do tap(math.mod(i,2)==0 and SQ or TR,50) step(60) if hits('ten10') then break end end step(900)
+  for i=1,10 do assert(ids[i]=='ten'..i,n..' blow '..i..': '..tostring(ids[i])) end assert(has(theirs,'KNOCKDOWN') and hurt>25 and hurt<70,n..hurt) print('10 hits',n,hurt) end
+ ready('Mishima (Kazuya)') dash() tap(TR) step(300) tap(SQ) step(2500) tap(SQ) step(700) assert(hits('ten2') and not hits('ten3') and sfind(last(),'LeftCharge',1,true),'out of rhythm: it starts over '..table.concat(ids,' '))
+ ready('Mishima (Kazuya)') dash() step(150) tap(SQ) step(900) assert(hits('wind') or hits('electric'),table.concat(ids,' ')) ready('Mishima (Kazuya)') push(0,1) ST[17]=1 PAD[SQ]=true step(33) PAD[SQ]=nil step(40) ST[17]=0 step(900) assert(hits('electric'),'electric '..table.concat(ids,' ')) ready('Mishima (Kazuya)') dash() step(150) tap(CI) step(900) assert(hits('demon'))
+ ready('Mishima (Kazuya)') ST[17]=-1 step(60) tap(TR) ST[17]=0 step(300) assert(not mine[1],'it takes a while') react,hers=T+1500,'/Global/HitTree/Standing/BlockHits' step(1800) assert(hurt>=24 and has(theirs,'KNOCKDOWN'),'unblockable '..hurt)
+ ready('Brawler') local function dir(x,y,b) ready('Brawler') ST[16],ST[17]=x,y step(60) tap(b) ST[16],ST[17]=0,0 step(1200) return last() end
+ assert(sfind(dir(1,0,SQ),'BackCharge',1,true)) assert(sfind(dir(0,1,TR),'KickThrust',1,true)) assert(sfind(dir(0,-1,TR),'UpperCut',1,true)) assert(sfind(dir(1,0,TR),'JackieKick',1,true)) assert(sfind(dir(0,1,SQ),'RightHook',1,true),'close by it stays the combo')
+ ready('Brawler') COP.x=W.x+2.6 ST[17]=1 tap(SQ) ST[17]=0 step(350) assert(has(mine,'Heavy1'),'lunge '..last()) step(150) tap(SQ) step(700) assert(hits('dir') and sfind(last(),'OverHand',1,true),'the combo goes on '..table.concat(ids,' '))
+ ready('Brawler') dash() tap(TR) step(1200) assert(sfind(last(),'HeavyKnee',1,true)) -- and out of a dash
+ ready('Brawler') two=true O2.x,O2.y=W.x,W.y+1.3 ST[16]=1 step(60) tap(SQ) ST[16]=0 step(1200) assert(who[6] and not who[5] and kept==5,'somebody else') O2.y=W.y-1.3 who={} fresh() ST[16]=1 step(60) tap(SQ) ST[16]=0 step(1200) assert(who[5] and not who[6],'he is on the other side') two=false
+ ready('Brawler') W.hp=40 step(200) assert(sfind(FIGHTS.F.s,'RAGE',1,true)) local pw=COMBAT.power() PAD[RB]=true step(60) tap(TR) PAD[RB]=nil assert(sfind(FIGHTS.Y.s,'RAGE ART',1,true)) step(6000) W.hp=40 COMBAT.use(COMBAT.STYLES[1]) step(300) while COMBAT.power()>=300 do break end mine={} PAD[RB]=true step(60) tap(TR) PAD[RB]=nil step(200) assert(not mine[1] or sfind(FIGHTS.Y.s,'SUPER',1,true),'free only once') W.hp=200 step(200)
+ -- enemies: repeating an opener gets it dodged, variety doesn't as much; an unblockable never; they answer, and that can be guarded and parried; their own moves come back
+ -- one electric after another: three more in the air at most, and only in time
+ ready('Mishima (Kazuya)') local function ewgf() ST[17]=1 step(33) ST[17]=0 step(33) tap(CI,40) end ewgf() for i=1,5 do for j=1,20 do step(33) if table.getn(ids)>=i then break end end ewgf() end step(900) local k=0 for _,i in ipairs(ids) do if i=='electric' then k=k+1 end end assert(ids[4]=='electric' and ids[5]=='air3','electrics '..k..' '..table.concat(ids,' ')) print('loop',hurt,table.concat(ids,' '))
+ assert(COMBAT.find('Mishima (Kazuya)').special.loop.hurt==5) ready('Mishima (Kazuya)') COMBAT.play({'electric','electric','electric','electric','air1','air2','air3'}) step(7000) assert(table.concat(ids,' ')=='electric electric electric electric air1 air2 air3',table.concat(ids,' '))
+ TRAIN.landed=oldL PedGetFaction=function(p) return 5 end local oldR=math.random
+ local function dodged(list,mode) BM.S.foes=mode ready('Brawler') local n=0 for i=1,40 do fresh() W.hp=200 for _,x in ipairs({list[math.mod(i,table.getn(list))+1]}) do ST[16],ST[17]=x[1],x[2] step(50) tap(x[3]) ST[16],ST[17]=0,0 step(500) end if has(theirs,'Evade/Back') then n=n+1 end end return n end
+ local same=dodged({{0,0,TR}},'Normal') local mix=dodged({{0,0,TR},{1,0,SQ},{0,1,TR},{0,-1,TR},{1,0,TR}},'Normal') local hard=dodged({{0,0,TR}},'Hard') print('dodged of 40: same',same,'mixed',mix,'hard',hard) assert(same>mix and hard>=same and mix<10) assert(dodged({{0,0,TR}},'Off')==0)
+ BM.S.foes='Hard' ready('Mishima (Kazuya)') for i=1,8 do fresh() W.hp=200 ST[17]=-1 step(60) tap(TR) ST[17]=0 step(1500) assert(not has(theirs,'Defense/Evade'),'unblockable is not dodged') end
+ ready('Brawler') local n=0 for i=1,60 do step(300) W.hp=200 end for _,x in ipairs(theirs) do if sfind(x,'BoxingPlayer',1,true) then n=n+1 end end assert(n>=4,'preppies box '..n) assert(has(theirs,'/Global/G_Melee_A'),'his own moves come back')
+ local function incoming() fresh() for i=1,600 do step(33) if theirs[1] and sfind(theirs[table.getn(theirs)],'BoxingPlayer',1,true) then return end end error('nobody attacks') end
+ local oldE,exp=STREET.expect,0 STREET.expect=function(p,t) exp=exp+1 oldE(p,t) end incoming() step(500) assert(exp>0)
+ local ok=false for i=1,12 do theirs={} exp=0 for j=1,600 do step(33) if exp>0 then break end end PAD[RB]=true step(100) PAD[RB]=nil if has(theirs,'Breaker') then ok=true break end step(300) end assert(ok,'parry one of theirs') STREET.expect=oldE
+ W.mission=true fresh() step(6000) assert(not theirs[1],'not in missions') W.mission=false BM.S.foes='Off' PedIsValid=oldV PedGetFaction=fac PedGetPosXYZ,PedIsInCombat=oldPos,oldIn math.random=oldR FIGHT.choose(1) print('tekken ok')
  LOCK.release() BM.S.lk_auto='When I attack' BM.S.camera='Fight club' for k,v in pairs(old) do _G[k]=v end for _,k in ipairs({'CameraSetXYZ','CameraReturnToPlayer'}) do _G[k]=old[k] end BM.S.tri=true FIGHTING=false quiet() COMBAT.release() run(3000) print('fighter ok') end
 -- replay, pins, races, drifting, photo mode, combo maker
 do local oldG,oldV,oldH=VehicleGetModelId,VehicleGetPosXYZ,PedGetHeading VehicleGetPosXYZ=function() return CAR.x,CAR.y,CAR.z end CARS_NEAR={50} VehicleGetModelId=function() return W.model or 295 end
@@ -451,7 +486,7 @@ do local oldG,oldV,oldH=VehicleGetModelId,VehicleGetPosXYZ,PedGetHeading Vehicle
  press(O) assert(not PHOTO.on() and back and W.ctl==1 and W.h==10,'all as before '..W.h) go('CAMERA','Photo mode') run(200) W.hp=150 run(100) assert(not PHOTO.on() and W.ctl==1,'hurt') W.hp=200
  go('CAMERA','Photo mode') run(200) local ld=AreaIsLoading AreaIsLoading=function() return true end run(100) assert(not PHOTO.on()) AreaIsLoading=ld run(100) CameraSetXYZ=nil go('CAMERA','Photo mode') assert(note("can't do that") and not PHOTO.on()) shut() GetStickValue=oldS print('photo ok')
  -- the combo maker: changes are kept, come back, and are what Jimmy does
- local mine,at_=COMBAT.find('My style') assert(at_==table.getn(COMBAT.STYLES)) go('FIGHT','Make your own style') assert(val('1st hit')=='Left jab') at('1st hit') press(LF) assert(val('1st hit')=='Windmill','no fireball for a tap: '..val('1st hit')) press(R) press(R) assert(val('1st hit')=='Right jab') assert(mine.light[1][2]==COMBAT.MOVES[2][2][2])
+ local mine,at_=COMBAT.find('My style') assert(at_==15) go('FIGHT','Make your own style') assert(val('1st hit')=='Left jab') at('1st hit') press(LF) assert(val('1st hit')=='Windmill','no fireball for a tap: '..val('1st hit')) press(R) press(R) assert(val('1st hit')=='Right jab') assert(mine.light[1][2]==COMBAT.MOVES[2][2][2])
  at('Flick, then tap') for i=1,7 do press(LF) end assert(val('Flick, then tap')=='Fireball',val('Flick, then tap')) assert(mine.special.wind.shot and mine.special.wind.act=='fall') at('Back + tap') press(R) press(R) assert(mine.special.sweep.name=='Axe handle 2' or mine.special.sweep.name=='Axe handle',mine.special.sweep.name)
  local names={} for _,n in ipairs(COMBAT.picks(mine)) do assert(not names[n],'twice in the list: '..n) names[n]=true end
  at('Fight with My style') press(X) shut() run(3000) assert(FIGHT.style()==mine and KEPT[600]=='2' and KEPT[20]==tostring(at_*100),tostring(KEPT[20]))

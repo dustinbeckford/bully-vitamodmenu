@@ -391,6 +391,8 @@ local function breakFree(me, now, byHand)
 	D.stuck, D.nextT = now + 1500, now + 700
 	return true
 end
+function STREET.expect(p, till) D.sure = {p = p, t = till} end -- he hits Jimmy any moment now
+function STREET.treeOf(p, now) attacking(p, now) return D.tree[p] and D.tree[p].name end -- the fighter he is
 function STREET.threat(now) return D.tryBy ~= nil and now - D.tryT < 120 end -- somebody is attacking Jimmy right now
 local function runGuard(now)
 	-- with the cheat off he can still dodge by hand: Cross, just when a punch or kick comes
@@ -445,7 +447,8 @@ local function runGuard(now)
 			local t = target(p)
 			if byHand then hits = t == me and busy(p) and attacking(p, now)
 			elseif (not t or t == me) and attacking(p, now) then hits = true end
-			if hits then -- his own way to grab
+			if D.sure and D.sure.p == p and now < D.sure.t then hits = true end -- foe.lua says so
+			if hits and D.tree[p] and D.tree[p].name then -- his own way to grab
 				local own = "/Global/" .. D.tree[p].name .. "/Offense/"
 				reach = plays(p, own .. "Short/Grapples") or plays(p, own .. "Medium/Grapples")
 			end

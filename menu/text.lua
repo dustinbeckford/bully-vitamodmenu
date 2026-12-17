@@ -12,6 +12,7 @@ add({
 	["Lock-on"] = "Jimmy stays on that opponent, up to 25 metres away. Flick the right stick to go to the next one. When somebody goes down it moves on by itself.",
 	["Fighter controls"] = "While you are locked on: light, heavy, special, jump, guard, throws and a power meter. D-pad left or right switches it during a fight.",
 	["Fighter controls: the list"] = "Every button of the fighter controls, and what it does.",
+	["Smarter enemies"] = "They dodge an attack you keep repeating, hit back, and every clique fights its own way. Not in missions.",
 	["Fight camera"] = "Shows the fight from the side, like a fighting game. Fight club: only there.",
 	["Health and power bars"] = "Both fighters' health at the top, Jimmy's power, and K.O.",
 	["Lock on by itself"] = "When I attack: hitting somebody who is after Jimmy locks on to him. Always: as soon as somebody close is. It lets go after the fight. Tap L to stop it.",

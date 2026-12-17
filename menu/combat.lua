@@ -132,6 +132,7 @@ for name, mv in pairs(SIGNATURE) do
 		tomb = m("knee", "launch", 6, "Rising knee"), splits = m("thrust", "fall", 9, "Front kick"), sweep = m("low", "trip", 5, "Low kick")}
 end
 COMBAT.find_ = nil
+COMBAT.m, COMBAT.SPARK, COMBAT.FIRE, COMBAT.BLAST = m, SPARK, FIRE, BLAST -- for tekken.lua and foe.lua
 -- My style: put together by the player (maker.lua) from these moves. {name, move, act and hurt for everything but plain taps}
 local function pickable(name, mv, act, hurt, shot) return {name, mv, act = act, hurt = hurt, shot = shot} end
 COMBAT.MOVES = {pickable("Left jab", ANIM.left, "crumple", 4), pickable("Right jab", ANIM.right, "crumple", 4), pickable("Roundhouse kick", ANIM.kick, "fall", 9),
@@ -352,11 +353,22 @@ local function route(st, now, heavy)
 end
 local function choose(st, p, now, heavy, press)
 	local sp = specials(st)
+	local sp_ = sp or {}
 	if flow() then sp = flowOf(st) end
 	local air = F.air
 	if air and (air.p ~= p or now > air.till) then air, F.air = nil, nil end
 	if sp and sp.air and air then -- still in the air after a launcher: up to three more blows
 		F.keys = ""
+		if press.id == "electric" and sp_.electric and sp_.electric.act == "launch" and (F.loops or 0) < 3 and p then -- one electric after another, as long as they are in time
+			F.loops = (F.loops or 0) + 1
+			local e = sp_.loop
+			if not e then
+				e = {}
+				for k, v in pairs(sp_.electric) do e[k] = v end
+				e.hurt, sp_.loop = 5, e
+			end
+			return e, nil, "electric"
+		end
 		air.n = air.n + 1
 		if press.id then air.n = 3 end -- a special ends it
 		F.step = 0
@@ -365,7 +377,7 @@ local function choose(st, p, now, heavy, press)
 	end
 	if p and E.onGround(p) and not press.script then F.step = 0 return st.ground end
 	local mv, id = nil, nil
-	if press.mv then F.step, F.keys = 0, "" return press.mv, nil, press.id end
+	if press.mv then F.step, F.keys = 0, press.keys or "" return press.mv, nil, press.id end
 	if press.id then
 		F.step, F.keys = 0, ""
 		if press.id == "heavy" then return st.heavy, nil, "heavy" end
@@ -402,6 +414,7 @@ local function go(now)
 		F.blow = {mv = mv, id = s.id, follow = s.follow, p = s.p, air = s.air, from = now + 80, t = now + (mv.act and mv[5] or mv[3] - 30), was = plays(s.p, HIT), hp = num(PedGetHealth, s.p)}
 		if mv.spark or mv.safe then shield(now, mv[5]) end
 		if mv.shot then F.blow.from = F.blow.t end
+		if COMBAT.dodge and A.on and not s.air and not (F.combo and now - F.combo.t < 800) and COMBAT.dodge(now, s.p, mv, s.id) then F.blow = nil end -- he got away
 	end
 end
 -- the next move of a row that is played by itself: the auto combo, or a demonstration
@@ -419,7 +432,7 @@ function scripted(st, p, now)
 			s.again, s.k = true, k
 			return scripted(st, p, now)
 		end
-		return choose(st, p, now, false, {script = true, x = 0, y = 0, t = now})
+		return choose(st, p, now, false, {script = true, x = 0, y = 0, t = now, id = id == "electric" and id or nil})
 	end
 	F.keys = ""
 	if KEYS[id] then
@@ -457,6 +470,7 @@ local function strike(now, q)
 	if q.id then shot = sp and sp[q.id] elseif sp and not q.script and not q.adv then shot = special(sp, q, q.heavy) end
 	if shot and not shot.shot then shot = nil end
 	local p = opponent(shot and SHOT or E.dash and E.dash())
+	if q.p and distance(q.p) < FAR and not E.onGround(q.p) then p = q.p end -- somebody else, without letting go of the first one
 	if not E.can() then return false end
 	local mv, air, id
 	local lying = p and E.onGround(p) and not (F.air and F.air.p == p)
@@ -513,7 +527,7 @@ end
 local function charge(n) F.power = math.max(0, math.min(300, (F.power or 0) + n)) end
 local function finished()
 	local c = F.combo
-	F.combo = nil
+	F.combo, F.loops = nil, nil
 	if c and E.comboEnd then E.comboEnd(c.n, math.floor(c.dmg + 0.5)) end
 end
 local function goOn(now) -- the next blow of a row that plays by itself
@@ -777,8 +791,8 @@ local function footwork(now)
 	if not way or F.jump or F.fall or F.start or not E.can() or now < (A.stepT or 0) or now < F.next and not (F.combo and now - F.combo.t < 400) then return end
 	local p = opponent(11)
 	if not p then return end
-	A.stepT = now + 420
-	if way == "f" then F.rush = {p = p, t = now + 420, last = now}
+	A.stepT = now + (F.style.wave and 200 or 420)
+	if way == "f" then A.dashT = now F.rush = {p = p, t = now + 420, last = now}
 	else try(PedFaceObjectNow, E.me(), p, 2) evade(now, way) end
 end
 local function pay(n, what)
@@ -796,11 +810,19 @@ local function better(mv) -- a special with power: harder, and nothing stops it
 	return mv.more
 end
 local function wounded(p) return (num(PedGetHealth, p) or 1) <= (num(PedGetMaxHealth, p) or 100) * 0.2 end
+function COMBAT.rage() -- badly hurt: every blow is harder, and the super is free, once
+	local hp, max = num(PlayerGetHealth), num(PedGetMaxHealth, E.me())
+	if not hp or not max or hp <= 0 then return false end
+	if hp > max * 0.5 then F.raged = nil end
+	return hp <= max * 0.25, not F.raged
+end
 local function super(now) -- all three bars, or one to finish somebody who can hardly stand
 	local p = opponent(E.dash and E.dash() or FAR)
 	if not p or E.onGround(p) or F.jump or not E.can() then return end
 	local need = 300
 	if wounded(p) then need = 100 end
+	local rage, free = COMBAT.rage()
+	if rage and free then need, F.raged = 0, true end
 	if not pay(need, "The super") then return end
 	local ids = {"L1", "L2", "L3", "launcher", "air1", "air2", "air3"}
 	if E.missions() then ids = {"L1", "L2", "L3", "finisher"} end
@@ -809,7 +831,7 @@ local function super(now) -- all three bars, or one to finish somebody who can h
 	F.super, F.next = now + 6000, math.min(F.next, now + 60)
 	shield(now, 2600)
 	F.queued = {script = true, at = now, t = now, x = 0, y = 0}
-	if E.shout then E.shout("SUPER", F.style.name) end
+	if E.shout then E.shout(need == 0 and "RAGE ART" or "SUPER", F.style.name) end
 end
 local function breaker(now) -- out of somebody's combo
 	local p = opponent(2.6)
@@ -853,6 +875,15 @@ end
 function COMBAT.parried(now) charge(25) COMBAT.dodged(now) end
 function COMBAT.wounded() return F.style and F.style.light and (F.power or 0) >= 100 and A.on and opponent(4) and wounded(opponent(4)) end
 
+-- what a button does now: tekken.lua knows about dashes, directions, 10-hit combos and other opponents. false = nothing at all
+local function pressed(now, b, q)
+	local r = COMBAT.input and COMBAT.input(now, b, {x = F.sx, y = F.sy, style = F.style, p = opponent(7), last = F.last, dash = A.dashT and now - A.dashT,
+		chain = F.keys and F.keys ~= "" and now - F.last < 1300, full = F.queued2 ~= nil, busy = F.queued ~= nil or F.start ~= nil,
+		up = F.air ~= nil or F.jump ~= nil, hurt = plays(E.me(), HIT), jump = F.jump ~= nil})
+	if r == false then return end
+	if r then A.dashT = nil end
+	push(now, r or q)
+end
 local function advanced(now, off)
 	local aim = not off and E.aim and F.style and F.style.light and E.aim()
 	A.aim = aim
@@ -879,8 +910,8 @@ local function advanced(now, off)
 	if guarding(now) then flickRight(now) return end
 	if F.rush then rush(now) end
 	footwork(now)
-	if edge(LIGHT) then push(now, {}) end
-	if edge(TRIANGLE) then push(now, {heavy = true}) end
+	if edge(LIGHT) then pressed(now, LIGHT, {}) end
+	if edge(TRIANGLE) then pressed(now, TRIANGLE, {heavy = true}) end
 	if edge(CIRCLE) then
 		local key = "n"
 		local sp = specials(st)
@@ -888,7 +919,7 @@ local function advanced(now, off)
 		if F.sy > 0.5 then key = "up" elseif F.sy < -0.5 then key = "back" elseif math.abs(F.sx) > 0.5 then key = "side"
 		elseif F.flick and now - F.flick < 400 and sp.electric then id = "electric" end
 		F.flick = nil
-		push(now, {id = id or place(st, key)})
+		pressed(now, CIRCLE, {id = id or place(st, key)})
 	end
 	local way = flickRight(now)
 	if way and (way == "rl" or way == "rr") and E.aside and E.aside(way) then way = nil end -- lock-on: to the next opponent
@@ -968,10 +999,17 @@ function COMBAT.update(now, off)
 	if (plays(E.me(), VANILLA .. "Strikes") or plays(E.me(), VANILLA .. "GroundAttacks")
 		or A.on and (plays(E.me(), VANILLA .. "Grapples") or plays(E.me(), "/Global/Player/Social_Actions"))) and E.can() then E.normal() end
 	if F.start then
-		if F.start.wait and now < F.start.wait then F.start.last = now else stepIn(now) end
+		if F.start.wait and now < F.start.wait then
+			F.start.last = now
+			if F.start.mv.glow and now > (F.glowT or 0) then -- winding up
+				F.glowT = now + 130
+				local x, y, z = PlayerGetPosXYZ()
+				try(EffectCreate, F.start.mv.glow, x, y, z + 1.2)
+			end
+		else stepIn(now) end
 	elseif F.queued and now >= F.next and not F.jump then
 		-- a press from longer ago is forgotten
-		if now - F.queued.at >= 500 or strike(now, F.queued) then
+		if now - F.queued.at >= (F.queued.keep or 500) or strike(now, F.queued) then
 			F.queued, F.queued2 = F.queued2, nil
 			if F.queued then F.queued.at = now end
 		end
@@ -983,6 +1021,8 @@ local HOW = {L1 = {"Tap", "1st hit"}, L2 = {"Tap", "2nd hit"}, L3 = {"Tap", "3rd
 	launcher = {"Hold", "Launcher"}, finisher = {"Hold", "Finisher"}, stunner = {"Hold", "Stunner"},
 	air1 = {"Tap", "Air hit"}, air2 = {"Tap", "Air hit"}, air3 = {"Tap", "Air finisher"}, wind = {"Flick, then tap"}, electric = {"Flick + tap at once"},
 	sweep = {"Back + tap"}, demon = {"Flick, then hold"}, hook = {"(by itself)"}, tomb = {"Back + hold"}, splits = {"Up + hold"}, tornado = {"Side + hold"}, jumpkick = {"(advanced targeting)", "Jump kick"}, jumpin = {"(advanced targeting)", "Flying knee"}}
+for i = 2, 10 do HOW["ten" .. i] = {"any button"} end
+HOW.ten1 = {"Dash, then Triangle"}
 local BASIC = {
 	{"Basic combo", "L1", "L2", "L3"}, {"Heavy move", "heavy"}, {"Launcher", "L1", "launcher"}, {"Air combo", "L1", "launcher", "air1", "air2", "air3"},
 	{"Finisher", "L1", "L2", "finisher"}, {"Stunner", "L1", "L2", "L3", "stunner"},
@@ -994,6 +1034,7 @@ local PLACES = {{"n", "Circle"}, {"up", "Up + Circle"}, {"side", "Side + Circle"
 local ADVANCED = {heavy = "Triangle", launcher = "Triangle", finisher = "Triangle", stunner = "Triangle", electric = "Flick, then Circle", sweep = "Back + Square", hook = "(by itself)", jumpkick = "X, then Triangle", jumpin = "X, then Square"}
 local function named(st, id) -- with advanced targeting
 	if ADVANCED[id] then return ADVANCED[id] end
+	if string.find(id, "ten") and HOW[id] then return HOW[id][1] end
 	for _, p in ipairs(PLACES) do if st and (st.pad or PAD)[p[1]] == id then return p[2] end end
 	return "Square"
 end
@@ -1042,6 +1083,8 @@ local function combos(st)
 		end
 	end
 	if sp.electric and sp.electric.act == "launch" then table.insert(out, {"Master class", "L1", "L2", "electric", "air1", "air2", "air3"}) end
+	if sp.electric and sp.electric.act == "launch" then table.insert(out, {"Electric loop", "electric", "electric", "electric", "electric", "air1", "air2", "air3"}) end
+	if sp.ten1 and E.named and E.named() then table.insert(out, {"10-hit combo", "ten1", "ten2", "ten3", "ten4", "ten5", "ten6", "ten7", "ten8", "ten9", "ten10"}) end
 	return out
 end
 function COMBAT.list(st) -- {name, hit, hit, ...}; My combo is the last, so that the others keep their numbers
@@ -1050,7 +1093,7 @@ function COMBAT.list(st) -- {name, hit, hit, ...}; My combo is the last, so that
 	if own then table.insert(out, own) end
 	return out
 end
-local PLAIN = {["My combo"] = "Your own.", ["Jump-in combo"] = "The jump-in stuns them: land and keep going.", ["Jump kick"] = "Knocks them down.", ["Basic combo"] = "Safe and quick.", Launcher = DOES.launch, ["Air combo"] = "The last hit sends them away.", Finisher = "Knocks them away. Stronger the longer the combo is.",
+local PLAIN = {["Electric loop"] = "Up to three more electrics while they are in the air. Each one has to be in time.", ["10-hit combo"] = "Keep the rhythm: one press for every blow. The last one sends them flying.", ["My combo"] = "Your own.", ["Jump-in combo"] = "The jump-in stuns them: land and keep going.", ["Jump kick"] = "Knocks them down.", ["Basic combo"] = "Safe and quick.", Launcher = DOES.launch, ["Air combo"] = "The last hit sends them away.", Finisher = "Knocks them away. Stronger the longer the combo is.",
 	Stunner = DOES.crumple, ["The long one"] = "A stunner, and everything again.", ["Master class"] = "Two quick hits, then the electric."}
 function COMBAT.explain(st, t) -- all the presses in one line, and what it does; the same again in one or two short lines
 	local line, last, n = "", nil, 0

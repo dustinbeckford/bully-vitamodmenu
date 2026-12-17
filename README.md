@@ -141,6 +141,25 @@ down, it moves on by itself.
 | Stick forward twice | Dash in |
 | Stick back twice, or sideways twice | Dodge back, sidestep |
 
+| Stick + Square | Side hook, sweep (back), lunge (forward, from farther away), at the start of a combo |
+| Stick + Triangle | Front kick, side kick, uppercut (back) |
+| Forward twice, then Square or Triangle | Running punch, running knee |
+| Attack with the stick at a second enemy | Hits him, the lock stays |
+
+**Tekken fighters** (Kazuya, Jin, Heihachi, Paul Phoenix, King):
+
+| Input | Move |
+|---|---|
+| Forward twice, Triangle, then any button nine times | 10-hit combo |
+| Back + Triangle | Unblockable: slow, no guard stops it and nobody dodges it |
+| Forward twice, Square | Wind God Fist, Deathfist or Giant Swing |
+| Forward twice, Circle | Spinning Demon, Falling Leaf and so on |
+| Flick forward and Circle at once (Kazuya, Jin, Heihachi) | Electric. Again in time while they are in the air: up to three more |
+
+With a quarter of his health left Jimmy is in **rage**: he hits harder, and one super is free.
+
+**Smarter enemies** (Off, Normal, Hard): they dodge an attack you keep opening with, hit back, and every clique has its own attacks. Not in missions.
+
 The power meter fills with hits, parries, and the hits Jimmy takes. Both fighters' health is at the top of the screen. The **fight camera** shows the fight from the side: never,
 in the fight club, or always. With it, forward on the stick is towards the opponent on the screen.
 

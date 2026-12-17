@@ -6,13 +6,13 @@ ImportScript("BModStr.lua") -- data.lua, street.lua and race.lua
 ImportScript("BModFgt.lua") -- combat.lua
 ImportScript("BModUi.lua") -- ui.lua, text.lua, lock.lua, fight.lua and maker.lua
 ImportScript("BModMor.lua") -- more.lua
-ImportScript("BModCar.lua") -- garage.lua, extra.lua and phone.lua
+ImportScript("BModCar.lua") -- garage.lua, extra.lua, phone.lua, foe.lua and tekken.lua
 local LANDMARKS, CLOTHES = BMDATA[1], BMDATA[2]
 local UP, DOWN, TRIANGLE = 2, 3, 9
 local OPEN_MS = 600
 local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
 	map = false, info = false, anim = true, drag = true, power = 1, fightM = true, flow = true, auto = "Off", hits = true,
-	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, lk_auto = "When I attack", camera = "Fight club", bars = true, style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then"}
+	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, lk_auto = "When I attack", camera = "Fight club", bars = true, foes = "Normal", style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then"}
 for k, v in pairs(STREET.DEFAULTS) do S[k] = v end
 BM.S = S
 local try, yes, is, down, send, notify, whole, hit = BM.try, BM.yes, BM.is, BM.down, BM.send, BM.notify, BM.whole, BM.hit
@@ -825,6 +825,7 @@ local function everyFrame(now)
 	street(now)
 	LIFE.update(now)
 	PHONE.update(now)
+	FOE.update(now)
 	if S.sprint and now - (C.sprintT or 0) > 3000 then C.sprintT = now try(PedSetInfiniteSprint, me, true) end
 	if not UI.open and not BM.busy then
 		triangleCars(now)
@@ -942,6 +943,7 @@ UI.keep(58, "calls", PHONE.CALLS)
 UI.keep(59, "lk_auto", LOCK.AUTO)
 UI.keep(60, "camera", FIGHT.CAMERAS)
 UI.keep(61, "bars")
+UI.keep(62, "foes", FOE.LEVELS)
 UI.keep(54, "colour", {"Gold", "Blue", "Green", "Red", "Purple", "White"})
 -- the name of a combo is kept as its number in the list of the style; "Best" is the first
 local function comboAt(put)
