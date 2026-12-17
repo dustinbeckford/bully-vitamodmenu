@@ -1,4 +1,6 @@
-## 1.3 (not released yet)
+## 1.3
+
+Install `BullyModMenu.vpk` with VitaShell, start it and press Cross. The same steps update an older version.
 
 - **New menu:** tabs, switches, an explanation for every entry, and a proper font. L and R change the tab, Left and Right change a setting.
 - **Settings are kept** when the game is closed.
@@ -14,6 +16,8 @@
 - **Your own vehicles:** they stay where you leave them. Friends and your crew ride along.
 - **Dorm rooms** downstairs in the boys' dorm are open.
 - **Fixed:** a crash when somebody disappeared in the middle of a fight, just as a blow was about to land.
+
+Played on a real Vita. Please report problems.
 
 ## 1.2
 
