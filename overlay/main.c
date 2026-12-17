@@ -40,6 +40,45 @@ static int mapped(uint32_t a) {
 }
 static uint32_t rd(uint32_t a) { return *(volatile uint32_t *)a; }
 
+// The game has room for 490 points of interest (places where people stand, sit or chat). Loading one part of town
+// before another is gone can need more, and then it writes to address 0 and crashes (CStaticPOI::operator new gives 0
+// and nobody checks). So the pool and the list that goes with it are exchanged for bigger ones, once, while both are empty.
+#define DAT_POOL    (BASE + 0xd0eca4 + 0x3c)  // g_DATManager: pointer to the pool {data, flags, count, size, -, last}
+#define POI_LIST    (BASE + 0xd0ec98)         // DATManager::s_StaticPOIList {count, uint16 *next, uint16 last}
+#define POI_OLD     490
+#define POI_NEW     1500
+#define POI_SIZE    0xa4
+#define POI_BLOCK   0x40000
+static int poi_state;        // 0 = not yet, 1 = done, -1 = never
+static int poi_empty(const uint32_t *p, const uint32_t *l) {
+	const unsigned char *f = (const unsigned char *)p[1];
+	const uint16_t *n = (const uint16_t *)l[1];
+	if (p[2] != POI_OLD || p[3] != POI_SIZE || l[0] != POI_OLD || !p[0] || !f || !n) return 0;
+	for (int i = 0; i < POI_OLD; i++) if (!(f[i] & 0x80) || n[i] != 0xFFFF) return 0;
+	return 1;
+}
+static void poi_room(void) {
+	static char *m;
+	uint32_t *p = (uint32_t *)rd(DAT_POOL), *l = (uint32_t *)POI_LIST;
+	if (poi_state || !p || !poi_empty(p, l)) return;
+	if (!m) {
+		void *b = 0;
+		SceUID u = sceKernelAllocMemBlock("bm_poi", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW, POI_BLOCK, 0);
+		if (u < 0 || sceKernelGetMemBlockBase(u, &b) < 0 || !b) { poi_state = -1; return; }
+		m = b;                                                     // the block is zeroed
+	}
+	uint16_t *next = (uint16_t *)(m + POI_NEW * POI_SIZE);
+	unsigned char *flags = (unsigned char *)(next + POI_NEW);
+	for (int i = 0; i < POI_NEW; i++) { next[i] = 0xFFFF; flags[i] = 0x80; }
+	if (!poi_empty(p, l)) return;                                  // the game has just started to fill it
+	l[1] = (uint32_t)next;
+	p[0] = (uint32_t)m;
+	p[1] = (uint32_t)flags;
+	__sync_synchronize();
+	l[0] = p[2] = POI_NEW;
+	poi_state = 1;
+}
+
 static void load_nav(void);
 static void load_art(void);
 
@@ -328,11 +367,12 @@ static int display_hook(const SceDisplayFrameBuf *p, int sync) {
 		pitch = p->pitch;
 		sc = fbw >= 960 ? 2 : 1;
 		hook_text();
+		poi_room();
 		int menu = collect();
 		if (M.alive > 0) { M.alive--; draw_map(); }
 		if (menu) draw_text();
 		else if (hello > 0) {
-			const char *m = "#Bully Modern overlay loaded";
+			const char *m = poi_state > 0 ? "#Bully Modern overlay loaded +" : "#Bully Modern overlay loaded";
 			int i = 0;
 			while (m[i] && i < MAX_TEXT - 1) { text[i] = m[i]; i++; }
 			text[i] = 0;

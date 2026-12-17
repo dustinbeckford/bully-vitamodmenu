@@ -7,6 +7,7 @@
   of a driver. New: car power (x1 to x3) and unstick car.
 - **Faster and simpler:** the menu, the route search and the map drawing cost much less time. The minimap now only shows with a
   waypoint; map, clock and money can be switched on for good in the menu.
+- **Fixed, hopefully:** a crash while moving through town, when the game ran out of room for the places where people stand and sit.
 - **Give all weapons** includes the skateboard and rubber band ball, and says what was really added.
 
 The fighting styles were tested in the PC version, which has the same fighter files. The rest was tested against a mock of the
