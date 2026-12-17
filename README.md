@@ -20,7 +20,7 @@ the port never draws text that scripts print.
 | Vehicles | **Tuning and paint**, speedometer (km/h, mph, off), crash damage, spawn any car, drive the nearest one, **Triangle enters any car** (on/off), getting dragged out (on/off), car power (x1 to x3), unstick car |
 | Cheats | Unlimited health, never wanted, unlimited ammo, 1-hit KO, super jump, auto defence, refill health, clear trouble |
 | Unlocks and money | Money multiplier (x1 to x10), give $100 / $1000, hobo fighting moves, gym wrestling moves, rubber band ball, skateboard, Pumpkin Head, Edna mask, Gnome and Grotto Master outfits, colour camera, infinite sprint, all weapons, all clothes, collectibles on the map |
-| Fighting style | Brawler (from the start), Boxer, Greaser, Bully, Jock, Dropout, Gary, Mishima (Kazuya), or Jimmy's original moves |
+| Fighting style | Brawler (from the start), Boxer, Greaser, Bully, Jock, Dropout, Gary, Mishima (Kazuya), Jin Kazama, Heihachi Mishima, Ryu, Captain Falcon, or Jimmy's original moves; combo system, auto combo and combo guide |
 | Time and weather | Skip an hour, set the time of day, freeze the clock, change the weather |
 
 **Controls:** hold D-pad Down to open. Up/Down move, Cross selects, Circle goes back, Left/Right jump through long lists.

@@ -1,5 +1,7 @@
 ## 1.2
 
+Install `BullyModMenu.vpk` with VitaShell, start it and press Cross. The same steps update an older version.
+
 - **New fighting style: Mishima (Kazuya).** Wind God Fist, the electric version, juggles, sweeps and more, with the stick and Square. The list is in the README.
 - **Combo system** for every style: launchers, air combos, finishers, stunners and counters, with a hit count.
 - **Four more fighting styles:** Jin Kazama, Heihachi Mishima, Ryu and Captain Falcon.
@@ -24,8 +26,7 @@
 - **Tuning and paint** for whatever you drive, a **speedometer**, crash damage, people who fall when hit, and realistic car weight.
 - **Give all weapons** includes the skateboard and rubber band ball, and says what was really added.
 
-The fighting styles were tested in the PC version, which has the same fighter files. The rest was tested against a mock of the
-game. Not yet on a real Vita. Please report problems.
+Played on a real Vita. Please report problems.
 
 ## 1.1
 
