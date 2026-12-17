@@ -315,6 +315,7 @@ UI.page("controls", "FIGHTER CONTROLS", {
 	row("Kicks and uppercut", "Stick + Triangle", "Forward and sideways are kicks, back is an uppercut. For Kazuya back is the unblockable: slow, but no guard stops it."),
 	row("Out of a dash", "Forward x2, button", "A running punch or knee. Tekken fighters: Square Wind God Fist (at once: electric), Circle their low, Triangle the 10-hit combo."),
 	row("10-hit combo", "Dash, Triangle", "Tekken fighters. Then one press of any button for each of the other nine blows."),
+	row("Captain Falcon", "Square, Triangle", "While they are in the air: Square is an up air, up to four, Triangle the knee. Press it right after a hit, or it is a weak one."),
 	row("Somebody else", "Stick at him", "Attack with the stick towards a second enemy: hits him, and the lock stays."),
 	row("Rage", "R + Triangle", "With a quarter of his health left Jimmy hits harder, and one super is free."),
 	row("Guard", "hold R", "Blows hardly hurt, and Jimmy stays on his feet. Grabs go through a guard: step away from those."),

@@ -6,7 +6,8 @@ ImportScript("BModStr.lua") -- data.lua, street.lua and race.lua
 ImportScript("BModFgt.lua") -- combat.lua
 ImportScript("BModUi.lua") -- ui.lua, text.lua, lock.lua, fight.lua and maker.lua
 ImportScript("BModMor.lua") -- more.lua
-ImportScript("BModCar.lua") -- garage.lua, extra.lua, phone.lua, foe.lua and tekken.lua
+ImportScript("BModCar.lua") -- garage.lua, extra.lua, phone.lua and tekken.lua
+--@foe.lua
 local LANDMARKS, CLOTHES = BMDATA[1], BMDATA[2]
 local UP, DOWN, TRIANGLE = 2, 3, 9
 local OPEN_MS = 600

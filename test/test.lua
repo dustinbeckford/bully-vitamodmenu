@@ -2,13 +2,13 @@ local ssub, sfind, slen, sgsub = string.sub, string.find, string.len, string.gsu
 -- mock game for the Vita menu (real Lua 5.0, float numbers). Run from the repository root:
 --   tools/vluac.exe -r test/test.lua
 local function readAll(p) local f = assert(io.open(p, 'r')) local t = f:read('*a') f:close() return t end
-local MENU_SRC = readAll('menu/menu.lua')
+local MENU_SRC = readAll('menu/menu.lua') do local a,b=string.find(MENU_SRC,'--@foe.lua\n',1,true) MENU_SRC=string.sub(MENU_SRC,1,a-1)..'do '..readAll('menu/foe.lua')..' end\n'..string.sub(MENU_SRC,b+1) end
 local function part(name, src) return assert(loadstring(src, name))() end
 ImportScript = function(f) -- the same parts as in tools/build.py
  if f == 'BModFgt.lua' then part('combat', readAll('menu/combat.lua'))
  elseif f == 'BModStr.lua' then part('street', readAll('menu/data.lua') .. 'BMDATA = {LANDMARKS, CLOTHES}\n' .. readAll('menu/street.lua')) part('race', readAll('menu/race.lua'))
  elseif f == 'BModUi.lua' then for _, n in ipairs({'ui', 'text', 'lock', 'fight', 'maker'}) do part(n, readAll('menu/' .. n .. '.lua')) end
- elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'extra', 'phone', 'foe', 'tekken'}) do part(n, readAll('menu/' .. n .. '.lua')) end else error(f) end end
+ elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'extra', 'phone', 'tekken'}) do part(n, readAll('menu/' .. n .. '.lua')) end else error(f) end end
 T=0 PAD={} LOG={} W={area=0,x=270,y=-110,z=6.4,hp=100,pp=200,mission=false,car=false,wep=-1,owned={},cl={},ctl=1,h=10}
 local function L(s) table.insert(LOG,T..' '..s) end
 GetTimer=function() return T end
@@ -424,7 +424,7 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
  ready('Brawler') W.hp=40 step(200) assert(sfind(FIGHTS.F.s,'RAGE',1,true)) local pw=COMBAT.power() PAD[RB]=true step(60) tap(TR) PAD[RB]=nil assert(sfind(FIGHTS.Y.s,'RAGE ART',1,true)) step(6000) W.hp=40 COMBAT.use(COMBAT.STYLES[1]) step(300) while COMBAT.power()>=300 do break end mine={} PAD[RB]=true step(60) tap(TR) PAD[RB]=nil step(200) assert(not mine[1] or sfind(FIGHTS.Y.s,'SUPER',1,true),'free only once') W.hp=200 step(200)
  -- enemies: repeating an opener gets it dodged, variety doesn't as much; an unblockable never; they answer, and that can be guarded and parried; their own moves come back
  -- what is Kazuya's stays Kazuya's
- do local rows={} for _,st in ipairs(COMBAT.STYLES) do local kz=st.name=='Mishima (Kazuya)' assert((st.loop and st.wave and true or false)==kz and (not st.loop)==(not st.wave),st.name)
+ do local rows={} for _,st in ipairs(COMBAT.STYLES) do local kz=st.name=='Mishima (Kazuya)' assert((st.step==200)==kz,st.name) local fc=st.name=='Captain Falcon' assert((st.air~=nil)==(kz or fc) and (st.run~=nil)==fc and (st.jumpkick~=nil)==fc,st.name) if st.special and not fc then for _,i in ipairs({'upair','fair','dive','throw','jumpkick','jumpin'}) do assert(not st.special[i],st.name..i) end end
    for _,d in pairs(st.dir or {}) do if d.glow or d.through or d.delay then assert(kz,st.name) end end
    if st.light then local l=false for _,t in ipairs(COMBAT.list(st)) do if t[1]=='Electric loop' then l=true end end assert(l==kz,'guide '..st.name) end
    if st.special and st.special.ten1 then local t='' for i=1,9 do t=t..st.special['ten'..i][2] end t=t..st.special.ten10[2] assert(not rows[t],'same 10-hit combo: '..st.name) rows[t]=true end end end
@@ -432,7 +432,18 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
  for _,n in ipairs({'Jin Kazama','Heihachi Mishima','Paul Phoenix','King','Brawler'}) do ready(n) ST[17]=-1 step(60) tap(TR) ST[17]=0 step(200) assert(sfind(last(),'UpperCut',1,true),n..' back + Triangle: '..last()) end
  -- one electric after another: three more in the air at most, and only in time
  ready('Mishima (Kazuya)') local function ewgf() ST[17]=1 step(33) ST[17]=0 step(33) tap(CI,40) end ewgf() for i=1,5 do for j=1,20 do step(33) if table.getn(ids)>=i then break end end ewgf() end step(900) local k=0 for _,i in ipairs(ids) do if i=='electric' then k=k+1 end end assert(ids[4]=='electric' and ids[5]=='air3','electrics '..k..' '..table.concat(ids,' ')) print('loop',hurt,table.concat(ids,' '))
- assert(COMBAT.find('Mishima (Kazuya)').special.loop.hurt==5) ready('Mishima (Kazuya)') COMBAT.play({'electric','electric','electric','electric','air1','air2','air3'}) step(7000) assert(table.concat(ids,' ')=='electric electric electric electric air1 air2 air3',table.concat(ids,' '))
+ ready('Mishima (Kazuya)') COMBAT.play({'electric','electric','electric','electric','air1','air2','air3'}) step(7000) assert(table.concat(ids,' ')=='electric electric electric electric air1 air2 air3',table.concat(ids,' '))
+ -- Captain Falcon: the ladder, the knee in time and too late, down throw, stomp, his dash
+ local F_='Captain Falcon' local function wait(n) for j=1,60 do if table.getn(ids)>=n then return end step(33) end end
+ ready(F_) ST[16]=1 step(60) tap(CI,40) ST[16]=0 wait(1) assert(ids[1]=='wind',ids[1]) for i=2,4 do tap(SQ,40) wait(i) end tap(TR,40) wait(5) assert(table.concat(ids,' ')=='wind upair upair upair fair',table.concat(ids,' ')) print('ladder',hurt)
+ ready(F_) ST[16]=1 step(60) tap(CI,40) ST[16]=0 wait(1) step(600) tap(TR,40) wait(2) assert(ids[2]=='weak','too late: '..table.concat(ids,' '))
+ ready(F_) PAD[RB]=true step(60) tap(SQ,40) PAD[RB]=nil wait(1) tap(SQ,40) wait(2) tap(TR,40) wait(3) assert(table.concat(ids,' ')=='throw upair fair',table.concat(ids,' '))
+ ready(F_) tap(XX,40) step(100) tap(TR,40) wait(1) tap(TR,40) wait(2) assert(table.concat(ids,' ')=='jumpkick fair',table.concat(ids,' ')) step(1500) assert(W.z==FLOOR)
+ ready(F_) ST[16]=1 step(60) tap(CI,40) ST[16]=0 wait(1) for i=2,7 do tap(SQ,40) wait(i) end assert(ids[5]=='upair' and ids[6]~='upair','four at most '..table.concat(ids,' '))
+ ready(F_) ST[17]=1 tap(XX,40) ST[17]=0 step(100) tap(SQ,40) wait(1) tap(SQ,40) wait(2) step(60) tap(TR,40) wait(3) assert(table.concat(ids,' ')=='jumpin upair fair',table.concat(ids,' ')) step(1500)
+ for _,t in ipairs(COMBAT.list(COMBAT.find(F_))) do local a,b=COMBAT.explain(COMBAT.find(F_),t) assert(a and b) if t[1]=='Up air ladder' or t[1]=='Neutral air to knee' or t[1]=='Down throw to knee' or t[1]=='Stomp to knee' then ready(F_) local want={} for i=2,table.getn(t) do want[i-1]=t[i] end COMBAT.play(want) step(6000) assert(table.concat(ids,' ')==table.concat(want,' '),t[1]..': '..table.concat(ids,' ')) print(t[1],a,hurt) end end
+ ready(F_) COP.x=W.x+6 dash() step(550) assert(COP.x-W.x<1.6,'farther '..COP.x-W.x) tap(SQ) step(500) assert(has(mine,'BackCharge') or false,last())
+ for _,n in ipairs({'Mario','Brawler','Ryu'}) do ready(n) PAD[RB]=true step(60) tap(SQ,40) PAD[RB]=nil step(900) assert(has(theirs,'KNOCKDOWN') and not has(theirs,'Float'),n..' throws as before') end
  TRAIN.landed=oldL PedGetFaction=function(p) return 5 end local oldR=math.random
  local function dodged(list,mode) BM.S.foes=mode ready('Brawler') local n=0 for i=1,40 do fresh() W.hp=200 for _,x in ipairs({list[math.mod(i,table.getn(list))+1]}) do ST[16],ST[17]=x[1],x[2] step(50) tap(x[3]) ST[16],ST[17]=0,0 step(500) end if has(theirs,'Evade/Back') then n=n+1 end end return n end
  local same=dodged({{0,0,TR}},'Normal') local mix=dodged({{0,0,TR},{1,0,SQ},{0,1,TR},{0,-1,TR},{1,0,TR}},'Normal') local hard=dodged({{0,0,TR}},'Hard') print('dodged of 40: same',same,'mixed',mix,'hard',hard) assert(same>mix and hard>=same and mix<10) assert(dodged({{0,0,TR}},'Off')==0)

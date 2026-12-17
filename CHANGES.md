@@ -1,6 +1,7 @@
 ## 1.5 (not released yet)
 
 - **Tekken fighters:** a 10-hit combo of his own for each, and attacks out of a dash. New: Paul Phoenix and King.
+- **Only for Captain Falcon:** up airs while they are in the air, a knee that has to be in time, down throw, stomp and neutral air as launchers, and a longer dash.
 - **Only for Kazuya:** an unblockable, electrics one after another in the air, and the wave dash.
 - **Attacks change with the stick** in every style, and Jimmy can hit a second enemy without letting go of the first.
 - **Rage:** with a quarter of his health left he hits harder, and one super is free.

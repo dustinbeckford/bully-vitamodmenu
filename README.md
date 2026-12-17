@@ -163,6 +163,16 @@ Every one of them has the 10-hit combo and the moves of his own game. **Only Kaz
 | The electric again, in time, while they are in the air | Electric loop: up to three more |
 | Forward twice, again and again | Wave dash: his dashes follow each other at once |
 
+**Captain Falcon** juggles, and only he can:
+
+| Input | Move |
+|---|---|
+| Side + Circle, X then Square, X then Triangle, or R + Square | Raptor Boost, neutral air, stomp, down throw: each one throws them into the air |
+| Square, while they are in the air | Up air, up to four |
+| Triangle, right after a hit | Knee Smash, ends the combo. Too late it is a weak knee |
+| Up + Circle, while they are in the air | Falcon Dive, ends it as well |
+| Forward twice | The longest dash. Then Square Turbo Shoulder, Triangle Falcon Kick, Circle Raptor Boost |
+
 With a quarter of his health left Jimmy is in **rage**: he hits harder, and one super is free.
 
 **Smarter enemies** (Off, Normal, Hard): they dodge an attack you keep opening with, hit back, and every clique has its own attacks. Not in missions.

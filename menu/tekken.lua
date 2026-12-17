@@ -36,14 +36,52 @@ for name, limbs in pairs(TENS) do
 		st.special["ten" .. i] = {a[1], a[2], a[3], a[4], a[5], act = "crumple", hurt = 1.5, name = "Hit " .. i}
 	end
 	st.special.ten10 = m(LAST[limbs[10]], "fall", 14, "10 hits!", {fx = SPARK})
+	st.rows = {{"10-hit combo", "ten1", "ten2", "ten3", "ten4", "ten5", "ten6", "ten7", "ten8", "ten9", "ten10", adv = true,
+		does = "Keep the rhythm: one press for every blow. The last one sends them flying."}}
 end
 -- Kazuya's alone, nobody else may get these: the unblockable, electric after electric in the air (loop), dashes that follow each other at once (wave)
 local KAZUYA = COMBAT.find("Mishima (Kazuya)")
-KAZUYA.loop, KAZUYA.wave = true, true
+KAZUYA.step = 200
+table.insert(KAZUYA.rows, 1, {"Electric loop", "electric", "electric", "electric", "electric", "air1", "air2", "air3", does = "Up to three more electrics while they are in the air. Each one has to be in time."})
+local again = {}
+for k, v in pairs(KAZUYA.special.electric) do again[k] = v end
+again.hurt = 5
+KAZUYA.air = function(press, heavy, n) if press.id == "electric" and n < 3 then return again, "electric" end end
 KAZUYA.dir = {Lf = m("cross", "crumple", 6, "Devil Fist"), Ls = DIR.Ls, Tf = m("thrust", "fall", 11, "Left Splits Kick"), Ts = m("kick", "fall", 10, "Roundhouse"),
 	Tb = m("straight", "fall", 24, "Unblockable", {through = true, delay = 750, glow = SPARK, fx = SPARK})}
 COMBAT.find("Paul Phoenix").dir = {Lf = m("cross", "crumple", 6, "Jab step"), Ls = DIR.Ls, Tf = m("thrust", "fall", 11, "Side kick"), Ts = DIR.Ts, Tb = DIR.Tb}
 COMBAT.find("King").dir = {Lf = m("cross", "crumple", 6, "Elbow"), Ls = DIR.Ls, Tf = m("thrust", "fall", 11, "Big boot"), Ts = DIR.Ts, Tb = DIR.Tb}
+
+local function explain(id, how, name) COMBAT.HOW[id], COMBAT.BUTTONS[id] = {how, name}, how end -- for the guide
+explain("ten1", "Dash, then Triangle")
+for i = 2, 10 do explain("ten" .. i, "any button") end
+
+-- ============================================================ Captain Falcon's alone: he juggles. His combos as in Smash Bros. Ultimate:
+-- a launcher (Raptor Boost, neutral air, down throw, stomp), up airs, and the knee at the end, which only hurts when it is in time
+local FALCON = COMBAT.find("Captain Falcon")
+local own = FALCON.special
+local WEAK = m("knee", "fall", 6, "Weak knee")
+own.upair, own.fair = m("upper", "launch", 4, "Up air"), m("knee", "fall", 17, "Knee Smash", {fx = SPARK})
+own.dive = m("upper", "fall", 10, "Falcon Dive", {fx = FIRE})
+own.throw = m("knee", "launch", 6, "Down throw", {through = true, throw = true})
+own.jumpkick = m("stomp", "launch", 8, "Stomp", {fx = FIRE})
+own.jumpin = m("kick", "launch", 5, "Neutral air")
+FALCON.jumpkick, FALCON.jumpin = own.jumpkick, own.jumpin
+FALCON.step = 240 -- the fastest of them: dashes farther, and sooner again
+FALCON.run = {t = 640, L = m("hook", "launch", 7, "Turbo Shoulder"), T = own.demon, C = own.wind}
+FALCON.air = function(press, heavy, n, late) -- n = blows in the air so far, late = ms between the last hit and the press
+	if press.script and not press.id then return nil end
+	if press.id == "upair" or not press.id and not heavy and n < 4 then return own.upair, "upair" end
+	if press.id == "tomb" then return own.dive, "dive" end
+	if press.script or late > -200 and late < 320 then return own.fair, "fair" end
+	return WEAK, "weak"
+end
+FALCON.rows = {{"Up air ladder", "wind", "upair", "upair", "upair", "fair", does = "Raptor Boost, up airs, knee. The knee has to come right after the last hit."},
+	{"Neutral air to knee", "jumpin", "upair", "upair", "fair", adv = true, does = "The way in: jump at them and keep them up."},
+	{"Down throw to knee", "throw", "upair", "fair", adv = true, does = "Goes through a guard."}, {"Stomp to knee", "jumpkick", "fair", adv = true, does = "Short, and it hurts."}}
+explain("upair", "Square", "Up air")
+explain("fair", "Triangle", "Knee Smash")
+explain("throw", "R + Square", "Down throw")
 
 -- ============================================================ what a button does
 local T -- a 10-hit combo: n = the next blow, t = the last press
@@ -70,12 +108,15 @@ local function other(c) -- somebody else Jimmy's stick points at, close enough t
 	end
 	if best and at > dx * fx + dy * fy then return best end -- not if he points at the first one
 end
+function COMBAT.air(st, press, heavy, n, late) -- another blow while they are in the air: nil = the usual three
+	if st.air then return st.air(press, heavy, n, late) end
+end
 function COMBAT.input(now, b, c)
 	local st = c.style
 	local sp = st.special
 	if c.hurt or c.up then
 		T = nil
-		if c.up and not c.hurt and not c.jump and b == LIGHT and c.dash and c.dash < 130 and st.loop then return {id = "electric"} end -- dash, electric, dash, electric
+		if c.up and not c.hurt and not c.jump and b == LIGHT and c.dash and c.dash < 130 and st == KAZUYA then return {id = "electric"} end -- dash, electric, dash, electric
 		return nil
 	end
 	if T and now - math.max(T.t, c.last) > 1100 and not c.busy then T = nil end
@@ -87,16 +128,17 @@ function COMBAT.input(now, b, c)
 		return {id = id, keep = 1400}
 	end
 	T = nil
-	if c.dash and c.dash < 480 then -- out of a dash
+	if c.dash and c.dash < (st.run and 740 or 480) then -- out of a dash
 		if sp and sp.ten1 then
 			if b == TRIANGLE then T = {n = 2, t = now, style = st} return {id = "ten1"} end
 			if b == CIRCLE then return {id = "demon"} end
 			if sp.electric and c.dash < 130 then return {id = "electric"} end
 			return {id = "wind"}
 		end
-		if b == LIGHT then return {id = "run", mv = RUN.L} end
-		if b == TRIANGLE then return {id = "run", mv = RUN.T} end
-		return nil
+		local run = st.run or RUN
+		if b == LIGHT then return {id = "run", mv = run.L} end
+		if b == TRIANGLE then return {id = "run", mv = run.T} end
+		return run.C and {id = "run", mv = run.C} or nil
 	end
 	if b == CIRCLE then return nil end
 	local p = other(c)

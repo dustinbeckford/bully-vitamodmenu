@@ -353,22 +353,14 @@ local function route(st, now, heavy)
 end
 local function choose(st, p, now, heavy, press)
 	local sp = specials(st)
-	local sp_ = sp or {}
 	if flow() then sp = flowOf(st) end
 	local air = F.air
 	if air and (air.p ~= p or now > air.till) then air, F.air = nil, nil end
 	if sp and sp.air and air then -- still in the air after a launcher: up to three more blows
 		F.keys = ""
-		if press.id == "electric" and st.loop and (F.loops or 0) < 3 and p then -- one electric after another, as long as they are in time
-			F.loops = (F.loops or 0) + 1
-			local e = sp_.loop
-			if not e then
-				e = {}
-				for k, v in pairs(sp_.electric) do e[k] = v end
-				e.hurt, sp_.loop = 5, e
-			end
-			return e, nil, "electric"
-		end
+		local own, name
+		if COMBAT.air and p then own, name = COMBAT.air(st, press, heavy, F.loops or 0, F.combo and press.t - F.combo.t or 0) end -- what only this fighter can do: tekken.lua
+		if own then F.loops, F.step = (F.loops or 0) + 1, 0 return own, nil, name end
 		air.n = air.n + 1
 		if press.id then air.n = 3 end -- a special ends it
 		F.step = 0
@@ -432,7 +424,7 @@ function scripted(st, p, now)
 			s.again, s.k = true, k
 			return scripted(st, p, now)
 		end
-		return choose(st, p, now, false, {script = true, x = 0, y = 0, t = now, id = id == "electric" and id or nil})
+		return choose(st, p, now, false, {script = true, x = 0, y = 0, t = now, id = not AIR[id] and specials(st) and specials(st)[id] and id or nil})
 	end
 	F.keys = ""
 	if KEYS[id] then
@@ -726,11 +718,11 @@ local function inAir(now)
 	if q then
 		if q.jump and not q.id and not j.hit and now - j.t >= 90 then
 			F.queued, F.queued2 = F.queued2, nil
-			if q.heavy then airKick(now, JUMPKICK, "jumpkick") else airKick(now, JUMPIN, "jumpin") end
+			if q.heavy then airKick(now, F.style.jumpkick or JUMPKICK, "jumpkick") else airKick(now, F.style.jumpin or JUMPIN, "jumpin") end
 		else q.at = now end -- comes out on landing
 	end
 	if j.row and not j.hit and now - j.t >= 200 then
-		if j.row == "jumpkick" then airKick(now, JUMPKICK, j.row) else airKick(now, JUMPIN, j.row) end
+		if j.row == "jumpkick" then airKick(now, F.style.jumpkick or JUMPKICK, j.row) else airKick(now, F.style.jumpin or JUMPIN, j.row) end
 	end
 	if not j.hit and not j.again and now - j.t > 90 and not plays(E.me(), j.pose) then -- the pose did not start
 		j.again, j.pose = true, HOPPING
@@ -791,8 +783,8 @@ local function footwork(now)
 	if not way or F.jump or F.fall or F.start or not E.can() or now < (A.stepT or 0) or now < F.next and not (F.combo and now - F.combo.t < 400) then return end
 	local p = opponent(11)
 	if not p then return end
-	A.stepT = now + (F.style.wave and 200 or 420)
-	if way == "f" then A.dashT = now F.rush = {p = p, t = now + 420, last = now}
+	A.stepT = now + (F.style.step or 420)
+	if way == "f" then A.dashT = now F.rush = {p = p, t = now + (F.style.run and F.style.run.t or 420), last = now}
 	else try(PedFaceObjectNow, E.me(), p, 2) evade(now, way) end
 end
 local function pay(n, what)
@@ -851,7 +843,7 @@ local function guarding(now)
 	if not held then return false end
 	if edge(LIGHT) then
 		A.guard = 0 -- no parry any more
-		F.queued = {t = now, at = now, x = 0, y = 0, adv = true, id = "throw", mv = THROW}
+		F.queued = {t = now, at = now, x = 0, y = 0, adv = true, id = "throw", mv = F.style.special and F.style.special.throw or THROW}
 	end
 	if edge(TRIANGLE) then A.guard = 0 super(now) end
 	if edge(CIRCLE) then
@@ -1021,8 +1013,6 @@ local HOW = {L1 = {"Tap", "1st hit"}, L2 = {"Tap", "2nd hit"}, L3 = {"Tap", "3rd
 	launcher = {"Hold", "Launcher"}, finisher = {"Hold", "Finisher"}, stunner = {"Hold", "Stunner"},
 	air1 = {"Tap", "Air hit"}, air2 = {"Tap", "Air hit"}, air3 = {"Tap", "Air finisher"}, wind = {"Flick, then tap"}, electric = {"Flick + tap at once"},
 	sweep = {"Back + tap"}, demon = {"Flick, then hold"}, hook = {"(by itself)"}, tomb = {"Back + hold"}, splits = {"Up + hold"}, tornado = {"Side + hold"}, jumpkick = {"(advanced targeting)", "Jump kick"}, jumpin = {"(advanced targeting)", "Flying knee"}}
-for i = 2, 10 do HOW["ten" .. i] = {"any button"} end
-HOW.ten1 = {"Dash, then Triangle"}
 local BASIC = {
 	{"Basic combo", "L1", "L2", "L3"}, {"Heavy move", "heavy"}, {"Launcher", "L1", "launcher"}, {"Air combo", "L1", "launcher", "air1", "air2", "air3"},
 	{"Finisher", "L1", "L2", "finisher"}, {"Stunner", "L1", "L2", "L3", "stunner"},
@@ -1034,10 +1024,10 @@ local PLACES = {{"n", "Circle"}, {"up", "Up + Circle"}, {"side", "Side + Circle"
 local ADVANCED = {heavy = "Triangle", launcher = "Triangle", finisher = "Triangle", stunner = "Triangle", electric = "Flick, then Circle", sweep = "Back + Square", hook = "(by itself)", jumpkick = "X, then Triangle", jumpin = "X, then Square"}
 local function named(st, id) -- with advanced targeting
 	if ADVANCED[id] then return ADVANCED[id] end
-	if string.find(id, "ten") and HOW[id] then return HOW[id][1] end
 	for _, p in ipairs(PLACES) do if st and (st.pad or PAD)[p[1]] == id then return p[2] end end
 	return "Square"
 end
+COMBAT.HOW, COMBAT.BUTTONS = HOW, ADVANCED
 function COMBAT.how(st, id) -- what to press, what it is called
 	local h = HOW[id]
 	local adv = E.named and E.named()
@@ -1083,8 +1073,7 @@ local function combos(st)
 		end
 	end
 	if sp.electric and sp.electric.act == "launch" then table.insert(out, {"Master class", "L1", "L2", "electric", "air1", "air2", "air3"}) end
-	if st.loop then table.insert(out, {"Electric loop", "electric", "electric", "electric", "electric", "air1", "air2", "air3"}) end
-	if sp.ten1 and E.named and E.named() then table.insert(out, {"10-hit combo", "ten1", "ten2", "ten3", "ten4", "ten5", "ten6", "ten7", "ten8", "ten9", "ten10"}) end
+	for _, t in ipairs(st.rows or {}) do if not t.adv or E.named and E.named() then table.insert(out, t) end end
 	return out
 end
 function COMBAT.list(st) -- {name, hit, hit, ...}; My combo is the last, so that the others keep their numbers
@@ -1093,7 +1082,7 @@ function COMBAT.list(st) -- {name, hit, hit, ...}; My combo is the last, so that
 	if own then table.insert(out, own) end
 	return out
 end
-local PLAIN = {["Electric loop"] = "Up to three more electrics while they are in the air. Each one has to be in time.", ["10-hit combo"] = "Keep the rhythm: one press for every blow. The last one sends them flying.", ["My combo"] = "Your own.", ["Jump-in combo"] = "The jump-in stuns them: land and keep going.", ["Jump kick"] = "Knocks them down.", ["Basic combo"] = "Safe and quick.", Launcher = DOES.launch, ["Air combo"] = "The last hit sends them away.", Finisher = "Knocks them away. Stronger the longer the combo is.",
+local PLAIN = {["My combo"] = "Your own.", ["Jump-in combo"] = "The jump-in stuns them: land and keep going.", ["Jump kick"] = "Knocks them down.", ["Basic combo"] = "Safe and quick.", Launcher = DOES.launch, ["Air combo"] = "The last hit sends them away.", Finisher = "Knocks them away. Stronger the longer the combo is.",
 	Stunner = DOES.crumple, ["The long one"] = "A stunner, and everything again.", ["Master class"] = "Two quick hits, then the electric."}
 function COMBAT.explain(st, t) -- all the presses in one line, and what it does; the same again in one or two short lines
 	local line, last, n = "", nil, 0
@@ -1112,7 +1101,7 @@ function COMBAT.explain(st, t) -- all the presses in one line, and what it does;
 	local sp = specials(st)
 	local mv = sp and sp[t[2]] or t[2] == "heavy" and st.heavy
 	local more
-	local does = PLAIN[t[1]] or mv and DOES[mv.act] or "One strong blow."
+	local does = t.does or PLAIN[t[1]] or mv and DOES[mv.act] or "One strong blow."
 	if mv and mv.shot then does = "A fireball: hits from up to eleven metres." end
 	if mv and mv.spark then more = "Goes through a guard. Jimmy can't be hit until it lands." end
 	if mv and mv.delay then does, more = "Hits harder than anything else.", "Keep holding: it takes a moment." end
