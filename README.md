@@ -11,19 +11,21 @@ the port never draws text that scripts print.
 
 ## What's in the menu
 
-| Page | Contents |
+| Tab | Contents |
 |---|---|
-| Fast travel | Every district and its key landmarks; save a spot and return to it |
-| Map and waypoint | Minimap (shows with a waypoint, or always on), clock and money on/off, set a waypoint to any landmark: the route follows the streets |
-| Weapons | Any weapon with ammo, or everything Jimmy can store at once (14 items; bats, sticks and the like can only be held, so pick those one by one) |
-| People and crew | Recruit a student, send the crew at your target or home, bribe a prefect or police officer, how smart they are |
-| Vehicles | **Tuning and paint**, speedometer (km/h, mph, off), crash damage, spawn any car, drive the nearest one, **Triangle enters any car** (on/off), getting dragged out (on/off), car power (x1 to x3), unstick car |
-| Cheats | Unlimited health, never wanted, unlimited ammo, 1-hit KO, super jump, auto defence, refill health, clear trouble |
-| Unlocks and money | Money multiplier (x1 to x10), give $100 / $1000, hobo fighting moves, gym wrestling moves, rubber band ball, skateboard, Pumpkin Head, Edna mask, Gnome and Grotto Master outfits, colour camera, infinite sprint, all weapons, all clothes, collectibles on the map |
-| Fighting style | Brawler (from the start), Boxer, Greaser, Bully, Jock, Dropout, Gary, Mishima (Kazuya), Jin Kazama, Heihachi Mishima, Ryu, Captain Falcon, or Jimmy's original moves; combo system, auto combo and combo guide |
-| Time and weather | Skip an hour, set the time of day, freeze the clock, change the weather |
+| Map | Fast travel to every district and its landmarks, save a spot and return to it, waypoints with a route along the streets, street map and clock on or off |
+| Cars | **My vehicles** (register, buy, sell, have them brought to you), spawn any car, tuning and paint, drive the nearest one, car power, friends ride along, Triangle enters any car, crash damage, speedometer |
+| Fight | Fighting style, **one-button combo** and which combo it does, combo list, **combo practice**, **lock-on**, **advanced targeting**, reversing grabs, dodge, auto defence |
+| Crew | **Friends**, recruit students, orders, bribes, **courier job**, **fight club** |
+| Jimmy | **Level and perks**, **daily challenges**, **statistics**, weapons, unlocks and clothes, money multiplier |
+| World | How smart prefects, police and students are, dorm rooms open, time of day, weather |
+| Cheats | Unlimited health, never wanted, unlimited ammo, 1-hit KO, super jump, infinite sprint, refill health, clear trouble |
+| Settings | Colour of the menu, what is shown on the screen |
 
-**Controls:** hold D-pad Down to open. Up/Down move, Cross selects, Circle goes back, Left/Right jump through long lists.
+Every entry is explained next to the list. Settings and progress are kept on the memory card (`ux0:data/Bully/bmsave.bin`), also when the
+game is closed. They are the same for all saves.
+
+**Controls:** hold D-pad Down to open. Up/Down move, Cross selects, Circle goes back, Left/Right change a setting or jump through long lists, L/R go to the next tab.
 
 **Triangle enters any car:** the game normally only lets Jimmy ride bikes and scooters. With this on, pressing
 Triangle next to a car, parked or in traffic, gets him in, and pressing it again gets him out beside the door.
@@ -36,8 +38,8 @@ Bikes still work the usual way. It is off during missions.
 
 **Fighting styles:** bare-handed and locked on to someone close, tap **Square** for the style's combo, hold it for the
 heavy move. Every style also has an attack for someone on the ground. Everything else (grabbing,
-weapons) stays as it was. Change the style on the menu's Fighting style page, or at the closet in the dorm or a
-hideout: hold D-pad Down there and the page opens directly. Styles work in missions too ("In missions too" switches that off),
+weapons) stays as it was. Change the style in the menu's Fight tab, or at the closet in the dorm or a
+hideout: hold D-pad Down there and the page opens directly. Styles work in missions too ("Styles in missions too" switches that off),
 except in the first fights of the game, the hobo's lessons, boxing matches and the wrestling class, which need Jimmy's own moves.
 The moves belong to the game's own fighters.
 
@@ -97,13 +99,48 @@ As with Kazuya, the movements are the closest ones Bully's own fighters have.
 
 The Hadouken hits from up to eleven metres.
 
+**Mario** is modelled on Smash Bros. Ultimate too ([frame data](https://ultimateframedata.com/mario)):
+
+| Move | Input | With advanced targeting |
+|---|---|---|
+| Fireball, up to eleven metres | Flick, then Square | Circle |
+| Super Jump Punch: can't be hurt at the start | Flick, then hold | Up + Circle |
+| Cape: stuns | Stick sideways + hold | Sideways + Circle |
+| Forward Smash | Hold Square | Triangle, or right stick left/right |
+| Up Smash | Stick back + hold | Right stick up |
+| Down Smash | Stick up + hold | Back + Circle, or right stick down |
+| Down Tilt | Stick back + Square | Back + Square |
+
 Jimmy steps in when a locked-on opponent is just out of reach.
 
-**X to dodge:** with auto defence off, press X just as a punch or kick comes. It also dodges grabs. If you are already held, X in the first moment breaks you free, except from prefects and police.
+**One-button combo:** "One press" does a whole combo with a single press of Square, "Tap" makes every press the best next hit. "Which combo" chooses the combo;
+"Best" picks the one that suits the moment.
+
+**Lock-on:** tap **L** and Jimmy stays on that opponent, up to 25 metres away, until you tap it again. Or hold it, and he lets go when you do. "Lock-on button" in the Fight tab can limit it to
+one of the two. With a weapon in his hands L has to be held. More than 10 metres away from a tapped target the buttons are the normal ones, so Jimmy can sprint. A flick of the **right stick** goes to the next one on that side. When somebody goes
+down, it moves on by itself.
+
+**Dash attacks:** locked on, an attack from up to 7 metres away makes Jimmy rush at that opponent first. A wall or fence stops him.
+
+**Advanced targeting** (D-pad left or right while locked on switches it on and off):
+
+| Button | Move |
+|---|---|
+| Square | Light attacks |
+| Triangle | Heavy attacks, launcher, finisher |
+| Circle, with a direction | Specials of the style |
+| X | Jump: Square or Triangle in the air attack |
+| Right stick flick | More specials. Left and right change the opponent when nobody is close |
+
+**Combo practice:** in an empty warehouse, with somebody who can take anything. D-pad left and right choose the combo, up shows it, hold down for the menu.
+
+**X to dodge:** with auto defence off, press X just as a punch or kick comes. It also dodges grabs. If you are already held, X in the first moment breaks you free. With "Reverse grabs of adults" on, prefects, police and teachers end up on the ground instead.
 
 **People and crew:**
 - **Bribes:** hold **D-pad Up** next to a prefect or police officer while you are in trouble, or use the menu. The price rises with the trouble and with every bribe. They may refuse, which makes it worse. Once paid, they overlook small things for 45 seconds.
-- **Your own crew:** hold **D-pad Up** next to a student to recruit them, up to three at a time. Friends join for free, others want money, and those who can't stand you refuse. They follow you and fight whoever you fight. They go home when a mission starts.
+- **Your own crew:** hold **D-pad Up** next to a student to recruit them, up to three at a time. Friends join for free, others want money, and those who can't stand you refuse. They follow you and fight whoever you fight. They go home when a mission starts. They and friends take the free seats of your car.
+- **Friends:** write to people, bring presents, hang out somewhere, or ask for help in a fight. The better they know you, the more they do for you.
+- **Fight club:** ten ranks, survival and bets in the warehouse at the docks. Fists only, and nobody gets expelled.
 - **Smarter prefects and police** (Off / Smart / Hard): they see a bit further, block and dodge more, and tell each other where you were last seen. They are not told where you go next, so hiding and turning corners still works.
 - **Smarter students:** gang members help their own and defend themselves better. Some run when badly beaten.
 
@@ -165,18 +202,19 @@ For the map, also put `bmnav.bin` and `bmmap.bin` in `out/`: `tools/build_nav.py
 
 ## How it works
 
-- **Script:** `menu/menu.lua`, and a second script made of `menu/data.lua` (fast-travel spots, clothing names) and `menu/street.lua`, are compiled
+- **Script:** the files in `menu/` are compiled
   for the game's Lua 5.0 with `tools/vluac.exe` (floats as numbers, like the game). `tools/build.py` then
   modifies the archive:
   - It renames the original `SLvesEff` script, which the game's main script imports once at startup, to
     `SLvesOrg`.
   - It puts a boot script under the old name. The boot script runs the original and then launches the menu.
   - Nothing else in the archive changes. The port loads loose files in `BullyOrig/Scripts` before `patch.obb`.
-- **Text:** the game copies text from `TextPrintString(text, secs, 0)` into five text slots, but the port never
-  draws them. `overlay/main.c` is a taiHEN user plugin for BULLY0000 that hooks `sceDisplaySetFrameBuf`. Each
-  frame it reads those slots from the game's memory and draws any that start with `BM:`. It finds the slots
-  through `libBully.so`, which the port loads at `0x98000000`. It checks the address before reading, so a
-  different game build just shows nothing.
+- **Drawing:** the port never draws text that scripts print. So the menu sends short commands with `TextPrintString("BM@...", 0.1, 0)`, and
+  `overlay/main.c`, a taiHEN user plugin for BULLY0000, catches them on their way through the library's `strncpy` pointer. It draws the menu,
+  messages and fight display (`overlay/ui.h`) in its hook of `sceDisplaySetFrameBuf`. `libBully.so` is loaded at `0x98000000`; the plugin
+  checks the address first, so a different game build just shows nothing.
+- **Settings:** the same way back. `string.format("BM?k", place)` goes through the library's `sprintf` pointer, where the plugin answers with a
+  number it has kept. `BM@K place number` keeps one.
 - **Mission circles:** the shader of the rings uses `mod(position - time, 0.2)`. Newer versions of the port compile shaders on the
   Vita with `mod` replaced by `fmod`, which gives negative numbers here, so the rings become invisible seconds after the start. The
   plugin sits in front of the game's `glShaderSource` and writes `mod(a, b)` out as `((b)*fract((a)/(b)))`.
@@ -190,7 +228,7 @@ For the map, also put `bmnav.bin` and `bmmap.bin` in `out/`: `tools/build_nav.py
 - **Fighting styles:** a style is a list of action nodes in `menu/combat.lua` (`COMBAT.STYLES`, the same file as in the PC mod), played with `PedSetActionNode`
   when Square is let go next to a target. Its animation groups are loaded when it is chosen. The closet is found by the
   point `CM_Corona`, which the game loads with the dorm and each hideout.
-- **Script size:** each compiled script must stay under 100,000 bytes (`tools/build.py` checks), so there are three: `BModMenu`, `BModStr` and `BModFgt`; the game is reported to
+- **Script size:** each compiled script must stay under 100,000 bytes (`tools/build.py` checks), so there are six (the list is in that file); the game is reported to
   crash at the start with scripts over 112 KB.
 - **The game's Lua is cut down:** `string` has only `find` (a plain substring search) and `format` (numbers
   only). There's no `sub`, `len`, `gsub` or `upper`, so the menu builds every line with `..` alone.
@@ -213,7 +251,8 @@ For the map, also put `bmnav.bin` and `bmmap.bin` in `out/`: `tools/build_nav.py
 
 - The Bully Vita port and its loader: [delon5/bully_vita](https://github.com/delon5/bully_vita) and the
   original port it builds on
-- 8x8 font: `font8x8_basic.h` by Daniel Hepper (public domain)
+- Font of the menu: Barlow by Jeremy Tribby (SIL Open Font License, `overlay/Barlow-OFL.txt`), made into pictures by `tools/gen_font.py`
+- 8x8 font of the installer: `font8x8_basic.h` by Daniel Hepper (public domain)
 - Lua 5.0 by PUC-Rio (MIT licence)
 
 Bully is a trademark of Rockstar Games. This project is not affiliated with or endorsed by Rockstar Games.

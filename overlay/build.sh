@@ -9,5 +9,5 @@ arm-vita-eabi-gcc -O2 -std=gnu17 -Wall -Wno-attribute-alias -Wl,-q -nostartfiles
   -o bmoverlay.elf main.c -ltaihen_stub -lSceDisplay_stub -lSceSysmem_stub -lSceIofilemgr_stub -lSceLibKernel_stub -lSceKernelThreadMgr_stub -lgcc
 vita-elf-create -e exports.yml bmoverlay.elf bmoverlay.velf
 vita-make-fself -c bmoverlay.velf bmoverlay.suprx
-rm -f bmoverlay.elf bmoverlay.velf
+rm -f bmoverlay.velf
 ls -la bmoverlay.suprx

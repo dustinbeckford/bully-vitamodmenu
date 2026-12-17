@@ -3,20 +3,39 @@ local ssub, sfind, slen, sgsub = string.sub, string.find, string.len, string.gsu
 --   tools/vluac.exe -r test/test.lua
 local function readAll(p) local f = assert(io.open(p, 'r')) local t = f:read('*a') f:close() return t end
 local MENU_SRC = readAll('menu/menu.lua')
-ImportScript = function(f) if f == 'BModFgt.lua' then return assert(loadstring(readAll('menu/combat.lua'), 'combat'))() end assert(f == 'BModStr.lua') assert(loadstring(readAll('menu/data.lua') .. 'BMDATA = {LANDMARKS, CLOTHES}\n' .. readAll('menu/street.lua'), 'street'))() end
+local function part(name, src) return assert(loadstring(src, name))() end
+ImportScript = function(f) -- the same parts as in tools/build.py
+ if f == 'BModFgt.lua' then part('combat', readAll('menu/combat.lua'))
+ elseif f == 'BModStr.lua' then part('street', readAll('menu/data.lua') .. 'BMDATA = {LANDMARKS, CLOTHES}\n' .. readAll('menu/street.lua'))
+ elseif f == 'BModUi.lua' then for _, n in ipairs({'ui', 'text', 'lock', 'fight'}) do part(n, readAll('menu/' .. n .. '.lua')) end
+ elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) elseif f == 'BModCar.lua' then part('garage', readAll('menu/garage.lua')) else error(f) end end
 T=0 PAD={} LOG={} W={area=0,x=270,y=-110,z=6.4,hp=100,pp=200,mission=false,car=false,wep=-1,owned={},cl={},ctl=1,h=10}
 local function L(s) table.insert(LOG,T..' '..s) end
 GetTimer=function() return T end
 Wait=function(n) coroutine.yield(n) end
-SLOTS={}
-local function vis() local t={} for i=1,5 do local x=SLOTS[i] if x and x.e>=T then table.insert(t,ssub(x.s,4)) end end if table.getn(t)==0 then return nil end return table.concat(t,'|') end
-TextClear=function() SLOTS={} end
-CMD={} LAST={}
-TextPrintString=function(s,d,st) assert(st==0,'style')
- if ssub(s,1,3)=='BM@' then -- a command for the plugin: numbers must be plain whole numbers
-  local op=ssub(s,4,4) LAST[op]=s if op~='P' and op~='T' then table.insert(CMD,ssub(s,4)) end
-  if op~='T' then assert(not sfind(s,'[^%d%- ]',5),'bad number in '..s) end return end assert(ssub(s,1,3)=='BM:','marker') assert(slen(s)<=255,'too long '..slen(s))
- for i=1,5 do if not SLOTS[i] then SLOTS[i]={s=s,e=T+d*1000} return end end error('no free slot') end
+-- what the plugin would show, from the commands it gets (overlay/ui.h)
+M={row={},side={}} NOTES={} KEPT={[102]='1',[160]='1',[161]='-4',[162]='0',[163]='2',[164]='-9',[165]='0',[166]='4',[167]='-1',[168]='0'} -- today's challenges are done: their prizes would upset the sums below
+ FIGHTS={} CMD={} LAST={}
+local function cells(s) local o={} sgsub(s..'|','([^|]*)|',function(x) table.insert(o,x) end) return o end
+local function vis() local o={}
+ if M.shown then local p=M.shown table.insert(o,p.title) for i,r in ipairs(p.row) do local v=r.v if r.k=='1' then v='ON' elseif r.k=='0' then v='OFF' end table.insert(o,(i==p.cur+1 and '> ' or '  ')..r.l..(v~='' and ': '..v or '')) end end
+ for _,n in ipairs(NOTES) do if T-n.t<2500 then table.insert(o,n.s) end end
+ if not o[1] then return nil end return table.concat(o,'|') end
+TextClear=function() error('would wipe the texts of the game') end
+TextPrintString=function(s,d,st) assert(st==0,'style') assert(slen(s)<255,'too long '..slen(s)) assert(ssub(s,1,3)=='BM@','marker')
+ local op,rest=ssub(s,4,4),ssub(s,5) LAST[op]=s
+ if op=='M' then local k=ssub(rest,1,1) rest=ssub(rest,2)
+  if k=='B' then local c=cells(rest) local _,_,a,b,f,n,dp=sfind(c[1],'^ (%d+) (%d+) (%d+) (%d+) ([01])$') assert(a,'page '..rest) M={shown=M.shown,tab=a+0,cur=b+0,first=f+0,all=n+0,title=c[2],row={},side={}} assert(table.getn(c)==4) assert(M.cur<12)
+  elseif k=='R' then local c=cells(ssub(rest,2)) assert(table.getn(c)==2,rest) assert(slen(c[1])<72 and slen(c[2])<40,'cut off: '..rest) table.insert(M.row,{k=ssub(rest,1,1),l=c[1],v=c[2]}) assert(table.getn(M.row)<=12)
+  elseif k=='D' then assert(slen(rest)<240 and not sfind(rest,'|',1,true),rest) M.desc=rest
+  elseif k=='S' then local c=cells(rest) assert(sfind(c[1],'^ %-?%d+$') and table.getn(c)==3,rest) assert(slen(c[2])<48 and slen(c[3])<40,rest) table.insert(M.side,c)
+  elseif k=='E' then assert(M.row[M.cur+1],'nothing selected in '..M.title) local x=M M={row={},side={},shown=x}
+  elseif k=='X' then M.shown=nil elseif k=='K' then assert(M.shown) elseif k=='T' then assert(table.getn(cells(rest))==8) elseif k=='C' then assert(sfind(rest,'^ %d+ %d+ %d+$')) else error('M'..k) end return end
+ if op=='N' then local c=cells(rest) assert(table.getn(c)==3 and slen(c[1])==1,rest) assert(slen(c[2])<64 and slen(c[3])<120,rest) table.insert(NOTES,{t=T,s=c[2]..(c[3]~='' and ': '..c[3] or '')}) return end
+ if op=='K' then local _,_,a,b=sfind(rest,'^ (%d+) (%-?%d+)$') assert(a,'keep '..rest) assert(a+0<1024) KEPT[a+0]=b return end
+ if op=='C' or op=='I' or op=='Y' or op=='F' or op=='Z' then FIGHTS[op]={t=T,s=rest} assert(op=='I' or op=='Y' or op=='F' or sfind(rest,'^ %d+ %d+ %d+'),s) if op=='I' then assert(slen(rest)<205,slen(rest)..rest) end return end
+ if op~='P' and op~='T' then table.insert(CMD,ssub(s,4)) end
+ if op~='T' then assert(not sfind(s,'[^%d%- ]',5),'bad number in '..s) end end
 GetStickValue=function(b,p) if PAD[b] then return 1 end return 0 end
 SystemIsReady=function() return true end AreaIsLoading=function() return false end IsInTitleMenu=function() return false end GetCutsceneRunning=function() return 0 end
 MissionActive=function() return W.mission end
@@ -51,7 +70,7 @@ local rfind, rformat = string.find, string.format
 -- exactly what the mobile game has: find is a plain strstr, format formats each number argument
 string = {
 	find = function(t, p) assert(type(t) == "string" and type(p) == "string", "find wants two strings") return rfind(t, p, 1, true) end,
-	format = function(f, ...) local o = "" for i = 1, arg.n do assert(type(arg[i]) == "number", "format only takes numbers") o = o .. rformat(f, arg[i]) end return o end,
+	format = function(f, ...) if ssub(f,1,3)=="BM?" then if NOPLUGIN then return f end return KEPT[arg[1]] or "-" end local o = "" for i = 1, arg.n do assert(type(arg[i]) == "number", "format only takes numbers") o = o .. rformat(f, arg[i]) end return o end,
 }
 assert(loadstring(MENU_SRC, 'menu'))()
 local co=coroutine.create(main)
@@ -60,32 +79,37 @@ local function run(ms) local e=T+ms while T<e do local ok,w=coroutine.resume(co)
 local function press(b) PAD[b]=true run(40) PAD[b]=nil run(70) assert(not MISSING,MISSING) end
 local U,D,LF,R,X,O=2,3,0,1,7,8
 local function show(t) print('--- '..t) print(sgsub(SCREEN or '(nothing)','|','\n')) end
-local function open() PAD[D]=true run(900) show1=SCREEN PAD[D]=nil run(100) end
-run(3500) assert(not SCREEN) for i=1,60 do W.x=W.x+0.1 run(33) end show('boot') assert(SCREEN and sfind(SCREEN,'D%-pad')) run(3000) W.x=270
+local function open() PAD[D]=true run(900) PAD[D]=nil run(100) end
+local TABS={MAP=1,CARS=2,FIGHT=3,CREW=4,JIMMY=5,WORLD=6,CHEATS=7,SETTINGS=8}
+local function shut() for i=1,9 do if not UI.open then return end press(O) end error('menu stays open') end
+local function at(l) for i=1,60 do local p=M.shown assert(p,'menu closed, looking for '..l) if ssub(p.row[p.cur+1].l,1,slen(l))==l then return p.row[p.cur+1] end press(D) end error('no entry "'..l..'" in '..tostring(SCREEN)) end
+local function go(tab,...) if UI.open then shut() end open() assert(UI.open,'not open') for i=1,9 do if M.shown.tab==TABS[tab]-1 then break end press(12) end assert(M.shown.tab==TABS[tab]-1) for i=1,arg.n do at(arg[i]) press(X) end end
+local function val(l) local r=at(l) if r.k=='1' then return 'ON' elseif r.k=='0' then return 'OFF' end return r.v end
+run(3500) assert(not SCREEN) for i=1,60 do W.x=W.x+0.1 run(33) end show('boot') assert(SCREEN and sfind(SCREEN,'D%-pad')) assert(UI.loaded) run(3000) W.x=270
 PAD[D]=true run(300) PAD[D]=nil run(100) assert(W.ctl==1,'short press opened it')
-open() assert(SCREEN and sfind(SCREEN,'>')) assert(W.ctl==0) show('open') 
-press(X) show('travel') press(X) press(D) show('academy') press(X) run(1500) assert(W.ctl==1) assert(math.abs(W.x-271.2)<.01)
-open() press(D) press(D) press(X) show('weapons')
+open() assert(SCREEN and sfind(SCREEN,'>')) assert(W.ctl==0) show('open') shut()
+go('MAP','Fast travel','Bullworth Academy',"Boys' Dorm") run(1500) assert(W.ctl==1) assert(math.abs(W.x-271.2)<.01)
+go('JIMMY','Weapons') show('weapons')
 -- "Give all": everything that can be stored, and an honest count when the game refuses one
 do local give=GiveWeaponToPlayer GiveWeaponToPlayer=function(w) if w~=437 then give(w) end end
  press(X) assert(sfind(SCREEN,'Got 13 of 14',1,true),SCREEN) GiveWeaponToPlayer=give
  press(X) assert(sfind(SCREEN,'All 14 storable',1,true),SCREEN) local n=0 for _ in pairs(W.owned) do n=n+1 end
  assert(n==14 and W.owned[325] and W.owned[437] and not W.owned[300]) print('give all ok',n) end
-press(D) press(X) run(500) assert(W.wep==303) press(O)
-press(D) press(X) for i=1,10 do press(D) end press(X) run(1500) assert(W.car) assert(W.ctl==1)
-open() for i=1,4 do press(D) end press(X) for i=1,5 do press(X) press(D) end show('cheats') run(1000)
+press(D) press(X) run(500) assert(W.wep==303) shut()
+go('CARS','Spawn a vehicle','Taxi') run(1500) assert(W.car) assert(W.ctl==1)
+go('CHEATS','Unlimited health','Never wanted','Unlimited ammo','1-hit KO','Super jump') show('cheats') run(1000)
 assert(W.hp==200 and W.pp==0 and W.inv) EHP=40 run(400) assert(EHP==0)
 W.am=2 run(1200) assert(W.am==50)
-press(U) show('wrap') press(O) press(D) press(X) press(U) press(U) press(X) run(6000) show('clothes') local n=0 for _ in pairs(W.cl) do n=n+1 end print('clothes',n)
-press(O) press(D) press(X) press(X) assert(W.h==11) for i=1,5 do press(D) end press(X) assert(W.frz) show('time') press(O) press(O) assert(W.ctl==1)
-W.mission=true open() press(X) press(X) press(X) run(200) show('mission block') W.mission=false for i=1,5 do press(O) end assert(W.ctl==1)
+go('JIMMY','Unlocks and clothes','Unlock all clothes') run(6000) show('clothes') local n=0 for _ in pairs(W.cl) do n=n+1 end print('clothes',n)
+go('WORLD','Skip 1 hour') assert(W.h==11) go('WORLD','Freeze clock') assert(W.frz) show('time') shut() assert(W.ctl==1)
+W.mission=true go('MAP','Fast travel','Bullworth Academy','Library') run(200) assert(sfind(SCREEN,'Not during missions',1,true)) W.mission=false shut() assert(W.ctl==1)
 -- money multiplier x2, then earning $5
-open() for i=1,5 do press(D) end press(X) press(X) assert(SCREEN and sfind(SCREEN,'x2'),SCREEN) press(O) press(O)
+go('JIMMY','Money multiplier') assert(val('Money multiplier')=='200%') shut()
 run(500) W.money=W.money+500 run(300) assert(W.money==1500,'money '..W.money) print('money ok',W.money)
 -- the menu's own gift is not multiplied
-local before=W.money open() for i=1,5 do press(D) end press(X) press(D) press(X) run(1500) assert(W.money==before+10000,'gift '..W.money) press(O) press(O)
+local before=W.money go('JIMMY','Unlocks and clothes','Give $100') run(1500) assert(W.money==before+10000,'gift '..W.money) shut()
 -- hobo moves
-open() for i=1,5 do press(D) end press(X) press(D) press(D) press(D) press(X) assert(DONE['1_06_17'] and DONE['1_06_01'] and not DONE['C_Wrestling_1']) show('unlocks') press(O) press(O)
+go('JIMMY','Unlocks and clothes','Hobo fighting moves') assert(DONE['1_06_17'] and DONE['1_06_01'] and not DONE['C_Wrestling_1']) show('unlocks') shut()
 -- Triangle: a police SUV (model 295) is close, a bike (273) is closer; nobody is in it
 -- people and cars have real places here, so the test sees where everybody ends up
 W.z0=W.z local TRI,H=9,0.9 local oldPos,oldXYZ,oldHead=VehicleGetPosXYZ,PlayerGetPosXYZ,PedGetHeading
@@ -114,7 +138,7 @@ PedExitVehicle=function(p) L('walk out '..p) if anim then seat(p) end end
 PedClearObjectives=function(p) assert(p==0) L('clear') end PedIsInAnyVehicle=function(p) return p==5 and driverIn end
 VehicleStop=function(v) assert(v==50) end VehicleEnableEngine=function(v,on) L('engine '..tostring(on)) end
 PedAttackPlayer=function(p) L('attacks '..p) end PedFlee=function(p) L('flees '..p) end
-TARGET=-1 PedGetTargetPed=function() return TARGET end FIGHT=false PedIsInCombat=function() return FIGHT end
+TARGET=-1 PedGetTargetPed=function() return TARGET end FIGHTING=false PedIsInCombat=function() return FIGHTING end
 local function tap(hold) LOG={} CMD={} node={} PAD[TRI]=true run(hold or 60) PAD[TRI]=nil run(9000) return table.concat(LOG,' | ')..' || '..table.concat(CMD,' | ') end
 local function has(s,...) for i=1,arg.n do assert(sfind(s,arg[i],1,true),'no "'..arg[i]..'" in: '..s) end end
 -- on the ground at the driver's side, outside the car's body
@@ -146,17 +170,17 @@ W.mission=true tap() assert(not W.car) W.mission=false CARS_NEAR=nil tap() asser
 local function wait(ms) LOG={} node={} run(ms) return table.concat(LOG,' | ') end
 local function near() COP.x,COP.y,COP.z=CAR.x-3,CAR.y,W.z0 end
 PedFindInAreaXYZ=function() return true,0,5 end run(50000) near() W.car=50 TARGET=0
-assert(not sfind(wait(15000),'warp out',1,true),'bystander') FIGHT=true W.mission=true assert(not sfind(wait(5000),'warp out',1,true),'mission') W.mission=false
+assert(not sfind(wait(15000),'warp out',1,true),'bystander') FIGHTING=true W.mission=true assert(not sfind(wait(5000),'warp out',1,true),'mission') W.mission=false
 local px=CAR.x for i=1,40 do CAR.x=CAR.x+1 near() assert(not sfind(wait(330),'warp out',1,true),'driving') end
 r=wait(6000) has(r,'walks 5','warp out 0','Shove','node 0 /Global/HitTree/Standing/PostHit/BellyUp/OnGroundBounce','attacks 5') assert(not W.car and W.ctl==1) beside(0,'dragged out') beside(5,'attacker')
 -- driving off in time
 run(12000) near() W.car=50 anim=false for i=1,60 do run(100) if sfind(table.concat(LOG,'|'),'walks 5',1,true) and i>1 then break end end LOG={} CAR.x=CAR.x+6 r=wait(3000) assert(W.car==50 and W.ctl==1 and not sfind(r,'warp out',1,true)) anim=true
 -- switched off in the menu
-W.car=false FIGHT=false TARGET=-1 CAR.x=px print('triangle ok')
+W.car=false FIGHTING=false TARGET=-1 CAR.x=px print('triangle ok')
 -- fighting styles: Brawler from the start; taps make a combo, holding is the heavy move, all only next to an opponent
 do local SQ=6 local drawn,oldTarget,oldMe,oldPos2=PedIsPlaying,PedGetTargetPed,PedGetWeapon,PlayerGetPosXYZ
  local nodes,act={},{} local downP,busyT,theirs,hurtN,hurt,refuse,reactT=false,0,{},0,0,0,0 local cur=''
- assert(LOADED.Russell==1 and LOADED.G_Striker==1 and not LOADED.Nemesis,'Brawler is loaded at the start')
+ assert(LOADED.Russell==1 and LOADED.G_Striker==1,'Brawler is loaded at the start')
  PedSetActionNode=function(p,n,f) if p==0 then if refuse>0 then refuse=refuse-1 return end table.insert(nodes,n) act[n]=f cur=n busyT=T+400 else table.insert(theirs,n) reactT=T+900 end end
  PedIsPlaying=function(p,n) if p==0 then return T<busyT and sfind(cur,n..'/',1,true)==1 end if SOFT and p==5 and n=='/Global/HitTree' and T>busyT-260 and T<busyT-180 then return true end
   return p==5 and (downP and sfind(n,'BellyUp',1,true)~=nil or n=='/Global/HitTree' and T<reactT or BLOCK and sfind(n,'BlockHits',1,true)~=nil) end
@@ -168,8 +192,9 @@ do local SQ=6 local drawn,oldTarget,oldMe,oldPos2=PedIsPlaying,PedGetTargetPed,P
  local function square(ms) PAD[SQ]=true run(ms) PAD[SQ]=nil run(60) end
  local function got(what,n) assert(nodes[n or 1] and sfind(nodes[n or 1],what,1,true),what..' / '..tostring(nodes[n or 1])) end
  local function reset() nodes={} run(3000) nodes={} end
- local function combos(k) open() for i=1,7 do press(D) end press(X) press(X) assert(sfind(SCREEN,'COMBOS',1,true),SCREEN) for i=1,k do press(D) end press(X) local s=SCREEN for i=1,3 do press(O) end return s end
- assert(sfind(combos(1),'Combo system: OFF',1,true))
+ local function flip(l) go('FIGHT') local r=at(l) press(X) local v=val(l) shut() return v end
+ local function style(n) go('FIGHT') at('Fighting style') press(X) for i=1,20 do if M.shown.first+M.shown.cur==n then break end press(D) end press(X) run(700) shut() assert(FIGHT.style()==COMBAT.STYLES[n]) end
+ assert(flip('Combo system')=='OFF')
  reset() for i=1,5 do square(60) run(800) end
  assert(table.getn(nodes)==5,'taps '..table.getn(nodes)) got('/Global/G_Melee_A/Offense/Short/Strikes/LightAttacks/RightHook') got('OverHand',2) got('HeavyKnee',3) got('RightHook',4) got('OverHand',5)
  assert(act[nodes[1]]=='Act/Anim/G_Melee_A.act')
@@ -182,15 +207,15 @@ do local SQ=6 local drawn,oldTarget,oldMe,oldPos2=PedIsPlaying,PedGetTargetPed,P
  local LESSON MissionActiveSpecific=function(m) return LESSON==m end
  W.mission=true reset() square(60) run(900) got('RightHook')
  for _,m in ipairs({'1_02','1_06_01','1_06_17','C_Wrestling_3'}) do LESSON=m reset() square(60) run(900) assert(not nodes[1],'lesson '..m) end LESSON=nil
- open() for i=1,7 do press(D) end press(X) press(U) press(X) assert(sfind(SCREEN,'In missions too: OFF',1,true),SCREEN) press(O) press(O)
+ assert(flip('Styles in missions too')=='OFF')
  reset() square(60) run(900) assert(not nodes[1],'switched off in missions')
- open() for i=1,7 do press(D) end press(X) press(U) press(X) press(O) press(O) reset() square(60) run(900) got('RightHook') W.mission=false
+ flip('Styles in missions too') reset() square(60) run(900) got('RightHook') W.mission=false
  W.car=50 reset() square(60) run(900) assert(not nodes[1],'in a car') W.car=false
  PedGetTargetPed=function() return -1 end reset() square(60) run(900) got('RightHook') PedGetTargetPed=function() return 5 end
  -- every style can be chosen and all of its moves come out; the last entry gives Jimmy his own punches back
- for s=2,13 do open() for i=1,7 do press(D) end press(X) assert(sfind(SCREEN,'FIGHTING STYLE',1,true),SCREEN) for i=1,s do press(D) end press(X) run(600) assert(sfind(SCREEN,'ON',1,true)) press(O) press(O)
+ local NS=table.getn(COMBAT.STYLES) for s=2,NS do style(s)
   reset() for i=1,4 do square(60) run(1000) end square(700) run(1200)
-  if s<13 then assert(table.getn(nodes)==5,'style '..s..': '..table.getn(nodes)) if s==2 then got('/Global/BoxingPlayer/EvadeBank/')
+  if s<NS then assert(table.getn(nodes)==5,'style '..s..': '..table.getn(nodes)) if s==2 then got('/Global/BoxingPlayer/EvadeBank/')
     -- locked on he stands further away: he steps in, and the combo goes on
     local home=W.x COP.x=W.x+2.4 reset() for i=1,3 do square(60) run(500) end assert(table.getn(nodes)==3,'locked on: '..table.getn(nodes)) got('LeftCharge') got('RightCharge',2) got('Right2',3) assert(COP.x-W.x<1.3 and COP.x-W.x>1,'steps in: '..(COP.x-W.x))
     -- the game's own punch pushes the move aside once: it comes out all the same
@@ -210,62 +235,115 @@ do local SQ=6 local drawn,oldTarget,oldMe,oldPos2=PedIsPlaying,PedGetTargetPed,P
    end else assert(not nodes[1],'original') end end
  assert(LOADED.Nemesis==1,'groups are loaded once')
  -- the combo system: taps and holds in a row, counted on the screen
- local function style(n) open() for i=1,7 do press(D) end press(X) for i=1,n do press(D) end press(X) run(700) press(O) press(O) end
- style(1) assert(sfind(combos(1),'Combo system: ON',1,true)) EHP=50 SOFT=true
+ style(1) assert(flip('Combo system')=='ON') EHP=50 SOFT=true
  reset() theirs={} square(60) run(300) square(600) run(500) got('RightHook') got('UpperCut',2) theirsIs=nil assert(sfind(theirs[1],'Front_Float',1,true)) 
- assert(SCREEN and sfind(SCREEN,'hits',1,true),'counter '..tostring(SCREEN)) run(3500) assert(not SCREEN)
+ assert(FIGHTS.C and T-FIGHTS.C.t<400 and sfind(FIGHTS.C.s,'^ 2 '),'counter '..tostring(FIGHTS.C and FIGHTS.C.s)) run(4000) assert(T-FIGHTS.C.t>1000)
  reset() square(60) run(300) square(60) run(300) square(600) run(900) got('KickThrust',3) 
  -- the auto combo, by taps and by itself
- assert(sfind(combos(2),'Auto combo: Tap',1,true)) reset() for i=1,6 do square(60) run(420) end assert(table.getn(nodes)==6,'auto tap '..table.getn(nodes)) got('UpperCut',3)
- assert(sfind(combos(2),'Auto combo: Full',1,true)) reset() square(60) run(5000) assert(table.getn(nodes)==6,'auto full '..table.getn(nodes)) got('KickThrust',6)
- assert(sfind(combos(2),'Auto combo: Off',1,true))
+ assert(flip('One-button combo')=='Tap') reset() for i=1,6 do square(60) run(420) end assert(table.getn(nodes)==6,'auto tap '..table.getn(nodes)) got('UpperCut',3)
+ assert(flip('One-button combo')=='One press') reset() square(60) run(5000) assert(table.getn(nodes)==6,'auto full '..table.getn(nodes)) got('KickThrust',6)
+ assert(flip('One-button combo')=='Off')
  -- Jimmy's own punch is stopped as soon as it starts
  reset() cur='/Global/Player/Attacks/Strikes/LightAttacks/Left1' busyT=T+400 run(100) got('/Global/Player') assert(not sfind(cur,'Strikes',1,true))
  cur='/Global/Player/Attacks/Grapples/GrappleAttempt' busyT=T+400 nodes={} run(100) assert(not nodes[1],'his grabs stay')
  -- the guide: every style, every combo, every line short enough; and Jimmy shows one
- for s=1,13 do style(s) open() for i=1,7 do press(D) end press(X) press(X) press(X) assert(sfind(SCREEN,'COMBO GUIDE',1,true),SCREEN)
-  local list=COMBAT.list(COMBAT.STYLES[s]) for k=1,table.getn(list) do assert(sfind(SCREEN,list[k][1],1,true),SCREEN) press(X) assert(sfind(SCREEN,'Show me',1,true),SCREEN)
-   sgsub(SCREEN,'[^|]+',function(l) assert(slen(l)<=66,slen(l)..' '..l) end) press(O) sgsub(SCREEN,'[^|]+',function(l) assert(slen(l)<=66,slen(l)..' '..l) end) press(D) end
-  for i=1,4 do press(O) end end
- style(1) reset() open() for i=1,7 do press(D) end press(X) press(X) press(X) for i=1,3 do press(D) end press(X) press(X) assert(W.ctl==1) run(4000)
+ for s=1,NS do style(s) go('FIGHT','Combo list')
+  local list=COMBAT.list(COMBAT.STYLES[s]) for k=1,table.getn(list) do at(list[k][1]) assert(M.shown.desc) press(X) assert(sfind(SCREEN,'Show me',1,true),SCREEN) press(O) end shut() end
+ style(1) reset() go('FIGHT','Combo list') for i=1,3 do press(D) end press(X) at('Show me') press(X) assert(W.ctl==1) run(4000)
  assert(table.getn(nodes)==5,'shown '..table.getn(nodes)) got('UpperCut',2) print('combos ok') GetStickValue=oldStick
- local ld=AreaIsLoading AreaIsLoading=function() return true end run(5000) AreaIsLoading=ld open() for i=1,7 do press(D) end press(X) press(D) press(X) press(O) press(O) run(500)
+ local ld=AreaIsLoading AreaIsLoading=function() return true end run(5000) AreaIsLoading=ld run(500)
  AreaIsLoading=function() return true end LOADED={} run(5000) AreaIsLoading=ld run(1000) assert(LOADED.Russell==1 and LOADED.G_Striker==1,'animations come back after loading')
  PedIsPlaying,PedGetTargetPed,PedGetWeapon=drawn,oldTarget,oldMe print('styles ok')
  -- the closet: its marker comes from the game; a hint once on arrival, and D-pad Down opens the styles right there
  local function opens() PAD[D]=true run(900) PAD[D]=nil run(100) local s=SCREEN for i=1,4 do press(O) if W.ctl==1 then break end end run(3500) assert(W.ctl==1) return s end
- W.area=14 assert(sfind(opens(),'BULLY MODERN',1,true),'no such point in this room') -- POINTLIST is not even there
+ W.area=14 assert(not sfind(opens(),'FIGHTING STYLE',1,true),'no such point in this room') -- POINTLIST is not even there
  local cx,cy,cz=W.x+5,W.y,W.z POINTLIST={_CM_CORONA=77} GetPointList=function(p) assert(p==77) return cx,cy,cz,0,0,0 end
- run(1000) assert(not SCREEN,SCREEN) assert(sfind(opens(),'BULLY MODERN',1,true),'far from the closet')
+ run(1000) assert(not SCREEN,SCREEN) assert(not sfind(opens(),'FIGHTING STYLE',1,true),'far from the closet')
  cx=W.x+1 run(1000) assert(SCREEN and sfind(SCREEN,'fighting style',1,true),'hint') run(4000) assert(not SCREEN,'hint only once')
- PAD[D]=true run(900) PAD[D]=nil run(100) assert(sfind(SCREEN,'FIGHTING STYLE',1,true)) press(D) press(D) press(X) run(300) assert(sfind(SCREEN,'Boxer (Derby): ON',1,true),SCREEN) press(O) assert(W.ctl==1,'Circle closes it') run(3500)
- cz=W.z+8 run(1000) assert(sfind(opens(),'BULLY MODERN',1,true),'another floor') cz=W.z
- W.area=0 run(1000) assert(sfind(opens(),'BULLY MODERN',1,true),'outdoors') GetPointList=function() return nil end print('closet ok') end
+ PAD[D]=true run(900) PAD[D]=nil run(100) assert(sfind(SCREEN,'FIGHTING STYLE',1,true)) at('Boxer') press(X) run(300) assert(sfind(SCREEN,'Boxer (Derby): ON',1,true),SCREEN) shut() assert(W.ctl==1) run(3500)
+ cz=W.z+8 run(1000) assert(not sfind(opens(),'FIGHTING STYLE',1,true),'another floor') cz=W.z
+ W.area=0 run(1000) assert(not sfind(opens(),'FIGHTING STYLE',1,true),'outdoors') GetPointList=function() return nil end print('closet ok') end
 -- getting out brakes first and leaves the engine off; car power follows the car and goes back to normal
-do W.car=false CARS_NEAR={50} driverIn=false TARGET=-1 FIGHT=false COP.x=W.x+40 near=nil
+do W.car=false CARS_NEAR={50} driverIn=false TARGET=-1 FIGHTING=false COP.x=W.x+40 near=nil
  VehicleGetModelId=function(v) return ({[50]=286,[51]=273})[v] end
  CAR.x,CAR.y=W.x+3,W.y tap() assert(W.car==50)
- open() for i=1,3 do press(D) end press(X) for i=1,8 do press(D) end LOG={} press(X) run(1200) has(table.concat(LOG,' | '),'power 50 x1.5') press(D) press(X) run(100) has(table.concat(LOG,' | '),'lift 50') press(O) press(O)
+ LOG={} go('CARS','Car power') run(1200) has(table.concat(LOG,' | '),'power 50 x1.5') go('CARS','Unstick car') run(100) has(table.concat(LOG,' | '),'lift 50') shut()
  r=tap() assert(not W.car) has(r,'power 50 x1','engine false') print('car extras ok')
  -- "Drive nearest vehicle" with somebody in it: he gets out first (PedWarpIntoCar above checks the seat is free)
  -- and never the car Jimmy already sits in
- tap() assert(W.car==50) PlayerIsInVehicle=function(v) return W.car==v end open() for i=1,3 do press(D) end press(X) for i=1,3 do press(D) end press(X) assert(sfind(SCREEN,'No vehicle nearby',1,true),SCREEN) press(O) press(O) tap() assert(not W.car)
- driverIn=true open() for i=1,3 do press(D) end press(X) for i=1,3 do press(D) end LOG={} press(X) run(2000) has(table.concat(LOG,' | '),'warp out 5','flees 5','warp in 50') assert(W.car==50) tap() assert(not W.car) end
+ tap() assert(W.car==50) PlayerIsInVehicle=function(v) return W.car==v end go('CARS','Drive nearest vehicle') assert(sfind(SCREEN,'No vehicle nearby',1,true),SCREEN) shut() tap() assert(not W.car)
+ driverIn=true LOG={} go('CARS','Drive nearest vehicle') run(2000) has(table.concat(LOG,' | '),'warp out 5','flees 5','warp in 50') assert(W.car==50) tap() assert(not W.car) end
 VehicleGetPosXYZ,PlayerGetPosXYZ,PedGetHeading=oldPos,oldXYZ,oldHead VehicleGetModelId=oldModel CARS_NEAR=nil
 -- HUD and map
 W.area=0 W.h=0 W.money=5 run(400) W.money=12305 -- (the x2 multiplier from above is still on)
 run(400) assert(W.money==24605)
 LAST.P,LAST.T=nil,nil run(3000) assert(not LAST.P and not LAST.T,'something sent with nothing to show')
-open() press(D) press(X) press(U) press(X) press(U) press(X) press(O) press(O) run(600) -- both switched on
+go('MAP','Always show map','Clock and money') shut() run(600) -- both switched on
 print(LAST.T,LAST.P) assert(LAST.T=='BM@T 12:00 AM  $246.05',LAST.T)
 assert(LAST.P=='BM@P '..math.floor(W.x*10+.5)..' '..math.floor(W.y*10+.5)..' 0 1000 85',LAST.P)
 W.area=14 run(400) has(LAST.P,' 0 1000 0') W.area=0
-open() press(D) press(X) press(U) press(X) press(U) press(X) press(O) press(O) run(600) LAST.P=nil run(600) assert(not LAST.P) -- both off again
-CMD={} open() press(D) press(X) press(X) press(X) press(O) press(O) press(O) run(700) print(CMD[1],LAST.T,LAST.P) has(CMD[1],'G ') has(LAST.T,'m') has(LAST.P,' 85') -- the map comes up with the waypoint
+go('MAP','Always show map','Clock and money') shut() run(600) LAST.P=nil run(600) assert(not LAST.P) -- both off again
+CMD={} go('MAP','Waypoint','Bullworth Academy','School Main') shut() run(700) print(CMD[1],LAST.T,LAST.P) has(CMD[1],'G ') has(LAST.T,'m') has(LAST.P,' 85') -- the map comes up with the waypoint
 local _,_,gx,gy=sfind(CMD[1],'G (%-?%d+) (%-?%d+)') CMD={} W.x,W.y=tonumber(gx)/10,tonumber(gy)/10 run(700) assert(CMD[1]=='G','no arrival') assert(sfind(SCREEN,'arrived'))
-open() press(D) press(X) press(U) press(U) press(X) press(O) press(O) CMD={} run(41000) local pts=0 for _,c in ipairs(CMD) do if ssub(c,1,2)=='L ' then local _,k=sgsub(c,'%d+','') pts=pts+k/2 end end print('landmarks sent',pts) assert(pts>20 and pts<=192)
+go('MAP','Always show map') shut() CMD={} run(41000) local pts=0 for _,c in ipairs(CMD) do if ssub(c,1,2)=='L ' then local _,k=sgsub(c,'%d+','') pts=pts+k/2 end end print('landmarks sent',pts) assert(pts>20 and pts<=192)
 print('map ok')
+-- the fight club: in, countdown, a fight that is won, the prize, a new rank, and out again
+PlayerSetPosXYZ=function(x,y,z) W.x,W.y,W.z=x,y,z end PedDelete=function(p) L('delete '..p) end PedSetMaxHealth=function(p,v) L('max '..p..' '..v) end PedSetMinHealth=function(p,v) W.min=v end
+PedSetStationary=function(p,v) L('still '..p..' '..tostring(v)) end PedAttack=function(a,b) L('attack '..a..' '..b) end PedClearAllWeapons=function() end PedRequestModel=function() end
+PedCreateXYZ=function(m,x,y,z) L('ped '..m) EHP=50 COP.x,COP.y,COP.z=x,y,z return 5 end PedIsModel=function(p,m) return false end PedDismissAlly=function() end PedRecruitAlly=function() end PedMakeAmbient=function() end
+VehicleFaceHeading=function() end VehicleSetOwner=function() end PedSetHealth=function(p,h) if p==5 then EHP=h end end GetTotalMissionSuccessCount=function() return 3 end
+local function quiet() W.area=0 W.car=false W.mission=false driverIn=false TARGET=-1 FIGHTING=false alive=true W.pp=0 end
+quiet() shut() for _,l in ipairs({'Unlimited health','1-hit KO','Super jump'}) do go('CHEATS') local v=val(l) if v=='ON' then press(X) end end shut() EHP=50 run(500)
+local home=W.x LOG={} local m0=W.money go('CREW','Fight club','1. Rookie') run(1500) assert(W.area==54 and BM.busy) assert(FIGHTS.Y and T-FIGHTS.Y.t<400 and sfind(FIGHTS.Y.s,'Rookie',1,true),FIGHTS.Y and FIGHTS.Y.s) assert(W.ctl==0)
+run(3000) assert(W.ctl==1) has(table.concat(LOG,' | '),'ped 72','still 5 true','still 5 false','attack 5 0') assert(sfind(FIGHTS.F.s,'JIMMY|100|Ivan',1,true),FIGHTS.F.s) EHP=0 run(6000)
+assert(W.area==0 and math.abs(W.x-home)<.1 and not BM.busy and W.min==0) assert(W.money-m0>=1000,W.money-m0) run(3000) assert(KEPT[103]=='1' and KEPT[121]=='1','rank is kept') 
+-- one that is lost, and one he walks out of
+go('CREW','Fight club','2. Brawler') run(4500) W.hp=13 run(5000) assert(W.area==0 and W.hp==200 and CLUB.title()=='Rookie') go('CREW','Fight club','2. Brawler') run(4500) open() at('Leave') press(X) run(4500) assert(W.area==0 and W.ctl==1 and not BM.busy)
+-- practice: in, the right hits in the right order, the next combo, out
+quiet() run(500) go('FIGHT') if val('Combo system')=='OFF' then press(X) end go('FIGHT','Combo practice') run(2500) assert(W.area==54 and TRAIN.on() and sfind(FIGHTS.I.s,'FREE',1,true)) press(R) run(300) assert(sfind(FIGHTS.I.s,'1 / ',1,true),FIGHTS.I.s)
+local tr=TRAIN.list()[1] for i=2,table.getn(tr) do TRAIN.landed(tr[i]) end run(400) assert(sfind(FIGHTS.Y.s,'DONE',1,true) and TRAIN.done(1)) run(2200) assert(sfind(FIGHTS.I.s,'2 / ',1,true),FIGHTS.I.s) press(U) run(300) assert(sfind(FIGHTS.Y.s,'WATCH',1,true))
+open() at('Leave') press(X) run(3000) assert(W.area==0 and not TRAIN.on()) run(3000) assert(KEPT[400]==nil and KEPT[401]=='1') print('club ok')
+-- perks, friends, courier, garage
+KEPT[100]='500' LIFE.set(100,500) go('JIMMY','Perks','Heavy hands') assert(sfind(SCREEN,'1 / 3',1,true),SCREEN) shut() assert(math.abs(LIFE.damage()-1.15)<.001)
+BM.S.money=1 W.money=100000 run(300) go('CREW','Friends','Petey','Present: Comic') assert(W.money==99600) press(X) assert(W.money==99600,'one a day') press(O) for i=1,3 do press(D) end shut() LIFE.set(200,50)
+W.x,W.y=270,-110 go('CREW','Friends','Petey','Hang out: Comic') run(1500) assert(BM.goalName()=='Comic Shop with Petey') assert(STREET.friend==5) W.x,W.y=517,-56 COP.x,COP.y=516,-55 run(6000) assert(not STREET.friend and not BM.goalName()) assert(LIFE.stat('outings')==1)
+go('CREW','Courier job') local g=BM.goalName() assert(g and sfind(g,'Delivery',1,true)) run(500) assert(sfind(FIGHTS.I.s,':',1,true)) local _,_,gx,gy=sfind(CMD[table.getn(CMD)],'G (%-?%d+) (%-?%d+)') W.x,W.y=gx/10,gy/10 run(800) assert(LIFE.stat('couriers')==1)
+quiet() CARS_NEAR=nil W.x,W.y=270,-110 go('CARS','My vehicles','Buy a vehicle','Taxi') run(1500) assert(KEPT[300] or true) run(6000) assert(KEPT[300]=='286',tostring(KEPT[300])) go('CARS','My vehicles','Taxi','Sell') run(3000) assert(KEPT[300]=='0') print('life ok')
+-- settings come back: another start of the game
+go('FIGHT') assert(val('Advanced targeting')=='ON','on from the start') press(X) shut() run(2500) assert(KEPT[17]=='0') UI.loaded=false BM.S.advanced=true run(3000) assert(UI.loaded and BM.S.advanced==false,'comes back as it was') go('FIGHT','Advanced targeting') shut() run(2500) assert(KEPT[17]=='1') assert(KEPT[3]=='1','ammo')
+-- lock-on
+do local kept PedLockTarget=function(a,b,c) kept=b end TARGET=-1 FIGHTING=true COP.x,COP.y,COP.z=W.x+18,W.y,W.z local oldT=PedGetTargetPed PedGetTargetPed=function(p) if p==5 then return 0 end return kept or -1 end alive=true EHP=50
+ PAD[10]=true run(600) assert(kept==5 and FIGHTS.Z and T-FIGHTS.Z.t<300 and sfind(FIGHTS.Z.s,'^ 18 '),'lock '..tostring(kept)) PAD[10]=nil run(300) assert(kept==-1)
+ -- a tap keeps him, the next one lets go; holding the button longer does not
+ local function tapL(ms) PAD[10]=true run(ms or 100) PAD[10]=nil run(300) end
+ tapL() assert(kept==5 and LOCK.kept(),'tap') run(8000) assert(kept==5,'stays') assert(not LOCK.on(),'far away the buttons are the game\'s') COP.x=W.x+6 assert(LOCK.on())
+ tapL() assert(kept==-1 and not LOCK.kept(),'second tap') tapL(900) assert(kept==-1,'held') tapL() assert(kept==5) tapL(900) assert(kept==-1,'held, then let go')
+ -- the menu, and somebody who runs out of reach
+ tapL() open() assert(kept==-1) shut() run(400) assert(kept==-1 and not LOCK.kept(),'the menu ends it') tapL() assert(kept==5) COP.x=W.x+40 run(2500) assert(kept==-1 and not LOCK.kept(),'out of reach') COP.x=W.x+6 run(1000) assert(kept==-1)
+ -- a weapon needs the button; nobody there: nothing stays on
+ local oldW=PedGetWeapon PedGetWeapon=function() return 303 end tapL() run(300) assert(kept==-1,'weapon') PedGetWeapon=oldW W.wep=-1
+ COP.x=W.x+60 tapL() run(1500) COP.x=W.x+6 run(1000) assert(kept==-1 and not LOCK.kept(),'nobody there')
+ -- the other two ways
+ BM.S.lk_mode='Hold' tapL() assert(kept==-1) PAD[10]=true run(500) assert(kept==5) PAD[10]=nil run(300) assert(kept==-1)
+ BM.S.lk_mode='Press' tapL(900) assert(kept==5 and LOCK.kept(),'press') PAD[10]=true run(200) assert(kept==-1 and not LOCK.on(),'off at once') run(600) assert(kept==-1) PAD[10]=nil run(300) assert(kept==-1) BM.S.lk_mode='Tap or hold'
+ -- the rush, as Mario; a wall ends it; switched off he stays where he is
+ local _,mario=COMBAT.find('Mario') FIGHT.choose(mario) run(1500) local set,node,play,hurtF,face,fx=PlayerSetPosSimple,PedSetActionNode,PedIsPlaying,PedApplyDamage,PedFaceObjectNow,EffectCreate
+ local n,hits,wall,big,busy={},0,nil,0,0 PedFaceObjectNow=function() end EffectCreate=function() end
+ PlayerSetPosSimple=function(x,y,z) big=math.max(big,math.abs(x-W.x)) if not wall or x<wall then W.x=x end W.y,W.z=y,z end
+ PedSetActionNode=function(p,t) if p==0 then table.insert(n,t) busy=T+400 end end PedIsPlaying=function(p,t) return p==0 and T<busy and sfind(n[table.getn(n)] or '',t..'/',1,true)==1 end PedApplyDamage=function(p,d) hits=hits+d end
+ local home=W.x local function go2(b) n,hits,big={},0,0 W.x=home run(1500) PAD[b]=true run(60) PAD[b]=nil run(1800) end
+ tapL() assert(LOCK.kept()) go2(6) assert(table.getn(n)==1 and COP.x-W.x<1.3 and COP.x-W.x>1 and big<=0.31,'rush '..(COP.x-W.x)..' '..big)
+ go2(9) assert(hits==15 and COP.x-W.x<1.3,'forward smash '..hits) go2(8) assert(hits==5 and W.x==home,'fireball '..hits)
+ wall=home+2 go2(6) assert(W.x<wall and big<=0.31,'wall') wall=nil
+ BM.S.lk_dash=false go2(6) assert(W.x==home,'no rush') BM.S.lk_dash=true tapL() assert(kept==-1) go2(6) assert(W.x==home,'not locked on')
+ PlayerSetPosSimple,PedSetActionNode,PedIsPlaying,PedApplyDamage,PedFaceObjectNow,EffectCreate=set,node,play,hurtF,face,fx run(2500) assert(KEPT[56]=='0' and KEPT[33]=='1')
+ -- somebody disappears in the middle of a blow: nobody may ask about him any more, the Vita game crashes then
+ do local oldP,oldV,gone,asked=PedIsPlaying,PedIsValid,false,0 PedIsValid=function(p) return not (gone and p==5) end
+  PedIsPlaying=function(p,t) if p==5 then asked=asked+1 if gone then print('ASKED ABOUT SOMEBODY WHO IS GONE') os.exit(1) end end return oldP(p,t) end
+  local oldS=PedSetActionNode PedSetActionNode=function() end COP.x=W.x+1 tapL() for _,b in ipairs({6,9}) do for wait=33,500,66 do gone=false run(700) PAD[b]=true run(60) PAD[b]=nil run(wait) gone=true run(700) end end gone=false run(600) assert(asked>0)
+  LOCK.release() PedIsPlaying,PedIsValid,PedSetActionNode=oldP,oldV,oldS end
+ PedGetTargetPed=oldT FIGHTING=false print('lock ok') end
+quiet() CARS_NEAR=nil
 -- every page, every entry runs
-for i=1,14 do press(O) if W.ctl==1 then break end end
-math.randomseed(5) open() for i=1,6000 do if W.ctl==1 then open() end press(math.random(0,9)>7 and O or ({U,D,LF,R,X,X})[math.random(1,6)]) if math.random(1,40)==1 then W.z=W.z+1 end end
+shut() math.randomseed(5) open() for i=1,9000 do if not UI.open and not BM.busy then for k=1,9 do if UI.open then break end open() end end press(math.random(0,9)>7 and O or ({U,D,LF,R,X,X,D,12,10})[math.random(1,9)]) if math.random(1,40)==1 then W.z=W.z+1 end end
 run(3000) assert(not MISSING,MISSING) print('random presses ok') for i=1,14 do print(LOG[i]) end print('MEM KB',gcinfo())

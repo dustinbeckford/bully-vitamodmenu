@@ -13,6 +13,8 @@ import argparse, os, struct, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+PARTS = ['BModMenu', 'BModStr', 'BModFgt', 'BModUi', 'BModMor', 'BModCar']
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -23,14 +25,17 @@ def main():
     a = ap.parse_args()
 
     tmp = tempfile.mkdtemp()
-    full = os.path.join(tmp, 'BModMenu.lua')
     menu_dir = os.path.join(ROOT, 'menu')
-    # the game takes scripts of less than 100,000 bytes, so there are three: BModMenu imports BModStr and BModFgt
+    # the game takes scripts of less than 100,000 bytes, so there are six: BModMenu imports the others
     def write(name, text): open(os.path.join(tmp, name), 'w', encoding='utf-8', newline='\n').write(text)
     def part(name): return open(os.path.join(menu_dir, name), encoding='utf-8').read()
+    def scope(name): return '\ndo\n' + part(name) + '\nend\n'
     write('BModMenu.lua', part('menu.lua'))
     write('BModStr.lua', part('data.lua') + 'BMDATA = {LANDMARKS, CLOTHES}\n' + part('street.lua'))
     write('BModFgt.lua', part('combat.lua'))
+    write('BModUi.lua', part('ui.lua') + scope('text.lua') + scope('lock.lua') + scope('fight.lua'))
+    write('BModMor.lua', part('more.lua'))
+    write('BModCar.lua', part('garage.lua'))
 
     def comp(p):
         o = os.path.join(tmp, os.path.basename(p) + 'c')
@@ -38,16 +43,16 @@ def main():
         subprocess.check_call([os.path.abspath(a.luac), os.path.basename(p), o], cwd=os.path.dirname(os.path.abspath(p)))
         return open(o, 'rb').read()
     boot_src = os.path.join(menu_dir, 'boot.lua')
-    menu, more, fight, boot = comp(full), comp(os.path.join(tmp, 'BModStr.lua')), comp(os.path.join(tmp, 'BModFgt.lua')), comp(boot_src)
-    assert max(len(menu), len(more), len(fight)) < 100000, (len(menu), len(more), len(fight))
+    parts = [(n, comp(os.path.join(tmp, n + '.lua'))) for n in PARTS]
+    boot = comp(boot_src)
+    sizes = ', '.join('%s %d' % (n, len(b)) for n, b in parts)
+    assert max(len(b) for _, b in parts) < 100000, sizes
     if a.lur_only:
         b = os.path.join(ROOT, 'installer', 'build')
         os.makedirs(b, exist_ok=True)
-        open(os.path.join(b, 'BModMenu.lur'), 'wb').write(menu)
-        open(os.path.join(b, 'BModStr.lur'), 'wb').write(more)
-        open(os.path.join(b, 'BModFgt.lur'), 'wb').write(fight)
+        for n, code in parts: open(os.path.join(b, n + '.lur'), 'wb').write(code)
         open(os.path.join(b, 'boot.lur'), 'wb').write(boot)
-        print('compiled into', b)
+        print('compiled into', b, '-', sizes)
         return
 
     d = bytearray(open(os.path.join(a.original, 'Scripts.dir'), 'rb').read())
@@ -64,14 +69,12 @@ def main():
     k = names.index(b'slveseff.lur') * 32
     d += d[k:k + 8] + b'SLvesOrg.lur'.ljust(24, b'\0')   # the original script under a new name
     d[k:k + 8] = struct.pack('<II', *add(boot))           # its old name now starts the menu as well
-    d += struct.pack('<II', *add(menu)) + b'BModMenu.lur'.ljust(24, b'\0')
-    d += struct.pack('<II', *add(more)) + b'BModStr.lur'.ljust(24, b'\0')
-    d += struct.pack('<II', *add(fight)) + b'BModFgt.lur'.ljust(24, b'\0')
+    for n, code in parts: d += struct.pack('<II', *add(code)) + (n + '.lur').encode().ljust(24, b'\0')
 
     os.makedirs(a.out, exist_ok=True)
     open(os.path.join(a.out, 'Scripts.dir'), 'wb').write(d)
     open(os.path.join(a.out, 'Scripts.img'), 'wb').write(im)
-    print('entries', len(d) // 32, 'image', len(im), 'menu', len(menu), '+', len(more), '+', len(fight), '->', a.out)
+    print('entries', len(d) // 32, 'image', len(im), '-', sizes, '->', a.out)
 
 
 if __name__ == '__main__':

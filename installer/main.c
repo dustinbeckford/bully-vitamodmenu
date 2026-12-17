@@ -7,7 +7,7 @@
 #include <psp2/display.h>
 #include <psp2/kernel/sysmem.h>
 #include <stdint.h>
-#include "../overlay/font8x8_basic.h"
+#include "font8x8_basic.h"
 
 // ---------------------------------------------------------------- a plain text screen (no C library needed)
 #define W 960

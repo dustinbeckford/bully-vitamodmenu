@@ -8,6 +8,7 @@
 #include <string.h>
 
 static uint8_t buf[256 * 1024] __attribute__((aligned(64)));
+#define ROOM 256                           // for the entries that are added
 static uint8_t dir[64 * 1024];            // Scripts.dir: 32 bytes per entry
 static uint8_t grid[1100 * 1024];         // GRIDS.DAT as text
 static uint8_t cfg[64 * 1024], cfg2[64 * 1024];
@@ -171,7 +172,7 @@ static int append(SceUID out, const char *path, uint32_t *sector, uint8_t *entry
 }
 
 int installed(void) {
-	int n = load(SDIR "/Scripts.dir", dir, sizeof(dir) - 128);
+	int n = load(SDIR "/Scripts.dir", dir, sizeof(dir) - ROOM);
 	return n > 0 && find(dir, n, "BModMenu.lur") >= 0;
 }
 
@@ -188,12 +189,12 @@ const char *step_scripts(void) {
 	int n;
 	int64_t size;
 	if (exists(SDIR "/Scripts.img.before_bm") && exists(SDIR "/Scripts.dir.before_bm")) {
-		n = load(SDIR "/Scripts.dir.before_bm", dir, sizeof(dir) - 128);
+		n = load(SDIR "/Scripts.dir.before_bm", dir, sizeof(dir) - ROOM);
 		size = size_of(SDIR "/Scripts.img.before_bm");
 		in = sceIoOpen(SDIR "/Scripts.img.before_bm", SCE_O_RDONLY, 0);
 	} else {
 		if ((err = open_obb(&in))) return err;
-		n = z[1].size > sizeof(dir) - 128 ? -1 : (int)z[1].size;
+		n = z[1].size > sizeof(dir) - ROOM ? -1 : (int)z[1].size;
 		size = z[0].size;
 		sceIoLseek(in, z[1].at, SCE_SEEK_SET);
 		if (n > 0 && rd(in, dir, n) != n) n = -1;
@@ -207,14 +208,13 @@ const char *step_scripts(void) {
 	// the game's main script imports SLvesEff once at startup: our boot script takes its name, runs the
 	// original under a new one, and starts the menu
 	memcpy(dir + n, dir + k, 8); named(dir + n + 8, "SLvesOrg.lur"); n += 32;
-	if (!append(out, "app0:boot.lur", &sector, dir + k) || !append(out, "app0:BModMenu.lur", &sector, dir + n)) {
-		err = "cannot add the menu (memory card full?)"; goto done;
+	static const char *const added[] = {"app0:BModMenu.lur", "app0:BModStr.lur", "app0:BModFgt.lur", "app0:BModUi.lur", "app0:BModMor.lur", "app0:BModCar.lur"};
+	int ok = append(out, "app0:boot.lur", &sector, dir + k);
+	for (int i = 0; i < 6 && ok; i++) {
+		ok = append(out, added[i], &sector, dir + n);
+		named(dir + n + 8, added[i] + 5); n += 32;
 	}
-	named(dir + n + 8, "BModMenu.lur"); n += 32;
-	if (!append(out, "app0:BModStr.lur", &sector, dir + n)) { err = "cannot add the menu (memory card full?)"; goto done; }
-	named(dir + n + 8, "BModStr.lur"); n += 32;
-	if (!append(out, "app0:BModFgt.lur", &sector, dir + n)) { err = "cannot add the menu (memory card full?)"; goto done; }
-	named(dir + n + 8, "BModFgt.lur"); n += 32;
+	if (!ok) { err = "cannot add the menu (memory card full?)"; goto done; }
 	if (sceIoClose(out) < 0) { out = -1; err = "cannot finish the scripts"; goto done; }
 	out = -1;
 	if (!save(SDIR "/bm_dir.tmp", dir, n)) { err = "cannot write the script list"; goto done; }

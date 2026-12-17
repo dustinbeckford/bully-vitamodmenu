@@ -3,7 +3,7 @@
 -- Nothing in here waits; STREET.update(now) is called every frame. What differs between the two versions comes in
 -- through STREET.start(env): me() S notify(s) free() hold() sit() lesson() cross() tune(row, top, power, grip, brakes, steering).
 STREET = {speed = 0, hp = 100, discount = 1}
-STREET.DEFAULTS = {st_talk = true, st_smart = "Smart", st_people = true, st_crash = true, st_speedo = "km/h", st_guard = "Off", st_dodge = true,
+STREET.DEFAULTS = {st_talk = true, st_smart = "Smart", st_people = true, st_crash = true, st_speedo = "km/h", st_guard = "Off", st_dodge = true, st_reverse = true, st_ride = true, st_dorm = true,
 	t_top = 1, t_acc = 1, t_grip = 1, t_brake = 1, t_steer = 1}
 STREET.SMART = {"Off", "Smart", "Hard"}
 STREET.GUARDS = {"Off", "Dodge", "Parry", "Both"}
@@ -43,6 +43,9 @@ local function far2(p, x, y) -- squared distance; huge when there is no position
 end
 local function kind(p) return num(PedGetFaction, p) or -1 end
 local function authority(p) local k = kind(p) return k == PREFECT or k == COP end
+local function adult(p) -- everybody who is not a student: prefects, police, teachers, townspeople
+	return not ALL_STUDENTS[kind(p)]
+end
 local function trouble() return num(PlayerGetPunishmentPoints) or 0 end
 local function busy(p) return yes(PedIsInCombat, p) end
 local function target(p)
@@ -63,6 +66,11 @@ end
 -- ============================================================ crew
 local crew = {} -- in the order they follow: the game chains allies one behind the other
 STREET.MAX = 3
+local function follow(boss, p) -- the same for a boss who is gone: then Jimmy himself
+	if not yes(PedIsValid, p) then return false end
+	if not yes(PedIsValid, boss) then boss = E.me() end
+	return try(PedRecruitAlly, boss, p), boss
+end
 local function inCrew(p) for i, c in ipairs(crew) do if c.ped == p then return i end end end
 local function letGo(i, ambient)
 	local c = crew[i]
@@ -77,10 +85,11 @@ local function letGo(i, ambient)
 	local nxt = crew[i]
 	if nxt and yes(PedIsValid, nxt.ped) then
 		try(PedDismissAlly, c.ped, nxt.ped)
-		nxt.boss = c.boss
-		try(PedRecruitAlly, nxt.boss, nxt.ped)
+		local _, boss = follow(c.boss, nxt.ped)
+		nxt.boss = boss
 	end
 end
+function STREET.mine(p) return inCrew(p) ~= nil or p == STREET.friend end -- nobody to fight
 function STREET.crewSize() return table.getn(crew) end
 function STREET.dismiss(quiet)
 	local n = table.getn(crew)
@@ -99,7 +108,9 @@ local function recruit(p)
 	if (num(PlayerGetMoney) or 0) < cost then E.notify(name .. " wants $" .. cost / 100) return end
 	local boss = E.me()
 	if crew[1] then boss = crew[table.getn(crew)].ped end
-	if not try(PedRecruitAlly, boss, p) then E.notify("They won't join you") return end
+	local joined
+	joined, boss = follow(boss, p)
+	if not joined then E.notify("They won't join you") return end
 	if cost > 0 then try(PlayerAddMoney, -cost, false) try(SoundPlay2D, "BuyItem") end
 	try(PedSetPedToTypeAttitude, p, JIMMY, 4)
 	try(PedSetAllyAutoEngage, p, true)
@@ -110,7 +121,9 @@ function STREET.join(p) -- somebody who comes along without being asked for mone
 	if table.getn(crew) >= STREET.MAX or inCrew(p) then return false end
 	local att, boss = num(PedGetPedToTypeAttitude, p, JIMMY) or 2, E.me()
 	if crew[1] then boss = crew[table.getn(crew)].ped end
-	if not try(PedRecruitAlly, boss, p) then return false end
+	local joined
+	joined, boss = follow(boss, p)
+	if not joined then return false end
 	try(PedSetPedToTypeAttitude, p, JIMMY, 4)
 	try(PedSetAllyAutoEngage, p, true)
 	table.insert(crew, {ped = p, boss = boss, att = att, kind = kind(p)})
@@ -318,7 +331,7 @@ local TREES = {"B_Striker_A", "G_Melee_A", "G_Ranged_A", "G_Striker_A", "G_Grapp
 	"TE_Female_A", "LE_Orderly_A", "Authority", "BOSS_Russell", "BOSS_Darby", "Russell_102", "Nemesis", "3_05_Norton", "TO_Siamese"}
 local DODGES = {"Right/Right", "Left/Left", "Back"}
 local D = {tree = {}, was = {}, nextT = 0, listT = 0, list = {}}
-local function plays(p, node) return yes(PedIsPlaying, p, node, true) end
+local function plays(p, node) return yes(PedIsValid, p) and yes(PedIsPlaying, p, node, true) end -- the Vita game crashes on somebody who is gone
 local function attacking(p, now)
 	local t = D.tree[p]
 	if not t or now > t.t then -- which fighter is he? (again now and then: it can change)
@@ -337,26 +350,43 @@ local function canGuard(me)
 		and not plays(me, "/Global/WrestlingACT")
 end
 -- Grabs: dodged, never parried. An attempt is one of the attacker's own moves or the game's common grapple. Once he has hold of Jimmy there is
--- a short moment to break free; prefects and police keep their grip, the game itself decides what comes of that.
+-- a short moment to break free. Prefects and police too, before they get him busted: they end up on the floor (st_reverse).
 local GRAPPLE = "/Global/Actions/Grapples"
-local FREE_MS = 900
+local FREE_MS, GRIP_MS = 900, 1400 -- prefects, police and other grown-ups: Jimmy can turn their grip around for a little longer
+local function throw(p, now) -- what the grown-up gets for it: on the floor, and Jimmy is free
+	D.downP, D.downT = p, now + 250
+	try(PedSetGrappleTarget, E.me(), nil)
+	try(PedSetGrappleTarget, p, nil)
+	E.notify("Reversed!")
+end
 local function dodgeBack(me) try(PedSetActionNode, me, "/Global/Nemesis/Defense/Evade/Back", "Act/Anim/Nemesis.act") end
 local function breakFree(me, now, byHand)
-	if not plays(me, GRAPPLE) then D.heldT, D.heldBy = nil, nil return false end
+	if not plays(me, GRAPPLE) then D.heldT, D.heldBy, D.grown = nil, nil, nil return false end
 	if not D.heldT then
 		D.heldT = now
-		if D.tryBy and now - D.tryT < 900 and alive(D.tryBy) and not authority(D.tryBy) then D.heldBy = D.tryBy end
+		local by = D.tryBy and now - D.tryT < 900 and alive(D.tryBy) and D.tryBy
+		if not by then -- nobody was seen coming: whoever is holding him
+			local x, y = PlayerGetPosXYZ()
+			for _, q in ipairs(D.list) do if alive(q) and not inCrew(q) and far2(q, x, y) < 4 and plays(q, GRAPPLE) and target(q) == me then by = q break end end
+		end
+		if by and (S.st_reverse or not authority(by)) then
+			D.heldBy, D.grown = by, adult(by)
+			if D.grown and byHand and now > (D.toldT or 0) then D.toldT = now + 60000 E.notify("X: reverse the grab!") end
+		end
 	end
-	local p = D.heldBy
-	if not p or now - D.heldT > FREE_MS then return true end
+	local p, ms = D.heldBy, FREE_MS
+	if D.grown then ms = GRIP_MS end
+	if not p or now - D.heldT > ms then return true end
 	if byHand and (not D.press or now - D.press > 350) then return true end
 	D.press, D.heldBy = nil, nil
 	try(PedSetActionNode, p, "/Global/HitTree/Standing/BlockHits/Breaker/Breaker", "Act/HitTree.act")
+	if D.grown and S.st_reverse then throw(p, now) end
 	dodgeBack(me)
 	D.hp, D.hpT = num(PlayerGetHealth), now + 650
 	D.stuck, D.nextT = now + 1500, now + 700
 	return true
 end
+function STREET.threat(now) return D.tryBy ~= nil and now - D.tryT < 120 end -- somebody is attacking Jimmy right now
 local function runGuard(now)
 	-- with the cheat off he can still dodge by hand: Cross, just when a punch or kick comes
 	local byHand = S.st_guard == "Off"
@@ -375,6 +405,10 @@ local function runGuard(now)
 	if D.stuck and now > D.stuck then -- a move that never ended by itself
 		D.stuck = nil
 		if plays(me, "/Global/Nemesis") and COMBAT.tree() ~= "Nemesis" then try(PedSetActionNode, me, "/Global/Player", "Act/Player.act") end
+	end
+	if D.downP and now > D.downT then
+		if alive(D.downP) then try(PedSetActionNode, D.downP, "/Global/HitTree/Standing/Melee/Generic/KNOCKDOWN/FRONTKNOCKDOWNHARD/front/front", "Act/HitTree.act") end
+		D.downP = nil
 	end
 	if D.hitT and now > D.hitT then -- the counter, once the attacker staggers
 		D.hitT = nil
@@ -426,6 +460,14 @@ local function runGuard(now)
 	end
 	D.last, D.lastT = from, D.was[from]
 	D.hp, D.hpT = num(PlayerGetHealth), now + 650
+	if grab and S.st_reverse and count == 1 and adult(from) then -- the grab of a grown-up, in time: turned around
+		try(PedFaceObject, me, from, 2, 0)
+		try(PedSetActionNode, from, "/Global/HitTree/Standing/BlockHits/Breaker/Breaker", "Act/HitTree.act")
+		dodgeBack(me)
+		throw(from, now)
+		D.stuck, D.nextT = now + 1500, now + 900
+		return
+	end
 	if not grab and S.st_guard == "Parry" or not grab and (S.st_guard == "Both" and count == 1 and close < 3.2) then
 		try(PedFaceObject, me, from, 2, 0)
 		try(PedSetActionNode, from, "/Global/HitTree/Standing/BlockHits/Breaker/Breaker", "Act/HitTree.act")
@@ -542,11 +584,98 @@ local function runVehicle(now)
 		runTune(veh)
 	end
 end
+-- ============================================================ passengers: friends and the crew ride along
+-- They walk up to the car and take the free seats (1 = next to the driver, 2 and 3 = behind); when Jimmy gets out, so do they.
+local SEATS = {[286] = 3, [290] = 3, [292] = 3, [293] = 3, [294] = 3, [295] = 3, [296] = 3, [297] = 1, [291] = 1}
+local R = {seat = {}}
+function STREET.guest(p) R.guest, STREET.friend = p, p end -- somebody besides the crew: a friend Jimmy is out with
+function STREET.rides(p) for _, q in pairs(R.seat) do if q == p then return true end end return false end
+function STREET.riders() local n = 0 for _ in pairs(R.seat) do n = n + 1 end return n end
+local function letOut(now)
+	R.out, R.outT = {}, now + 1500
+	for s, p in pairs(R.seat) do
+		if alive(p) then
+			try(PedExitVehicle, p)
+			table.insert(R.out, p)
+		end
+	end
+	R.seat = {}
+end
+local function runRiders(now)
+	if now < (R.t or 0) and R.t - now < 1000 then return end
+	R.t = now + 300
+	if R.out and now > R.outT then -- somebody who didn't get out by himself
+		local x, y, z = PlayerGetPosXYZ()
+		for i, p in ipairs(R.out) do
+			if alive(p) and yes(PedIsInAnyVehicle, p) then
+				try(PedWarpOutOfCar, p)
+				try(PedSetPosXYZ, p, x + 0.8 * i, y - 0.8, z + 0.1)
+			end
+		end
+		R.out = nil
+	end
+	local veh, car
+	if S.st_ride and yes(PlayerIsInAnyVehicle) then veh, car = E.sit() end
+	if veh ~= R.veh then
+		if next(R.seat) then letOut(now) end
+		R.veh, R.since, R.came = veh, now, {}
+	end
+	if not veh or not car or not E.free() then return end
+	local max = SEATS[num(VehicleGetModelId, veh) or 0] or 0
+	for s, p in pairs(R.seat) do if not yes(PedIsValid, p) or not yes(PedIsInVehicle, p, veh) then R.seat[s] = nil end end
+	if max == 0 or STREET.speed > 12 then return end
+	local x, y, z = PlayerGetPosXYZ()
+	local who = {}
+	if R.guest then table.insert(who, R.guest) end
+	for _, c in ipairs(crew) do if c.ped ~= R.guest then table.insert(who, c.ped) end end
+	for _, p in ipairs(who) do
+		if alive(p) and not STREET.rides(p) and not yes(PedIsInAnyVehicle, p) and not busy(p) then
+			local free
+			for s = max, 1, -1 do if not R.seat[s] then free = s end end
+			if not free then return end
+			local d = far2(p, x, y)
+			if d < 400 then
+				if not R.came[p] then
+					R.came[p] = now
+					try(PedMoveToXYZ, p, 2, x, y, z)
+				elseif d < 9 or now - R.came[p] > 5000 and d < 150 then
+					try(PedClearObjectives, p)
+					if try(PedWarpIntoCar, p, veh, free) and yes(PedIsInVehicle, p, veh) then
+						R.seat[free] = p
+						if E.rode then E.rode(p) end
+					else R.came[p] = now + 5000 end
+				end
+			end
+		end
+	end
+end
+
 -- what the speedometer shows: number, unit, condition in percent; nothing when there is nothing to show
 function STREET.speedo()
 	if not STREET.veh or S.st_speedo == "Off" then return nil end
 	if S.st_speedo == "mph" then return round(STREET.speed * 0.6214), "mph", STREET.hp end
 	return round(STREET.speed), "km/h", STREET.hp
+end
+
+-- ============================================================ the boys' dorm: the doors of the rooms downstairs
+-- The game keeps them shut for Jimmy and sends students through them. They are unlocked and opened every time he comes in.
+-- Should there be no floor behind one of them, he is put back to where he stood last.
+local DORM, ROOMS = 14, {1, 2, 4, 5, 6, 7, 8}
+local W = {}
+local function runDorm(now)
+	if not S.st_dorm or AreaGetVisible() ~= DORM then W.t, W.x = nil, nil return end
+	local x, y, z = PlayerGetPosXYZ()
+	if W.x and z < W.z - 3.5 then try(PlayerSetPosSimple, W.x, W.y, W.z + 0.2) return end
+	W.x, W.y, W.z = x, y, z
+	W.t = W.t or now + 2500
+	if now < W.t then return end
+	W.t = now + 15000
+	for _, n in ipairs(ROOMS) do
+		local name = "BdrDoorDownstairs" .. n
+		try(AreaSetDoorLocked, name, false)
+		try(AreaSetDoorLockedToPeds, name, false)
+		try(AreaSetDoorOpen, name, true)
+	end
 end
 
 -- ============================================================ every frame
@@ -562,8 +691,10 @@ function STREET.update(now)
 		A = {done = {}, hurt = {}, order = {}, helped = 0}
 		B = {paid = 0, lookAway = 0, refused = 0, friends = {}}
 		D = {tree = {}, was = {}, nextT = 0, listT = 0, list = {}}
+		R = {seat = {}}
 	end
 	runVehicle(now)
+	runRiders(now)
 	runGuard(now)
 	if not E.free() then
 		T.down = nil
@@ -578,6 +709,7 @@ function STREET.update(now)
 		T.slow = now + 600
 		runBribe(now)
 		runCrew(now)
+		runDorm(now)
 		T.turn = not T.turn
 		if T.turn then runPeople(now) end
 	end

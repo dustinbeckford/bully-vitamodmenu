@@ -23,6 +23,7 @@ PedIsInCombat = function(p) if p == 0 then return W.fight or false end return P[
 PedGetTargetPed = function(p) if p == 0 then return W.target or -1 end return P[p].target or -1 end
 PedIsInAnyVehicle = function() return false end
 PedIsPlaying = function(p, n) local at if p == 0 then at = W.node else at = P[p].node end return at ~= nil and strfind(at, n, 1, true) == 1 end
+AreaGetVisible = function() return 0 end MinigameIsActive = function() return false end
 PedGetWeapon = function() return -1 end PedFaceObject = function() end
 PedGetPedToTypeAttitude = function(p, t) assert(t == 13) return P[p].att end
 PedSetPedToTypeAttitude = function(p, t, a) assert(t == 13) P[p].att = a end
@@ -124,7 +125,7 @@ LOG = {} P[1].node = TRY run(66) cross() want('node 0 /Global/Nemesis/Defense/Ev
 grab(1500) assert(not has('node'), 'not by itself') over()
 grab(300) cross() want('node 1 /Global/HitTree/Standing/BlockHits/Breaker/Breaker') want('node 0 /Global/Nemesis/Defense/Evade/Back') over()
 grab(1400) cross() assert(not has('node'), 'too late') over()
-P[1].k = 0 grab(300) cross() assert(not has('node'), 'prefects hold on') over() P[1].k = 2
+S.st_reverse = false P[1].k = 0 grab(300) cross() assert(not has('node'), 'prefects hold on') over() P[1].k = 2 S.st_reverse = true
 LOG = {} W.node = '/Global/Actions/Grapples/Front/Grapples/Hold_Idle/GIVE' run(200) cross() assert(not has('node'), 'his own grab') over()
 S.st_guard = 'Parry' LOG = {} P[1].node = TRY run(200) want('node 0 /Global/Nemesis/Defense/Evade/') assert(not has('Breaker')) over() S.st_guard = 'Off' print('grabs ok')
 S.st_dodge = false LOG = {} P[1].node = HIT run(66) cross() assert(not has('node'), 'switched off') S.st_dodge = true W.hp = 100 P = {}

@@ -1,8 +1,6 @@
 // Bully Modern overlay for the PS Vita port of Bully (BULLY0000, libBully.so loaded at 0x98000000).
-// The game copies text from the script function TextPrintString(text, secs, 0) into five
-// HUDGenericText slots, but the port never draws them. This plugin reads those slots each frame and
-// draws the ones that start with "BM:" straight into the framebuffer. Lines are separated by '|'.
-// A line starting with '#' is a title, '>' the selected row, '~' a dim hint.
+// The script sends what is to be seen with TextPrintString("BM@...", 0, 0). The copy of that text goes through a pointer
+// that is changed here, so every command arrives at once; the pictures are drawn just before they go to the screen.
 #include <psp2/kernel/modulemgr.h>
 #include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/threadmgr.h>
@@ -11,7 +9,12 @@
 #include <taihen.h>
 #include <stdint.h>
 #include <arm_neon.h>
-#include "font8x8_basic.h"
+
+// the compiler calls this one for large copies, and there is no C library here
+__attribute__((used, optimize("no-tree-loop-distribute-patterns"))) void *memcpy(void *d, const void *s, __SIZE_TYPE__ n) {
+	for (__SIZE_TYPE__ i = 0; i < n; i++) ((char *)d)[i] = ((const char *)s)[i];
+	return d;
+}
 
 #define BASE        0x98000000u
 #define GOT_HUD     (BASE + 0xb4c70cu)  // holds &CHud::m_HUDComponentPtrArray
@@ -22,8 +25,6 @@
 #define SLOT_SIZE   0x108u
 #define SLOT_EXPIRY 0x100u
 
-#define MAX_TEXT  1400
-#define MAX_LINES 24
 
 static tai_hook_ref_t ref;
 static SceUID hook = -1;
@@ -150,6 +151,8 @@ static int shader_thread(SceSize args, void *argp) {
 
 static void load_nav(void);
 static void load_art(void);
+static void keep_load(void);
+static int keep_thread(SceSize args, void *argp);
 
 static int check_game(void) {
 	if (game_ok) return 1;
@@ -159,6 +162,9 @@ static int check_game(void) {
 	hello = 60 * 8;
 	load_nav();
 	load_art();
+	keep_load();
+	SceUID k = sceKernelCreateThread("bm_keep", keep_thread, 0x10000100, 0x1000, 0, 0, 0);
+	if (k >= 0) sceKernelStartThread(k, 0, 0);
 	return 1;
 }
 
@@ -173,81 +179,28 @@ static void fill(int x, int y, int w, int h, uint32_t c) {
 	if (y + h > fbh) h = fbh - y;
 	for (int j = 0; j < h; j++) {
 		uint32_t *p = fb + (y + j) * pitch + x;
-		for (int i = 0; i < w; i++) p[i] = c;
-	}
-}
-
-static void glyph(int x, int y, unsigned char ch, uint32_t c) {
-	if (ch >= 128) ch = '?';
-	const char *g = font8x8_basic[ch];
-	for (int r = 0; r < 8; r++) {
-		unsigned char bits = (unsigned char)g[r];
-		if (!bits) continue;
-		for (int b = 0; b < 8; b++)
-			if (bits & (1 << b)) fill(x + b * sc, y + r * sc, sc, sc, c);
+		int i = 0;
+		for (; i + 4 <= w; i += 4) vst1q_u32(p + i, vdupq_n_u32(c));
+		for (; i < w; i++) p[i] = c;
 	}
 }
 
 // colours are 0xAABBGGRR (A8B8G8R8)
 #define WHITE  0xFFFFFFFFu
-#define YELLOW 0xFF00DCFFu
-#define CYAN   0xFFFFD060u
-#define GRAY   0xFFA0A0A0u
-#define BOX    0xFF201810u
-#define EDGE   0xFF00DCFFu
 
+#include "ui.h"
 #include "map.h"
 
-static char text[MAX_TEXT];
-
-static void draw_text(void) {
-	const char *line[MAX_LINES];
-	int len[MAX_LINES], n = 0, widest = 0;
-	const char *s = text;
-	while (*s && n < MAX_LINES) {
-		const char *e = s;
-		while (*e && *e != '|' && *e != '\n') e++;
-		line[n] = s;
-		len[n] = (int)(e - s);
-		if (len[n] > widest) widest = len[n];
-		n++;
-		s = *e ? e + 1 : e;
-	}
-	if (!n) return;
-	int cw = 8 * sc, lh = 10 * sc, pad = 6 * sc;
-	int x0 = 20 * sc, y0 = 16 * sc;
-	int bw = widest * cw + 2 * pad, bh = n * lh + 2 * pad - 2 * sc;
-	if (x0 + bw > fbw) bw = fbw - x0;
-	fill(x0 - sc, y0 - sc, bw + 2 * sc, bh + 2 * sc, EDGE);
-	fill(x0, y0, bw, bh, BOX);
-	for (int i = 0; i < n; i++) {
-		const char *p = line[i];
-		int l = len[i];
-		uint32_t c = WHITE;
-		if (l && p[0] == '#') { c = CYAN; p++; l--; }
-		else if (l && p[0] == '>') { c = YELLOW; }
-		else if (l && p[0] == '~') { c = GRAY; p++; l--; }
-		int y = y0 + pad + i * lh;
-		for (int k = 0; k < l; k++) {
-			int x = x0 + pad + k * cw;
-			if (x + cw > x0 + bw) break;
-			glyph(x, y, (unsigned char)p[k], c);
-		}
-	}
-}
-
-static void draw_speedo(void) {                                   // bottom right: big digits, unit, state of the car
-	static const char *const unit[2] = {"km/h", "mph"};
-	int v = speedo.v, s = sc, big = sc * 3, right = fbw - 24 * sc, y = fbh - 52 * sc;
-	const char *u = unit[speedo.unit == 1];
-	uint32_t c = speedo.hp < 35 ? 0xFF4040F0u : speedo.hp < 70 ? 0xFF40C0F0u : 0xFF60D878u;
-	int x = right - 36 * s;
-	sc = big;
-	do { x -= 8 * big; glyph(x + s, y + s, (unsigned char)('0' + v % 10), 0xFF101010u); glyph(x, y, (unsigned char)('0' + v % 10), WHITE); v /= 10; } while (v);
-	sc = s;
-	for (int i = 0; u[i]; i++) { glyph(right - 33 * s + i * 8 * s + 1, y + 16 * s + 1, (unsigned char)u[i], 0xFF101010u); glyph(right - 33 * s + i * 8 * s, y + 16 * s, (unsigned char)u[i], GRAY | 0x202020u); }
-	fill(right - 108 * s, y + 28 * s, 108 * s, 5 * s, 0xFF201810u);
-	fill(right - 107 * s, y + 29 * s, 106 * s * speedo.hp / 100, 3 * s, c);
+static void draw_speedo(void) {                                   // bottom right: speed, unit, state of the vehicle
+	char v[8];
+	digits(v, speedo.v);
+	uint32_t c = speedo.hp < 35 ? RED : speedo.hp < 70 ? RGB(240, 192, 64) : GREEN;
+	rect(786, 468, 150, 56, PANEL);
+	rect(786, 468, 4, 56, accent);
+	right(&F_BIG, 884, 478, v, 90, TEXT, PANEL);
+	say(&F_SMALL, 892, 494, speedo.unit == 1 ? "mph" : "km/h", 44, DIM, PANEL);
+	rect(798, 515, 128, 4, PANEL2);
+	rect(798, 515, 128 * speedo.hp / 100, 4, c);
 }
 
 // ---------------------------------------------------------------- calls from the script
@@ -259,6 +212,8 @@ static void draw_speedo(void) {                                   // bottom righ
 //   D vehicle door pct    swing a car door to that opening (door 2 = front left, the driver's)
 //   O vehicle             open or close the door (or bonnet, or boot) Jimmy is standing at
 //   X vehicle             tell the driver to get out
+//   M...                  the menu, N messages, C hits in a row, I what the buttons do, Y large text, F health bars, Z lock-on: see ui.h
+//   K place number        keep a number for good (string.format("BM?k", place) gives it back)
 //   S speed unit state    speedometer (unit 0 = km/h, 1 = mph; state of the vehicle in percent), stays for 40 frames
 //   H row a b c d e       tune a kind of vehicle: top speed, engine, grip, brakes, steering in percent (see tune.h)
 // P has to come every frame: it also moves the doors that are swinging.
@@ -273,7 +228,7 @@ static int num(const char **p) {
 	while (*s == ' ') s++;
 	if (*s == '-') { neg = 1; s++; }
 	while (*s >= '0' && *s <= '9' && v < 100000000) { v = v * 10 + *s++ - '0'; any = 1; }
-	while (*s && *s != ' ') s++;
+	while (*s && *s != ' ' && *s != '|') s++;
 	*p = any ? s : 0;
 	return neg ? -v : v;
 }
@@ -353,7 +308,11 @@ static void bridge(const char *s, int game_thread) {
 		}
 		return;
 	}
+	if (op == 'M') { page_command(p); return; }
+	if (op == 'N') { if (*p == ' ') p++; add_card(p); return; }
+	if (op == 'C' || op == 'I' || op == 'Y' || op == 'F' || op == 'Z') { fight_command(op, p); return; }
 	while (n < 6) { int v = num(&p); if (!p) break; a[n++] = v; }
+	if (op == 'K' && n == 2) { keep_set(a[0], a[1]); return; }
 	if (op == 'P' && n == 5 && a[4] >= 0 && a[4] < 2000) {
 		if (M.x != a[0] || M.y != a[1] || M.s != a[2] || M.c != a[3] || M.range != a[4]) news = 1;
 		M.x = a[0]; M.y = a[1]; M.s = a[2]; M.c = a[3]; M.range = a[4];
@@ -389,12 +348,44 @@ static char *my_strncpy(char *d, const char *s, unsigned n) {
 	return real_strncpy(d, s, n);
 }
 
+// The way back: the game's string.format(text, number) goes through the library's sprintf pointer, so a text that starts with
+// "BM?" can be answered here. Everything else goes on untouched, with all its arguments.
+#define GOT_SPRINTF (BASE + 0xb468f0u)
+uint32_t real_sprintf;
+__attribute__((used)) int my_query(char *d, const char *f, uint32_t lo, uint32_t hi) {
+	union { uint32_t w[2]; double d; } u = {{lo, hi}};
+	int i = u.d >= 0 && u.d < 1000000 ? (int)u.d : -1, n = 0;
+	if (f[3] == 'k' && keep_ready && i >= 0 && i < KEEP && keep.v[i] != UNSET) {
+		int v = keep.v[i];
+		if (v < 0) { d[n++] = '-'; v = -v; }
+		digits(d + n, v);
+		return n + len(d + n);
+	}
+	d[0] = '-'; d[1] = 0;
+	return 1;
+}
+__attribute__((naked)) static void my_sprintf(void) {
+	__asm__ volatile(
+		"ldrb r12, [r1]\n cmp r12, #66\n bne 1f\n ldrb r12, [r1, #1]\n cmp r12, #77\n bne 1f\n ldrb r12, [r1, #2]\n cmp r12, #63\n bne 1f\n"
+		"b my_query\n"
+		"1: movw r12, #:lower16:real_sprintf\n movt r12, #:upper16:real_sprintf\n ldr r12, [r12]\n bx r12\n");
+}
+
+static uint32_t outside(uint32_t got) {                            // 0: not linked yet
+	uint32_t v = rd(got);
+	return v >= BASE && v < BASE + 0x1000000u ? 0 : v;
+}
 static void hook_text(void) {
-	uint32_t v = rd(GOT_STRNCPY);
-	if (v == (uint32_t)my_strncpy) return;
-	if (!v || (v >= BASE && v < BASE + 0x1000000u)) return;        // not linked yet
-	real_strncpy = (strncpy_t)v;
-	*(volatile uint32_t *)GOT_STRNCPY = (uint32_t)my_strncpy;
+	uint32_t v = outside(GOT_STRNCPY);
+	if (v && v != (uint32_t)my_strncpy) {
+		real_strncpy = (strncpy_t)v;
+		*(volatile uint32_t *)GOT_STRNCPY = (uint32_t)my_strncpy;
+	}
+	v = outside(GOT_SPRINTF);
+	if (v && v != (uint32_t)my_sprintf) {
+		real_sprintf = v;
+		*(volatile uint32_t *)GOT_SPRINTF = (uint32_t)my_sprintf;
+	}
 }
 
 static void load_nav(void) {
@@ -421,32 +412,22 @@ static void load_art(void) {
 	sceIoClose(f);
 }
 
-// copies every live "BM:" slot into text[], joined with '|'
-static int collect(void) {
+// commands that went into the game's text slots because the pointer above was not changed yet
+static void collect(void) {
 	uint32_t hud = rd(HUD_ARRAY + 4 * GENERIC_IDX);
-	if (!hud) return 0;
+	if (!hud) return;
 	if (hud != hud_seen) { hud_seen = hud; hud_ok = mapped(hud) && mapped(hud + SLOT0 + 5 * SLOT_SIZE); }
-	if (!hud_ok) return 0;
-	uint32_t now = rd(TIMER);
-	int t = 0;
+	if (!hud_ok) return;
 	for (int i = 0; i < 5; i++) {
 		volatile char *slot = (volatile char *)(hud + SLOT0 + i * SLOT_SIZE);
-		if (slot[0] == 'B' && slot[1] == 'M' && slot[2] == '@') {  // only when the hook is not in place (yet)
-			char cmd[256];
-			int k = 0;
-			while (k < 250 && slot[k + 3]) { cmd[k] = slot[k + 3]; k++; }
-			cmd[k] = 0;
-			slot[0] = 0;
-			bridge(cmd, 0);
-			continue;
-		}
-		if (slot[0] != 'B' || slot[1] != 'M' || slot[2] != ':') continue;
-		if (rd((uint32_t)slot + SLOT_EXPIRY) < now) continue;
-		if (t && t < MAX_TEXT - 1) text[t++] = '|';
-		for (int k = 3; k < 255 && slot[k] && t < MAX_TEXT - 1; k++) text[t++] = slot[k];
+		if (slot[0] != 'B' || slot[1] != 'M' || slot[2] != '@') continue;
+		char cmd[256];
+		int k = 0;
+		while (k < 250 && slot[k + 3]) { cmd[k] = slot[k + 3]; k++; }
+		cmd[k] = 0;
+		slot[0] = 0;
+		bridge(cmd, 0);
 	}
-	text[t] = 0;
-	return t;
 }
 
 // the game's sedans weigh 400 kg and its police SUV hardly more: everything throws them about. Cars copy their weight
@@ -472,18 +453,20 @@ static int display_hook(const SceDisplayFrameBuf *p, int sync) {
 		hook_text();
 		poi_room();
 		weights();
-		int menu = collect();
-		if (M.alive > 0) { M.alive--; draw_map(); }
+		collect();
+		int menu = menu_alive > 0;
+		if (menu) menu_alive--;
+		if (M.alive > 0) { M.alive--; if (!menu) draw_map(); }
 		if (speedo.alive > 0) { speedo.alive--; if (!menu) draw_speedo(); }
-		if (menu) draw_text();
-		else if (hello > 0) {
-			const char *m = poi_state > 0 ? rings ? "#Bully Modern overlay loaded ++" : "#Bully Modern overlay loaded +" : "#Bully Modern overlay loaded";
-			int i = 0;
-			while (m[i] && i < MAX_TEXT - 1) { text[i] = m[i]; i++; }
-			text[i] = 0;
-			draw_text();
+		if (menu) draw_menu(); else draw_fight();
+		draw_cards(menu);
+		if (hello > 0) {
+			hello--;
+			const char *m = poi_state > 0 ? rings ? "Bully Modern loaded ++" : "Bully Modern loaded +" : "Bully Modern loaded";
+			rect(24, 14, width(&F_SMALL, m, 99) + 28, 30, PANEL);
+			rect(24, 14, 4, 30, accent);
+			say(&F_SMALL, 40, 22, m, 300, TEXT, PANEL);
 		}
-		if (hello > 0) hello--;
 	}
 	return TAI_CONTINUE(int, ref, p, sync);
 }

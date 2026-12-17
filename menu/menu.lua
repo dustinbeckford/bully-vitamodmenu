@@ -1,136 +1,39 @@
 -- BULLY MODERN for PS Vita - in-game menu (runs as a normal game script; Lua 5.0, no DSL)
--- Hold D-pad Down to open. Up/Down move, Cross select, Circle back, Left/Right change or jump.
+-- Hold D-pad Down to open. Up/Down move, Cross select, Circle back, Left/Right change, L/R go to the next tab.
 
--- the game takes scripts of up to 100 KB only, so there are three
+-- the game takes scripts of up to 100 KB only, so there are six (see tools/build.py)
 ImportScript("BModStr.lua") -- data.lua and street.lua
 ImportScript("BModFgt.lua") -- combat.lua
-local LANDMARKS, CLOTHES, STYLES = BMDATA[1], BMDATA[2], COMBAT.STYLES
-local UP, DOWN, LEFT, RIGHT, CROSS, CIRCLE, TRIANGLE = 2, 3, 0, 1, 7, 8, 9
-local OPEN_MS, ROWS = 600, 6
+ImportScript("BModUi.lua") -- ui.lua, text.lua, lock.lua and fight.lua
+ImportScript("BModMor.lua") -- more.lua
+ImportScript("BModCar.lua") -- garage.lua
+local LANDMARKS, CLOTHES = BMDATA[1], BMDATA[2]
+local UP, DOWN, TRIANGLE = 2, 3, 9
+local OPEN_MS = 600
 local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
-	map = false, info = false, anim = true, drag = true, power = 1, fightM = true, flow = true, auto = "Off", hits = true}
+	map = false, info = false, anim = true, drag = true, power = 1, fightM = true, flow = true, auto = "Off", hits = true,
+	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, style = 1, colour = "Gold"}
 for k, v in pairs(STREET.DEFAULTS) do S[k] = v end
-local open, stack, cursor, toastText, toastT = false, {}, 1, nil, 0
-local job, dirty, drawn = nil, true, 0
-local held, rep = {}, {}
+BM.S = S
+local try, yes, is, down, send, notify, whole, hit = BM.try, BM.yes, BM.is, BM.down, BM.send, BM.notify, BM.whole, BM.hit
+local link, toggle, pick, page = UI.link, UI.toggle, UI.pick, UI.page
+local job
 local me = 0
+BM.me = 0
 
--- calls a game function safely; returns ok, results...
-local function try(f, ...)
-	if type(f) ~= "function" then return false end
-	return pcall(f, unpack(arg))
-end
-local function yes(f, ...)
-	local ok, v = try(f, unpack(arg))
-	return ok and v and v ~= 0
-end
-local function notify(s) toastText, toastT, dirty = s, GetTimer(), true end
-
--- The Vita port never draws script text, so the menu's lines go out through TextPrintString(text, secs, 0),
--- which keeps them in the game's five generic text slots, and the bmoverlay plugin draws every slot that
--- starts with "BM:". Lines are joined with "|"; a line starting with # is a title, > the selected row, ~ a hint.
--- The mobile game's string library is not Lua's: string.find is a plain substring search and
--- string.format only formats numbers. Nothing here may use either on text; ".." is all there is.
--- Lines are short (labels stay under 60 characters), so four fit in one 255-byte slot.
-local function show(lines, secs)
-	try(TextClear)
-	local chunk, inChunk, used = nil, 0, 0
-	for _, l in ipairs(lines) do
-		if chunk and inChunk == 4 then
-			if used < 5 then try(TextPrintString, "BM:" .. chunk, secs, 0) end
-			used, chunk, inChunk = used + 1, nil, 0
-		end
-		if chunk then chunk = chunk .. "|" .. l else chunk = l end
-		inChunk = inChunk + 1
-	end
-	if chunk and used < 5 then try(TextPrintString, "BM:" .. chunk, secs, 0) end
-end
-local function say(s, secs) show({"#" .. s}, secs) end
-
--- For calls made every frame. try() and yes() build a table each time ("..." in Lua 5.0), and the game stands still
--- while such leftovers are cleared up; this does not. Only for functions without arguments.
-local function is(f)
-	local ok, v = pcall(f)
-	return ok and v and v ~= 0
-end
 local function ready()
 	if not is(SystemIsReady) or is(AreaIsLoading) or is(IsInTitleMenu) or is(GetCutsceneRunning) then return false end
 	local hp = PlayerGetHealth()
 	return hp and hp > 0
 end
 local function free()
-	if yes(MissionActive) then notify("Not during missions") return false end
+	if is(MissionActive) then notify("Not during missions") return false end
+	if BM.busy then notify("You're in " .. BM.busy) return false end
 	return true
 end
-
--- ============================================================ buttons
--- IsButtonPressed only reports new presses in this version of the game, so the live state is read instead
-local function down(b)
-	local ok, v = pcall(GetStickValue, b, 0)
-	return ok and type(v) == "number" and v > 0.5
-end
-local function hit(b, now, rpt) -- true once per press, then repeating if rpt
-	if not down(b) then held[b] = nil return false end
-	if not held[b] then
-		held[b], rep[b] = now, now + 400
-		return true
-	end
-	if rpt and now > rep[b] then
-		rep[b] = now + 110
-		return true
-	end
-	return false
-end
-
--- ============================================================ menu plumbing
-local PAGES = {}
-local function push(p) table.insert(stack, {page = p, cursor = cursor}) cursor = 1 end
-local function closeMenu()
-	if not open then return end
-	open, stack = false, {}
-	try(TextClear)
-	try(PlayerSetControl, 1)
-end
-local function openMenu(name)
-	open, stack, cursor, dirty = true, {{page = PAGES[name or "main"], cursor = 1}}, 1, true
-	-- buttons still held from opening must be released first
-	held[DOWN], rep[DOWN] = GetTimer(), GetTimer() + 100000
-	try(PlayerSetControl, 0)
-	try(SoundPlay2D, "ButtonUp")
-end
-local function back()
-	local top = table.remove(stack)
-	if table.getn(stack) == 0 then closeMenu() return end
-	cursor = top.cursor
-	try(SoundPlay2D, "ButtonDown")
-end
-local function link(label, name) return {label, function() push(PAGES[name]) end} end
-local function toggle(label, key, after)
-	return {label, function() S[key] = not S[key] if after then after() end end,
-		function() if S[key] then return "ON" end return "OFF" end}
-end
-
-local function label(item)
-	if item[3] then return item[1] .. ": " .. item[3]() end
-	return item[1]
-end
-local VIEW = 12 -- rows shown at once
-local function redraw(now)
-	local page = stack[table.getn(stack)].page
-	local items = page.items()
-	local n = table.getn(items)
-	if cursor > n then cursor = n end
-	if cursor < 1 then cursor = 1 end
-	local lines = {"#" .. page.title .. "   " .. cursor .. "/" .. n}
-	local first = math.max(1, math.min(cursor - math.floor(VIEW / 2), n - VIEW + 1))
-	for i = first, math.min(n, first + VIEW - 1) do
-		if i == cursor then table.insert(lines, "> " .. label(items[i])) else table.insert(lines, "  " .. label(items[i])) end
-	end
-	if toastText then table.insert(lines, "#" .. toastText) end
-	table.insert(lines, "~X select  O back  Left/Right jump")
-	show(lines, 3)
-	dirty, drawn = false, now
-end
+BM.free = free
+function BM.job(f) job = f end
+function BM.hasJob() return job ~= nil end
 
 -- ============================================================ weapons
 local WEAPONS = {
@@ -173,7 +76,7 @@ local function allClothes()
 	if not free() then return end
 	job = function()
 		notify("Working...")
-		redraw(GetTimer())
+		UI.refresh()
 		local list, total, added = {}, 0, 0
 		for slot = 1, 6 do
 			local names = CLOTHES[slot]
@@ -217,7 +120,7 @@ end
 local function spawnCar(car)
 	if not outside() then return end
 	job = function()
-		closeMenu()
+		UI.close()
 		local x, y, z = PlayerGetPosXYZ()
 		local h = PedGetHeading(me)
 		try(VehicleRequestModel, car[2])
@@ -241,7 +144,7 @@ end
 local function travel(name, area, x, y, z)
 	if not free() then return end
 	job = function()
-		closeMenu()
+		UI.close()
 		if yes(PlayerIsInAnyVehicle) then
 			try(PedWarpOutOfCar, me)
 			Wait(200)
@@ -344,12 +247,9 @@ local function cheats(now)
 end
 
 -- ============================================================ HUD and street map
--- "BM@..." texts are commands for the bmoverlay plugin (see overlay/main.c); they never show up as text.
 -- The plugin draws the map and finds the route. Nothing is sent while there is nothing to show: the game has its own
 -- round map, so this one only comes up with a waypoint (or when it is switched on for good).
-local function send(s) try(TextPrintString, "BM@" .. s, 0.1, 0) end
 local N = {t = 0}
-local function whole(v) return math.floor(v + 0.5) end
 local function sendLandmarks()
 	send("L")
 	local s, n = "L", 0
@@ -371,6 +271,8 @@ local function setGoal(name, x, y)
 	end
 	N.t = 0
 end
+BM.goal = setGoal
+function BM.goalName() return N.name end
 local function statusLine(x, y, outdoors)
 	local s = ""
 	if S.info then
@@ -436,23 +338,11 @@ local function pause(ms, done)
 end
 
 -- ============================================================ pages
-local function page(name, title, items)
-	if type(items) == "table" then
-		local t = items
-		items = function() return t end
-	end
-	PAGES[name] = {title = title, items = items}
-end
 local function hour(h, label)
 	return {label, function() if free() then ClockSet(h, 0) notify(label) end end}
 end
 local function weather(n, label) return {label, function() try(WeatherSet, n) notify(label) end} end
 
-page("main", "BULLY MODERN", {
-	link("Fast travel", "travel"), link("Map and waypoint", "map"), link("Weapons", "weapons"), link("Vehicles", "cars"), link("Cheats", "cheats"),
-	link("Unlocks and money", "unlock"), link("Time and weather", "time"), link("Fighting style", "fight"),
-	link("People and crew", "street"), {"Close", function() closeMenu() end},
-})
 local districts = {
 	{"Save this spot", function()
 		local x, y, z = PlayerGetPosXYZ()
@@ -473,12 +363,14 @@ for i, g in ipairs(LANDMARKS) do
 	page("travel" .. i, g.title, list)
 end
 page("travel", "FAST TRAVEL", districts)
-local mapItems = {
+local goals = {}
+local mapTop = {link("Fast travel", "travel"), link("Waypoint", "goals")}
+for _, e in ipairs({
 	{"Clear waypoint", function() setGoal() notify("Waypoint cleared") end, function() return N.name or "none" end},
 	toggle("Always show map", "map"), toggle("Clock and money", "info", function() N.t = 0 end),
-}
+}) do table.insert(mapTop, e) end
 for i, g in ipairs(LANDMARKS) do
-	table.insert(mapItems, i, link("To: " .. g.title, "goal" .. i))
+	table.insert(goals, link(g.title, "goal" .. i))
 	local list = {}
 	for _, l in ipairs(g.list) do
 		local m = l
@@ -486,7 +378,7 @@ for i, g in ipairs(LANDMARKS) do
 	end
 	page("goal" .. i, "WAYPOINT - " .. g.title, list)
 end
-page("map", "MAP AND WAYPOINT", mapItems)
+page("goals", "WAYPOINT", goals)
 local wl = {{"Give all + fill ammo", allWeapons}}
 for _, w in ipairs(WEAPONS) do
 	local x = w
@@ -494,10 +386,6 @@ for _, w in ipairs(WEAPONS) do
 end
 page("weapons", "WEAPONS", wl)
 -- ============================================================ specific unlocks
--- moves are stored as hidden "missions": the hobo's in config/cht_move.txt, the gym teacher's in cht_wrst.txt
-local HOBO_MOVES = {}
-for i = 1, 17 do if i < 10 then HOBO_MOVES[i] = "1_06_0" .. i else HOBO_MOVES[i] = "1_06_" .. i end end
-local GYM_MOVES = {"C_Wrestling_1", "C_Wrestling_2", "C_Wrestling_3", "C_Wrestling_4", "C_Wrestling_5"}
 local function learned(list) for _, m in ipairs(list) do if not yes(IsMissionCompleated, m) then return false end end return true end
 local function learn(list, what)
 	return {what, function()
@@ -528,16 +416,11 @@ local function giveOutfit(label, name)
 		notify(label .. " is in your wardrobe")
 	end}
 end
-local MULTS = {1, 2, 3, 5, 10}
-local moneyItem = {"Money multiplier", function()
-	local k = 1
-	for i, m in ipairs(MULTS) do if m == S.money then k = i end end
-	S.money = MULTS[math.mod(k, table.getn(MULTS)) + 1]
-end, function() return "x" .. S.money end}
 
 -- money earned is multiplied: every rise in money that the menu did not make itself gets topped up
 local M = {last = nil, skip = 0}
 local function gift(cents) M.skip = GetTimer() + 600 PlayerAddMoney(cents, false) end
+BM.gift = gift
 local function moneyMult(now)
 	if S.money <= 1 then M.last = nil return end
 	local ok, m = pcall(PlayerGetMoney)
@@ -580,7 +463,7 @@ local function driverOf(veh)
 	local peds = {PedFindInAreaXYZ(x, y, z, 6)}
 	table.remove(peds, 1)
 	for _, p in ipairs(peds) do
-		if p ~= me and yes(PedIsValid, p) and yes(PedIsInVehicle, p, veh) then return p end
+		if p ~= me and yes(PedIsValid, p) and yes(PedIsInVehicle, p, veh) and not STREET.rides(p) then return p end
 	end
 end
 local function door(veh, pct)
@@ -783,7 +666,7 @@ local function driveNearest()
 	local best = nearestCar(15, true)
 	if not best then notify("No vehicle nearby") return end
 	job = function()
-		closeMenu()
+		UI.close()
 		local driver = driverOf(best)
 		if driver then -- never put Jimmy into an occupied seat
 			local okm, model = try(VehicleGetModelId, best)
@@ -914,93 +797,15 @@ local function triangleCars(now)
 	end
 end
 
--- ============================================================ fighting styles
--- Jimmy keeps his own moves; only his punches at a target are replaced, by moves of the game's other fighters.
--- The styles and how the moves are done: combat.lua, the same file as on the PC.
-local SQUARE = 6
-local F = {style = 1, loaded = {}}
-local function loadStyle(n)
-	local st = STYLES[n]
-	F.style, F.ready, F.want = n, false, nil
-	COMBAT.use(st)
-	local groups = {COMBAT.FLOW_GROUP}
-	for _, g in ipairs(st.groups or {}) do table.insert(groups, g) end
-	if not st.light then groups = {} end
-	for _, g in ipairs(groups) do
-		if not F.loaded[g] then
-			try(LoadAnimationGroup, g)
-			F.loaded[g] = true
-			Wait(50) -- not all in one frame
-		end
-	end
-	F.ready = st.light ~= nil
-end
--- lessons wait for Jimmy's own moves: the first fights of the game, the hobo's and the wrestling class
-local function lesson()
-	if yes(MissionActiveSpecific, "1_02") then return true end
-	for _, list in ipairs({HOBO_MOVES, GYM_MOVES}) do
-		for _, m in ipairs(list) do if yes(MissionActiveSpecific, m) then return true end end
-	end
-	return false
-end
-local function canFight()
-	if not F.ready or yes(PlayerIsInAnyVehicle) or (yes(MissionActive) and (not S.fightM or lesson())) then return false end
-	local ok, w = try(PedGetWeapon, me)
-	if not ok or w ~= -1 then return false end
-	return not onGround(me) and not yes(PedIsPlaying, me, "/Global/HitTree", true) and not yes(PedIsPlaying, me, GRAB, true)
-		and (COMBAT.tree() == "BoxingPlayer" or not yes(PedIsPlaying, me, "/Global/BoxingPlayer", true)) and not yes(PedIsPlaying, me, "/Global/WrestlingACT", true)
-end
--- at the closet in the dorm or a hideout: its marker is the point CM_Corona of the interior that is loaded
-local function closetPoint() return GetPointList(POINTLIST._CM_CORONA) end
-local function atCloset()
-	if AreaGetVisible() == 0 then return false end
-	local ok, x, y, z = pcall(closetPoint)
-	if not ok or type(x) ~= "number" or type(y) ~= "number" then return false end
-	local px, py, pz = PlayerGetPosXYZ()
-	return (px - x) * (px - x) + (py - y) * (py - y) < 4 and math.abs(pz - (z or pz)) < 3
-end
-local function closetHint(now)
-	if now < (F.lookT or 0) then return end
-	F.lookT = now + 500
-	local at = atCloset()
-	if at and not F.closet and not open then notify("Hold D-pad Down to change fighting style") end
-	F.closet = at
-end
-COMBAT.start({me = function() return me end, can = canFight, onGround = onGround, normal = normal, notify = notify,
-	attack = function() return down(SQUARE) end, missions = function() return yes(MissionActive) end,
-	flow = function() return S.flow end, auto = function() return S.auto end,
-	comboEnd = function(n, dmg)
-		F.hits = nil
-		if S.hits and n > 2 and not open and not yes(MissionActive) then notify(n .. " hits, " .. dmg .. " damage") end
-	end})
--- every hit is counted on the screen; not in missions, whose own texts share the place
-local function countHits()
-	local c = COMBAT.combo()
-	if not c or c.n == F.hits then return end
-	F.hits = c.n
-	if not S.hits or open or c.n < 2 or is(MissionActive) then return end
-	local s = c.n .. " hits"
-	if c.label and c.labelT == c.t then s = s .. "  " .. c.label end
-	notify(s)
-end
-local function fighting(now)
-	-- at the start, and after a pause (loading, a cutscene) in which the game may have dropped the animations
-	if not F.seen or now - F.seen > 3000 and not job then F.loaded, F.want = {}, F.want or F.style end
-	F.seen = now
-	if F.want and not job then
-		local n = F.want
-		job = function() loadStyle(n) end
-		return
-	end
-	COMBAT.update(now, open or job)
-	countHits()
-end
+BM.onGround, BM.normal, BM.GRAB = onGround, normal, GRAB
+FIGHT.start(S)
 
 -- ============================================================ people, crew, speedometer, tuning: see street.lua
-STREET.start({S = S, notify = notify, me = function() return me end, lesson = lesson,
-	cross = function() return not open and down(7) end,
-	free = function() return not is(MissionActive) and not job end,
-	hold = function() return not open and down(UP) end,
+STREET.start({S = S, notify = notify, me = function() return me end, lesson = FIGHT.lesson,
+	cross = function() return not UI.open and down(7) end,
+	free = function() return not is(MissionActive) and not job and not BM.busy end,
+	hold = function() return not UI.open and down(UP) end,
+	rode = SOCIAL.rode, painted = GARAGE.painted, bribed = function() LIFE.count("bribes") end,
 	sit = function()
 		local veh = driving()
 		return veh, veh and isCar(veh)
@@ -1009,23 +814,23 @@ STREET.start({S = S, notify = notify, me = function() return me end, lesson = le
 local function street(now)
 	STREET.update(now)
 	local v, unit, hp = STREET.speedo()
-	if v and not open and (v ~= T.shown or now > (T.shownT or 0)) then
+	if v and not UI.open and (v ~= T.shown or now > (T.shownT or 0)) then
 		T.shown, T.shownT = v, now + 400
 		if unit == "mph" then unit = 1 else unit = 0 end
 		send("S " .. v .. " " .. unit .. " " .. hp)
 	end
 end
 
--- cheats, money and Triangle in one call: Lua 5.0 allows a function only 32 outside variables
+-- all of it in one call: Lua 5.0 allows a function only 32 outside variables
 local function everyFrame(now)
 	cheats(now)
 	moneyMult(now)
 	carPower(now)
-	fighting(now)
-	closetHint(now)
+	FIGHT.update(now, UI.open or job ~= nil or CLUB.hold())
 	street(now)
+	LIFE.update(now)
 	if S.sprint and now - (C.sprintT or 0) > 3000 then C.sprintT = now try(PedSetInfiniteSprint, me, true) end
-	if not open then
+	if not UI.open and not BM.busy then
 		triangleCars(now)
 		if not job then
 			local who, veh = attackerNear(now)
@@ -1035,26 +840,12 @@ local function everyFrame(now)
 	hud(now)
 end
 
-local function pick(label, key, list, pct) -- steps through a list of values
-	return {label, function()
-		local at = 1
-		for i, v in ipairs(list) do if v == S[key] then at = i end end
-		S[key] = list[math.mod(at, table.getn(list)) + 1]
-	end, function() if pct then return whole(S[key] * 100) .. "%" end return S[key] end}
+local function setup(way)
+	local n = table.getn(STREET.PRESETS)
+	local p = STREET.PRESETS[math.mod(STREET.preset() - 1 + way + n, n) + 1] or STREET.PRESETS[1]
+	S.t_top, S.t_acc, S.t_grip, S.t_brake, S.t_steer = p[2], p[3], p[4], p[5], p[6]
 end
-page("street", "PEOPLE AND CREW", {
-	{"Recruit student", STREET.recruitNearest},
-	{"Crew: attack my target", STREET.attack, function() return STREET.crewSize() .. " of " .. STREET.MAX end},
-	{"Send the crew home", function() STREET.dismiss() end},
-	{"Bribe prefect or police", STREET.bribeNearest},
-	toggle("Hold D-pad Up for it", "st_talk"),
-	pick("Prefects and police", "st_smart", STREET.SMART),
-	toggle("Smarter students", "st_people"),
-})
-local tl = {{"Setup", function()
-		local p = STREET.PRESETS[math.mod(STREET.preset(), table.getn(STREET.PRESETS)) + 1]
-		S.t_top, S.t_acc, S.t_grip, S.t_brake, S.t_steer = p[2], p[3], p[4], p[5], p[6]
-	end, function() local _, n = STREET.preset() return n end},
+local tl = {{"Setup", function() setup(1) end, function() local _, n = STREET.preset() return n end, adj = setup, d = "Ready-made tunings. The entries below change one thing at a time."},
 	pick("Top speed", "t_top", STREET.STEPS, true), pick("Engine", "t_acc", STREET.STEPS, true), pick("Grip", "t_grip", STREET.STEPS, true),
 	pick("Brakes", "t_brake", STREET.STEPS, true), pick("Steering", "t_steer", {1, 1.1, 1.2, 1.35, 0.75}, true)}
 for i, c in ipairs(STREET.PAINT) do
@@ -1062,98 +853,58 @@ for i, c in ipairs(STREET.PAINT) do
 	table.insert(tl, {"Paint: " .. c[1], function() STREET.paint(n) end})
 end
 page("tuning", "TUNING", tl)
-local cl = {link("Tuning and paint", "tuning"), pick("Speedometer", "st_speedo", STREET.UNITS), toggle("Crashes hurt", "st_crash"),
-	{"Drive nearest vehicle", driveNearest}, toggle("Triangle takes any car", "tri"),
-	toggle("Get-in animation", "anim", function() T.failIn, T.failOut = 0, 0 end),
-	{"Get out", function() if yes(PlayerIsInAnyVehicle) then job = leaveCar end end},
-	toggle("People can drag you out", "drag"),
-	{"Car power", function()
-		if S.power == 1 then S.power = 1.5 elseif S.power == 1.5 then S.power = 2 elseif S.power == 2 then S.power = 3 else S.power = 1 end
-		T.powerT = 0
-	end, function() return "x" .. S.power end},
-	{"Unstick car", unstick}}
+local spawn = {}
 for _, c in ipairs(CARS) do
 	CAR_MODEL[c[2]] = true
 	local x = c
-	table.insert(cl, {x[1], function() spawnCar(x) end})
+	table.insert(spawn, {x[1], function() spawnCar(x) end})
 end
-page("cars", "VEHICLES", cl)
+page("spawn", "SPAWN A VEHICLE", spawn)
+page("cars", "CARS", {link("My vehicles", "garage"), link("Spawn a vehicle", "spawn"), link("Tuning and paint", "tuning"),
+	{"Drive nearest vehicle", driveNearest}, {"Unstick car", unstick}, {"Get out", function() if yes(PlayerIsInAnyVehicle) then job = leaveCar end end},
+	pick("Car power", "power", {1, 1.5, 2, 3}, true, function() T.powerT = 0 end),
+	toggle("Friends ride along", "st_ride"), toggle("Triangle takes any car", "tri"),
+	toggle("Get-in animation", "anim", function() T.failIn, T.failOut = 0, 0 end),
+	toggle("People can drag you out", "drag"), toggle("Crashes hurt", "st_crash"), pick("Speedometer", "st_speedo", STREET.UNITS)})
+page("crew", "CREW AND FRIENDS", {
+	link("Friends", "friends"),
+	{"Recruit student", STREET.recruitNearest},
+	{"Crew: attack my target", STREET.attack, function() return STREET.crewSize() .. " of " .. STREET.MAX end},
+	{"Send the crew home", function() STREET.dismiss() end},
+	{"Bribe prefect or police", STREET.bribeNearest},
+	toggle("Hold D-pad Up for it", "st_talk"),
+	{"Courier job", JOBS.start, JOBS.label}, link("Fight club", "club"),
+})
 page("cheats", "CHEATS", {
 	toggle("Unlimited health", "god"), toggle("Never wanted", "wanted"),
 	toggle("Unlimited ammo", "ammo", function() C.noFill = nil end),
-	toggle("1-hit KO", "ko"), toggle("Super jump", "jump"), pick("Auto defence", "st_guard", STREET.GUARDS), toggle("X to dodge", "st_dodge"),
+	toggle("1-hit KO", "ko"), toggle("Super jump", "jump"), toggle("Infinite sprint", "sprint", function() try(PedSetInfiniteSprint, me, S.sprint) end),
 	{"Refill health", function()
 		local ok, max = try(PedGetMaxHealth, me)
 		if ok and max then PlayerSetHealth(max) notify("Health refilled") end
 	end},
 	{"Clear trouble", function() PlayerSetPunishmentPoints(0) notify("Trouble cleared") end},
 })
--- the guide: every combo of the style that is on; one page per combo with each hit, and Jimmy can show it
-page("combo", "COMBO", function()
-	local st, t = STYLES[F.want or F.style], F.look
-	local line, all, does, more = COMBAT.explain(st, t)
-	local items = {{"Show me (stand in front of someone)", function()
-		if not S.flow then notify("Turn the combo system on first") return end
-		local ids = {}
-		for i = 2, table.getn(t) do table.insert(ids, t[i]) end
-		closeMenu()
-		COMBAT.play(ids)
-	end}, {does, function() end}}
-	if more then table.insert(items, 2, {more, function() end}) end
-	for i = 2, table.getn(t) do
-		local how, name = COMBAT.how(st, t[i])
-		table.insert(items, {(i - 1) .. ". " .. how .. " - " .. name, function() end})
-	end
-	return items
-end)
-page("guide", "COMBO GUIDE", function()
-	local st = STYLES[F.want or F.style]
-	local items = {}
-	for _, c in ipairs(COMBAT.list(st)) do
-		local t = c
-		local line = COMBAT.explain(st, t)
-		table.insert(items, {t[1], function() F.look = t push(PAGES.combo) end, function() return line end})
-	end
-	if not items[1] then table.insert(items, {"Jimmy's own moves have no combos", function() end}) end
-	table.insert(items, {"Counter", function() notify("Dodge a blow with X, then hit at once: stuns") end, function() return "X, then tap" end})
-	table.insert(items, {"Against grabs", function() notify("X dodges it, or breaks free right after") end, function() return "X" end})
-	table.insert(items, {"Tap, Hold: Square. Flick, Back, Up, Side: left stick", function() end})
-	return items
-end)
-page("combos", "COMBOS", {
-	link("Combo guide", "guide"), toggle("Combo system", "flow"),
-	{"Auto combo", function()
-		if S.auto == "Off" then S.auto = "Tap" notify("Every tap is the best next hit")
-		elseif S.auto == "Tap" then S.auto = "Full" notify("One tap does the whole combo")
-		else S.auto = "Off" end
-	end, function() return S.auto end},
-	toggle("Count the hits", "hits"), toggle("X to dodge, also grabs", "st_dodge"),
-})
-local styleItems = {link("Combos, guide, auto combo", "combos")}
-for i, st in ipairs(STYLES) do
-	local n, name = i, st.name
-	table.insert(styleItems, {name, function() F.want = n notify("Style: " .. name) end,
-		function() if (F.want or F.style) == n then return "ON" end return "-" end})
-end
-table.insert(styleItems, toggle("In missions too", "fightM"))
-page("fight", "FIGHTING STYLE", styleItems)
-page("unlock", "UNLOCKS AND MONEY", {
-	moneyItem,
+page("unlock", "UNLOCKS AND CLOTHES", {
 	{"Give $100", function() gift(10000) notify("+ $100") end},
 	{"Give $1000", function() gift(100000) notify("+ $1000") end},
-	learn(HOBO_MOVES, "Hobo fighting moves"), learn(GYM_MOVES, "Gym wrestling moves"),
+	learn(FIGHT.HOBO, "Hobo fighting moves"), learn(FIGHT.GYM, "Gym wrestling moves"),
 	giveItem("Rubber band ball", 325), giveItem("Skateboard", 437),
 	giveHat("Pumpkin head", "SP_Pumpkin_head"), giveHat("Edna mask", "SP_EdnaMask"),
 	giveOutfit("Gnome outfit", "Gnome"), giveOutfit("Grotto Master outfit", "Grotto Master"),
 	{"Colour camera", function() try(HUDPhotographySetColourUpgrade, true) notify("Camera takes colour photos") end},
-	toggle("Infinite sprint", "sprint", function() try(PedSetInfiniteSprint, me, S.sprint) end),
 	{"Give all weapons", allWeapons}, {"Unlock all clothes", allClothes},
 	{"Show collectibles on map", function()
 		for i = 0, 3 do try(CollectibleOnMapEnable, i, true) end
 		notify("Collectibles shown on the map")
 	end},
 })
-page("time", "TIME AND WEATHER", {
+page("jimmy", "JIMMY", {
+	link("Perks", "perks"), link("Daily challenges", "challenges"), link("Statistics", "stats"), link("Weapons", "weapons"), link("Unlocks and clothes", "unlock"),
+	pick("Money multiplier", "money", {1, 2, 3, 5, 10}, true),
+}, LIFE.side)
+page("world", "WORLD", {
+	pick("Prefects and police", "st_smart", STREET.SMART), toggle("Smarter students", "st_people"), toggle("Dorm rooms open", "st_dorm"),
 	{"Skip 1 hour", function()
 		if not free() then return end
 		local h = ClockGet()
@@ -1169,74 +920,126 @@ page("time", "TIME AND WEATHER", {
 	{"Normal weather", function() try(WeatherRelease) notify("Normal weather") end},
 })
 
+page("map", "MAP", mapTop)
+local COLOURS = {Gold = "255 200 60", Blue = "90 180 250", Green = "110 220 130", Red = "245 95 85", Purple = "190 140 250", White = "230 232 238"}
+function UI.colour() return COLOURS[S.colour] or COLOURS.Gold end
+local function recolour() send("MC " .. UI.colour()) end
+page("settings", "SETTINGS", {
+	pick("Menu colour", "colour", {"Gold", "Blue", "Green", "Red", "Purple", "White"}, false, recolour),
+	toggle("Always show map", "map"), toggle("Clock and money", "info", function() N.t = 0 end), pick("Speedometer", "st_speedo", STREET.UNITS),
+	toggle("Hit counter", "hits"), toggle("Always show the buttons", "hints"),
+	{"Settings are kept", nil, function() if UI.loaded then return "yes" end return "no" end, d = "Everything you set here is there again next time, whichever save you load. If this says no, the overlay plugin is an older one."},
+})
+FIGHT.pages()
+UI.tabs({{"MAP", "map"}, {"CARS", "cars"}, {"FIGHT", "fight"}, {"CREW", "crew"}, {"JIMMY", "jimmy"}, {"WORLD", "world"}, {"CHEATS", "cheats"}, {"SETTINGS", "settings"}})
+
+-- what is kept, and where (never change a number: the file on the memory card goes by it)
+UI.settings(S)
+for i, k in ipairs({"god", "wanted", "ammo", "ko", "jump", "tri", "sprint", "money", "map", "info", "anim", "drag", "power", "fightM", "flow", "hits", "advanced", "hints", "lk_on", "style",
+	"st_talk", "st_people", "st_crash", "st_dodge", "st_reverse", "st_ride", "st_dorm", "t_top", "t_acc", "t_grip", "t_brake", "t_steer", "lk_dash"}) do UI.keep(i, k) end
+UI.keep(50, "auto", COMBAT.AUTOS)
+UI.keep(51, "st_smart", STREET.SMART)
+UI.keep(52, "st_speedo", STREET.UNITS)
+UI.keep(53, "st_guard", STREET.GUARDS)
+UI.keep(56, "lk_mode", LOCK.MODES)
+UI.keep(54, "colour", {"Gold", "Blue", "Green", "Red", "Purple", "White"})
+-- the name of a combo is kept as its number in the list of the style; "Best" is the first
+local function comboAt(put)
+	local list = COMBAT.picks(FIGHT.style())
+	if put then for i, n in ipairs(list) do if n == S.combo then return i end end return 1 end
+	local i = UI.get(55)
+	return i and list[i] or "Best"
+end
+function UI.onLoad()
+	local n = table.getn(COMBAT.STYLES)
+	S.style = math.max(1, math.min(n, whole(S.style)))
+	FIGHT.choose(S.style)
+	S.combo = comboAt()
+	N.comboWas = comboAt(true)
+	if S.god or S.wanted or S.ammo or S.ko then notify("Cheats from last time are on") end
+end
+local function keepAll(now)
+	if now < (N.keepT or 0) and N.keepT - now < 3000 then return end
+	N.keepT = now + 2000
+	if not UI.load() then return end
+	UI.save()
+	local c = comboAt(true)
+	if c ~= N.comboWas then N.comboWas = c UI.put(55, c) end
+end
+
 -- ============================================================ main loop
 local downSince
 local H = {walk = 0}
+local function notReady()
+	UI.close()
+	endJump()
+	FIGHT.release()
+	downSince = nil
+end
+local function greet() -- once the player has really walked a little (the script already runs behind loading screens)
+	local x, y = PlayerGetPosXYZ()
+	if H.x then
+		local d = math.sqrt((x - H.x) * (x - H.x) + (y - H.y) * (y - H.y))
+		if d < 1 then H.walk = H.walk + d else H.walk = 0 end
+		if H.walk > 4 then
+			H.hello = true
+			UI.toast("Bully Modern", "Hold D-pad Down for the menu", "gold")
+		end
+	end
+	H.x, H.y = x, y
+end
 local function frame(now)
 	local ok, id = pcall(PlayerGetPedIndex)
-	if ok and id then me = id end
-	if toastText and now - toastT > 2500 then toastText, dirty = nil, true end
-	if not ready() then
-		if open then closeMenu() end
-		endJump()
-		downSince = nil
-		return
-	end
-	if not S.hello then -- once the player has really walked a little (the script already runs behind loading screens)
-		local x, y = PlayerGetPosXYZ()
-		if H.x then
-			local d = math.sqrt((x - H.x) * (x - H.x) + (y - H.y) * (y - H.y))
-			if d < 1 then H.walk = H.walk + d else H.walk = 0 end
-			if H.walk > 4 then
-				S.hello = true
-				notify("Bully Modern: hold D-pad Down for the menu")
-			end
-		end
-		H.x, H.y = x, y
-	end
+	if ok and id then me, BM.me = id, id end
+	if not ready() then notReady() return end
+	if not H.hello then greet() end
+	keepAll(now)
 	everyFrame(now)
-	if not open then
-		if down(DOWN) then
-			downSince = downSince or now
-			if now - downSince > OPEN_MS then downSince = nil openMenu(F.closet and "fight") end
-		else
+	if UI.open then UI.update(now) return end
+	if down(DOWN) and not CLUB.hold() then
+		downSince = downSince or now
+		if now - downSince > OPEN_MS then
 			downSince = nil
+			FIGHT.release()
+			UI.show(FIGHT.atCloset() and {3, "styles"} or BM.busy and {4, "club"})
 		end
-		if toastText and dirty then say(toastText, 2.5) dirty = false end
-		return
+	else downSince = nil end
+end
+local lastErr
+local function tick() -- one frame, and whatever it wants to do that takes longer
+	local ok, err = pcall(frame, GetTimer())
+	if not ok then
+		pcall(FIGHT.release)
+		if err ~= lastErr then
+			lastErr = err
+			pcall(UI.toast, "Menu error", tostring(err), "bad")
+		end
 	end
-	local n = table.getn(stack[table.getn(stack)].page.items())
-	if hit(UP, now, true) then cursor = cursor - 1 if cursor < 1 then cursor = n end dirty = true end
-	if hit(DOWN, now, true) then cursor = cursor + 1 if cursor > n then cursor = 1 end dirty = true end
-	if hit(LEFT, now, true) then cursor = math.max(1, cursor - ROWS) dirty = true end
-	if hit(RIGHT, now, true) then cursor = math.min(n, cursor + ROWS) dirty = true end
-	if hit(CIRCLE, now) then
-		dirty = true
-		back()
-	elseif hit(CROSS, now) then
-		dirty = true
-		local p = stack[table.getn(stack)].page
-		p.items()[cursor][2]()
+	if job then
+		-- jobs may Wait(), which is not possible inside pcall
+		local j = job
+		pcall(FIGHT.release)
+		job = nil
+		j()
+		UI.dirty()
 	end
-	if open and (dirty or now - drawn > 2000) then redraw(now) end
+	Wait(0)
+end
+-- for jobs that take a while (fight club, practice): everything else goes on meanwhile; stops early when done() says so
+function BM.pause(ms, done)
+	local t = GetTimer()
+	while GetTimer() - t < ms do
+		tick()
+		if done then
+			local ok, v = pcall(done)
+			if not ok then pcall(UI.toast, "Menu error", tostring(v), "bad") return false end
+			if v then return true end
+		end
+	end
+	return false
 end
 
 function main()
 	Wait(3000)
-	local lastErr
-	while true do
-		local ok, err = pcall(frame, GetTimer())
-		if not ok and err ~= lastErr then
-			lastErr = err
-			pcall(say, "Menu error: " .. tostring(err), 5)
-		end
-		if job then
-			-- jobs may Wait(), which is not possible inside pcall
-			local j = job
-			job = nil
-			j()
-			dirty = true
-		end
-		Wait(0)
-	end
+	while true do tick() end
 end

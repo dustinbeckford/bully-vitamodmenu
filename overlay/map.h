@@ -285,10 +285,9 @@ static void draw_map(void) {
 			}
 		}
 	}
-	int tx = x0, ty = fbh - 18 * sc;
-	for (int k = 0; M.line[k]; k++) {
-		glyph(tx + sc, ty + sc, (unsigned char)M.line[k], 0xFF000000u);
-		glyph(tx, ty, (unsigned char)M.line[k], WHITE);
-		tx += 8 * sc;
+	if (M.line[0]) {
+		int w = width(&F_SMALL, M.line, 99) + 16;
+		rect(32, 505, w < 168 ? 168 : w, 24, PANEL);
+		say(&F_SMALL, 40, 510, M.line, 600, TEXT, PANEL);
 	}
 }

@@ -1,3 +1,20 @@
+## 1.3 (not released yet)
+
+- **New menu:** tabs, switches, an explanation for every entry, and a proper font. L and R change the tab, Left and Right change a setting.
+- **Settings are kept** when the game is closed.
+- **Lock-on like in a hack and slash game:** tap L to stay locked on to an opponent and tap again to let go, or hold it for as long as you want. "Lock-on button" in the menu chooses between Tap or hold, Hold and Press. The lock reaches 25 metres. Flick the right stick, or click it, to go to the next one.
+- **Dash attacks:** locked on, an attack from up to 7 metres away makes Jimmy rush at the opponent first.
+- **New fighting style: Mario,** with the damage of his moves in Smash Bros. Ultimate: Fireball, Super Jump Punch, Cape, and smash attacks on the right stick.
+- **Advanced targeting:** light, heavy and special attacks on their own buttons, a fighting jump with air attacks, and right stick flicks.
+- **One-button combo:** one press of Square does a whole combo, and you choose which one.
+- **Reverse grabs:** X at the right moment puts prefects, police and teachers on the ground instead of getting you busted.
+- **Combo practice** for every style, with the combos you have learned.
+- **Levels, perks, daily challenges and statistics.**
+- **Friends, courier job and fight club.**
+- **Your own vehicles:** they stay where you leave them. Friends and your crew ride along.
+- **Dorm rooms** downstairs in the boys' dorm are open.
+- **Fixed:** a crash when somebody disappeared in the middle of a fight, just as a blow was about to land.
+
 ## 1.2
 
 Install `BullyModMenu.vpk` with VitaShell, start it and press Cross. The same steps update an older version.
