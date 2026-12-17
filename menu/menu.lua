@@ -965,19 +965,22 @@ end
 local function strike(now, heavy)
 	local st, p = STYLES[F.style], opponent()
 	if not p or not canFight() then F.step = 0 return end -- the game's own punch goes on
-	local mv, base = nil, ""
+	local mv
 	if onGround(p) then
 		mv, F.step = st.ground, 0
 	elseif heavy then
 		mv, F.step = st.heavy, 0
 	else
+		if st.reach then
+			local x, y = PlayerGetPosXYZ()
+			if not within(p, st.reach, x, y) then F.step = 0 return end
+		end
 		if now - F.last > 1300 or F.step >= table.getn(st.light) then F.step = 0 end
 		F.step = F.step + 1
 		mv = st.light[F.step]
-		base = mv[4] or "Short/Strikes/LightAttacks/"
 	end
 	if not mv then return end
-	try(PedSetActionNode, me, "/Global/" .. mv[1] .. "/Offense/" .. base .. mv[2], "Act/Anim/" .. mv[1] .. ".act")
+	try(PedSetActionNode, me, "/Global/" .. mv[1] .. (mv[4] or "/Offense/") .. mv[2], "Act/Anim/" .. mv[1] .. ".act")
 	F.last, F.next, F.tree, F.stuck = now, now + mv[3], mv[1], now + mv[3] + 1500
 end
 local function fighting(now)

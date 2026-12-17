@@ -155,7 +155,7 @@ W.car=false FIGHT=false TARGET=-1 CAR.x=px print('triangle ok')
 -- fighting styles: Brawler from the start; taps make a combo, holding is the heavy move, all only next to an opponent
 do local SQ=6 local drawn,oldTarget,oldMe,oldPos2=PedIsPlaying,PedGetTargetPed,PedGetWeapon,PlayerGetPosXYZ
  local nodes,act={},{} local downP=false
- assert(LOADED.P_Striker==1 and LOADED.G_Striker==1 and not LOADED.Nemesis,'Brawler is loaded at the start')
+ assert(LOADED.Russell==1 and LOADED.G_Striker==1 and not LOADED.Nemesis,'Brawler is loaded at the start')
  PedSetActionNode=function(p,n,f) if p==0 then table.insert(nodes,n) act[n]=f end end
  PedIsPlaying=function(p,n) return p==5 and downP and sfind(n,'BellyUp',1,true)~=nil end
  PedGetWeapon=function() return -1 end PedGetTargetPed=function() return 5 end
@@ -164,29 +164,29 @@ do local SQ=6 local drawn,oldTarget,oldMe,oldPos2=PedIsPlaying,PedGetTargetPed,P
  local function got(what,n) assert(nodes[n or 1] and sfind(nodes[n or 1],what,1,true),what..' / '..tostring(nodes[n or 1])) end
  local function reset() nodes={} run(3000) nodes={} end
  reset() for i=1,5 do square(60) run(800) end
- assert(table.getn(nodes)==5,'taps '..table.getn(nodes)) got('/Global/P_Striker_A/Offense/Short/Strikes/LightAttacks/Jab') got('Jab/Cross',2) got('LeftHook',3) got('HeavyKnee',4) got('LightAttacks/Jab',5)
- assert(act[nodes[1]]=='Act/Anim/P_Striker_A.act')
+ assert(table.getn(nodes)==5,'taps '..table.getn(nodes)) got('/Global/G_Melee_A/Offense/Short/Strikes/LightAttacks/RightHook') got('OverHand',2) got('HeavyKnee',3) got('RightHook',4) got('OverHand',5)
+ assert(act[nodes[1]]=='Act/Anim/G_Melee_A.act')
  reset() for i=1,12 do square(34) end run(1500) assert(table.getn(nodes)<=5,'moves cut each other off: '..table.getn(nodes))
- reset() square(700) run(900) assert(table.getn(nodes)==1) got('UpperCut')
+ reset() square(700) run(900) assert(table.getn(nodes)==1) got('KickThrust')
  downP=true reset() square(60) run(900) got('GroundPunch') downP=false
  COP.x=W.x+6 reset() square(60) run(900) assert(not nodes[1],'too far away') COP.x=W.x+1
  PedGetWeapon=function() return 303 end reset() square(60) run(900) assert(not nodes[1],'weapon in hand') PedGetWeapon=function() return -1 end
  -- missions: styles work, except in the lessons that wait for certain moves, and when switched off
  local LESSON MissionActiveSpecific=function(m) return LESSON==m end
- W.mission=true reset() square(60) run(900) got('LightAttacks/Jab')
+ W.mission=true reset() square(60) run(900) got('RightHook')
  for _,m in ipairs({'1_02','1_06_01','1_06_17','C_Wrestling_3'}) do LESSON=m reset() square(60) run(900) assert(not nodes[1],'lesson '..m) end LESSON=nil
  open() for i=1,7 do press(D) end press(X) press(U) press(X) assert(sfind(SCREEN,'In missions too: OFF',1,true),SCREEN) press(O) press(O)
  reset() square(60) run(900) assert(not nodes[1],'switched off in missions')
- open() for i=1,7 do press(D) end press(X) press(U) press(X) press(O) press(O) reset() square(60) run(900) got('LightAttacks/Jab') W.mission=false
+ open() for i=1,7 do press(D) end press(X) press(U) press(X) press(O) press(O) reset() square(60) run(900) got('RightHook') W.mission=false
  W.car=50 reset() square(60) run(900) assert(not nodes[1],'in a car') W.car=false
  PedGetTargetPed=function() return -1 end reset() square(60) run(900) assert(not nodes[1],'nobody there') PedGetTargetPed=function() return 5 end
  -- every style can be chosen and all of its moves come out; the last entry gives Jimmy his own punches back
  for s=2,8 do open() for i=1,7 do press(D) end press(X) assert(sfind(SCREEN,'FIGHTING STYLE',1,true),SCREEN) for i=2,s do press(D) end press(X) run(600) assert(sfind(SCREEN,'ON',1,true)) press(O) press(O)
   reset() for i=1,4 do square(60) run(1000) end square(700) run(1200)
-  if s<8 then assert(table.getn(nodes)==5,'style '..s..': '..table.getn(nodes)) else assert(not nodes[1],'original') end end
+  if s<8 then assert(table.getn(nodes)==5,'style '..s..': '..table.getn(nodes)) if s==2 then got('/Global/BoxingPlayer/EvadeBank/') COP.x=W.x+1.6 reset() square(60) run(900) assert(not nodes[1],'out of a boxer\'s reach') COP.x=W.x+1 end else assert(not nodes[1],'original') end end
  assert(LOADED.Nemesis==1,'groups are loaded once')
  local ld=AreaIsLoading AreaIsLoading=function() return true end run(5000) AreaIsLoading=ld open() for i=1,7 do press(D) end press(X) press(X) press(O) press(O) run(500)
- AreaIsLoading=function() return true end LOADED={} run(5000) AreaIsLoading=ld run(1000) assert(LOADED.P_Striker==1 and LOADED.G_Striker==1,'animations come back after loading')
+ AreaIsLoading=function() return true end LOADED={} run(5000) AreaIsLoading=ld run(1000) assert(LOADED.Russell==1 and LOADED.G_Striker==1,'animations come back after loading')
  PedIsPlaying,PedGetTargetPed,PedGetWeapon=drawn,oldTarget,oldMe print('styles ok')
  -- the closet: its marker comes from the game; a hint once on arrival, and D-pad Down opens the styles right there
  local function opens() PAD[D]=true run(900) PAD[D]=nil run(100) local s=SCREEN for i=1,4 do press(O) if W.ctl==1 then break end end run(3500) assert(W.ctl==1) return s end

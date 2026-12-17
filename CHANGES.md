@@ -9,7 +9,8 @@
   waypoint; map, clock and money can be switched on for good in the menu.
 - **Give all weapons** includes the skateboard and rubber band ball, and says what was really added.
 
-Tested against a mock of the game only, not yet on a real Vita. Please report problems.
+The fighting styles were tested in the PC version, which has the same fighter files. The rest was tested against a mock of the
+game. Not yet on a real Vita. Please report problems.
 
 ## 1.1
 
