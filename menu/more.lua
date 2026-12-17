@@ -1,7 +1,7 @@
 -- BULLY MODERN for PS Vita - Jimmy's progress, friends, jobs, fight club and combo practice.
 -- The same things as on the PC, made smaller. Everything is kept as whole numbers by the plugin (UI.put), by place:
 -- 100 points, 101 day, 102 all of today done, 103 rank, 104 stake, 105 parking spaces, 110-119 perks, 120-149 statistics,
--- 160-168 challenges, 200-263 friends, 300-395 vehicles (garage.lua), 400-499 combos learned (one per style, as bits)
+-- 160-168 challenges, 200-263 friends, 300-395 vehicles (garage.lua), 400-499 combos learned (one per style, as bits), 500-619 see extra.lua
 LIFE, SOCIAL, CLUB, TRAIN, JOBS = {}, {}, {}, {}, {}
 local try, yes, num, is, whole, notify, send = BM.try, BM.yes, BM.num, BM.is, BM.whole, BM.notify, BM.send
 local V, OUT, gone = {}, {}, 0
@@ -48,7 +48,7 @@ local function give(cents) BM.gift(whole(cents)) end
 LIFE.get, LIFE.set, LIFE.dollars, LIFE.pay, LIFE.give = get, set, dollars, pay, give
 
 -- ============================================================ statistics, experience
-local STATS = {"ko", "wins", "losses", "couriers", "outings", "earned", "spent", "missions", "bribes", "gifts", "fast", "drive", "run", "topspeed", "combo", "streak", "waves", "time"}
+local STATS = {"ko", "wins", "losses", "couriers", "outings", "earned", "spent", "missions", "bribes", "gifts", "fast", "drive", "run", "topspeed", "combo", "streak", "waves", "time", "replays", "races", "drift"}
 local AT = {}
 for i, k in ipairs(STATS) do AT[k] = 119 + i end
 function LIFE.stat(k) return math.floor(get(AT[k], 0)) end
@@ -183,7 +183,7 @@ UI.page("challenges", "DAILY CHALLENGES", function()
 end)
 local SHOW = {{"Knock-outs", "ko"}, {"Best combo", "combo", " hits"}, {"Fight club wins", "wins"}, {"Fight club losses", "losses"}, {"Most waves survived", "waves"},
 	{"Deliveries", "couriers"}, {"Most deliveries in a row", "streak"}, {"Time spent with friends", "outings", " times"}, {"Presents given", "gifts"}, {"Bribes", "bribes"},
-	{"Missions passed", "missions"}, {"Driven", "drive", " m"}, {"On foot", "run", " m"}, {"Top speed", "topspeed", " km/h"}}
+	{"Missions passed", "missions"}, {"Missions replayed", "replays"}, {"Races finished", "races"}, {"Best drift", "drift", " points"}, {"Driven", "drive", " m"}, {"On foot", "run", " m"}, {"Top speed", "topspeed", " km/h"}}
 UI.page("stats", "STATISTICS", function()
 	local items = {}
 	for _, s in ipairs(SHOW) do table.insert(items, UI.info(s[1], LIFE.stat(s[2]) .. (s[3] or ""))) end
@@ -526,6 +526,7 @@ end
 function JOBS.start()
 	if J.to then dropJob(false, "You gave it up") return end
 	if not BM.free() then return end
+	if RACE.on() then notify("Finish the race first") return end
 	if AreaGetVisible() ~= 0 then notify("Only outdoors") return end
 	local x, y = place()
 	local may = {}
@@ -904,7 +905,7 @@ end
 local last
 function LIFE.update(now)
 	if not UI.loaded then return end
-	if last and now < last - 1000 then J, O = {}, {t = 0} GARAGE.reset() end -- another save
+	if last and now < last - 1000 then J, O = {}, {t = 0} GARAGE.reset() RACE.reset() end -- another save
 	last = now
 	runLife(now)
 	runJob(now)

@@ -35,7 +35,7 @@ def main():
     write('BModFgt.lua', part('combat.lua'))
     write('BModUi.lua', part('ui.lua') + scope('text.lua') + scope('lock.lua') + scope('fight.lua'))
     write('BModMor.lua', part('more.lua'))
-    write('BModCar.lua', part('garage.lua'))
+    write('BModCar.lua', part('garage.lua') + scope('race.lua') + scope('maker.lua') + scope('extra.lua'))
 
     def comp(p):
         o = os.path.join(tmp, os.path.basename(p) + 'c')

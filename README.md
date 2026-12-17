@@ -13,12 +13,12 @@ the port never draws text that scripts print.
 
 | Tab | Contents |
 |---|---|
-| Map | Fast travel to every district and its landmarks, save a spot and return to it, waypoints with a route along the streets, street map and clock on or off |
-| Cars | **My vehicles** (register, buy, sell, have them brought to you), spawn any car, tuning and paint, drive the nearest one, car power, friends ride along, Triangle enters any car, crash damage, speedometer |
-| Fight | Fighting style, **one-button combo** and which combo it does, combo list, **combo practice**, **lock-on**, **advanced targeting**, reversing grabs, dodge, auto defence |
+| Map | Fast travel to every district and its landmarks, **pins of your own**, waypoints with a route along the streets, street map and clock on or off |
+| Cars | **My vehicles** (register, buy, sell, have them brought to you), spawn any car, tuning and paint, **races and drift scoring**, drive the nearest one, car power, friends ride along, Triangle enters any car, crash damage, speedometer |
+| Fight | Fighting style, **one-button combo** and which combo it does, combo list, **combo practice**, **your own style and combo**, **lock-on**, **advanced targeting**, reversing grabs, dodge, auto defence |
 | Crew | **Friends**, recruit students, orders, bribes, **courier job**, **fight club** |
-| Jimmy | **Level and perks**, **daily challenges**, **statistics**, weapons, unlocks and clothes, money multiplier |
-| World | How smart prefects, police and students are, dorm rooms open, time of day, weather |
+| Jimmy | **Level and perks**, **daily challenges**, **statistics**, weapons, unlocks and clothes, **replay missions**, money multiplier |
+| World | How smart prefects, police and students are, dorm rooms open, time of day, weather, **photo mode** |
 | Cheats | Unlimited health, never wanted, unlimited ammo, 1-hit KO, super jump, infinite sprint, refill health, clear trouble |
 | Settings | Colour of the menu, what is shown on the screen |
 
@@ -151,6 +151,19 @@ down, it moves on by itself.
 - **Speedometer** in km/h or mph, with the state of the vehicle.
 - **Collisions:** crashes hurt Jimmy (never fatally), and people hit by the car fall over. Sedans and the police SUV get a realistic weight, so bikes and small things no longer stop them.
 
+**Races and drifting** (Cars tab):
+- **Races:** choose a course, drive to its start, and the time runs from there. The map shows the way from gate to gate. Cars and bikes have records and medals of their own, and every medal pays once. There are no opponents.
+- **Drift points:** the more sideways and the faster, the more points. Keep it going for a higher factor (up to x5). Going straight for a moment banks the points, a crash loses them. The Drift setup under Tuning helps.
+- **Drift run:** as many points as you can in 60 seconds.
+
+**Your own style and combo** (Fight tab): choose what every tap, hold and stick move does, then pick "My style". A combo of your own has up to eight
+steps and works with every style; steps a style doesn't have are left out, and after a launcher the next three hits land in the air.
+
+**Replay missions** (Jimmy tab): the mission runs for real in the game you are playing, with the Jimmy you have now. Save first, in a slot you can go back to.
+
+**Photo mode** (World tab): sticks move and look, Triangle and X go up and down, L and R zoom, D-pad changes time and weather, Square hides the help,
+Circle leaves. PS button and START take the picture. The time and weather go back to normal afterwards.
+
 **Money multiplier:** money you earn (errands, missions, money you find) is multiplied. The menu's own
 "Give $" items and loading a save are not.
 
@@ -228,6 +241,8 @@ For the map, also put `bmnav.bin` and `bmmap.bin` in `out/`: `tools/build_nav.py
 - **Fighting styles:** a style is a list of action nodes in `menu/combat.lua` (`COMBAT.STYLES`, the same file as in the PC mod), played with `PedSetActionNode`
   when Square is let go next to a target. Its animation groups are loaded when it is chosen. The closet is found by the
   point `CM_Corona`, which the game loads with the dorm and each hideout.
+- **Races, drifting, own style:** `menu/race.lua` and `menu/maker.lua`, the same files as in the PC version. `menu/extra.lua` connects them, and holds
+  replay, pins and photo mode. The numbers the plugin keeps are listed at the top of `menu/more.lua` and `menu/extra.lua`.
 - **Script size:** each compiled script must stay under 100,000 bytes (`tools/build.py` checks), so there are six (the list is in that file); the game is reported to
   crash at the start with scripts over 112 KB.
 - **The game's Lua is cut down:** `string` has only `find` (a plain substring search) and `format` (numbers

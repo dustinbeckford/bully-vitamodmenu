@@ -6,13 +6,13 @@ ImportScript("BModStr.lua") -- data.lua and street.lua
 ImportScript("BModFgt.lua") -- combat.lua
 ImportScript("BModUi.lua") -- ui.lua, text.lua, lock.lua and fight.lua
 ImportScript("BModMor.lua") -- more.lua
-ImportScript("BModCar.lua") -- garage.lua
+ImportScript("BModCar.lua") -- garage.lua, race.lua, maker.lua and extra.lua
 local LANDMARKS, CLOTHES = BMDATA[1], BMDATA[2]
 local UP, DOWN, TRIANGLE = 2, 3, 9
 local OPEN_MS = 600
 local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
 	map = false, info = false, anim = true, drag = true, power = 1, fightM = true, flow = true, auto = "Off", hits = true,
-	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, style = 1, colour = "Gold"}
+	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, style = 1, colour = "Gold", drift = true}
 for k, v in pairs(STREET.DEFAULTS) do S[k] = v end
 BM.S = S
 local try, yes, is, down, send, notify, whole, hit = BM.try, BM.yes, BM.is, BM.down, BM.send, BM.notify, BM.whole, BM.hit
@@ -156,7 +156,7 @@ local function travel(name, area, x, y, z)
 		notify("Arrived: " .. name)
 	end
 end
-local saved
+BM.travel = travel
 
 -- ============================================================ cheats
 local C = {last = 0, ammoT = 0, koT = 0, hp = {}, ground = 0, z = nil, t = 0}
@@ -344,14 +344,7 @@ end
 local function weather(n, label) return {label, function() try(WeatherSet, n) notify(label) end} end
 
 local districts = {
-	{"Save this spot", function()
-		local x, y, z = PlayerGetPosXYZ()
-		saved = {AreaGetVisible(), x, y, z}
-		notify("Spot saved")
-	end},
-	{"Go to saved spot", function()
-		if saved then travel("Saved spot", saved[1], saved[2], saved[3], saved[4]) else notify("No spot saved yet") end
-	end},
+	{"Pin this spot", PINS.add}, link("My pins", "pins"),
 }
 for i, g in ipairs(LANDMARKS) do
 	table.insert(districts, i, link(g.title, "travel" .. i))
@@ -364,7 +357,7 @@ for i, g in ipairs(LANDMARKS) do
 end
 page("travel", "FAST TRAVEL", districts)
 local goals = {}
-local mapTop = {link("Fast travel", "travel"), link("Waypoint", "goals")}
+local mapTop = {link("Fast travel", "travel"), link("Waypoint", "goals"), link("My pins", "pins")}
 for _, e in ipairs({
 	{"Clear waypoint", function() setGoal() notify("Waypoint cleared") end, function() return N.name or "none" end},
 	toggle("Always show map", "map"), toggle("Clock and money", "info", function() N.t = 0 end),
@@ -801,18 +794,20 @@ BM.onGround, BM.normal, BM.GRAB = onGround, normal, GRAB
 FIGHT.start(S)
 
 -- ============================================================ people, crew, speedometer, tuning: see street.lua
+function BM.sit()
+	local veh = driving()
+	return veh, veh and isCar(veh)
+end
 STREET.start({S = S, notify = notify, me = function() return me end, lesson = FIGHT.lesson,
 	cross = function() return not UI.open and down(7) end,
 	free = function() return not is(MissionActive) and not job and not BM.busy end,
 	hold = function() return not UI.open and down(UP) end,
 	rode = SOCIAL.rode, painted = GARAGE.painted, bribed = function() LIFE.count("bribes") end,
-	sit = function()
-		local veh = driving()
-		return veh, veh and isCar(veh)
-	end,
+	sit = BM.sit,
 	tune = function(row, a, b, c, d, e) send("H " .. row .. " " .. a .. " " .. b .. " " .. c .. " " .. d .. " " .. e) end})
 local function street(now)
 	STREET.update(now)
+	RACE.update(now, UI.open or BM.busy ~= nil)
 	local v, unit, hp = STREET.speedo()
 	if v and not UI.open and (v ~= T.shown or now > (T.shownT or 0)) then
 		T.shown, T.shownT = v, now + 400
@@ -860,7 +855,7 @@ for _, c in ipairs(CARS) do
 	table.insert(spawn, {x[1], function() spawnCar(x) end})
 end
 page("spawn", "SPAWN A VEHICLE", spawn)
-page("cars", "CARS", {link("My vehicles", "garage"), link("Spawn a vehicle", "spawn"), link("Tuning and paint", "tuning"),
+page("cars", "CARS", {link("My vehicles", "garage"), link("Spawn a vehicle", "spawn"), link("Tuning and paint", "tuning"), link("Races and drifting", "races"),
 	{"Drive nearest vehicle", driveNearest}, {"Unstick car", unstick}, {"Get out", function() if yes(PlayerIsInAnyVehicle) then job = leaveCar end end},
 	pick("Car power", "power", {1, 1.5, 2, 3}, true, function() T.powerT = 0 end),
 	toggle("Friends ride along", "st_ride"), toggle("Triangle takes any car", "tri"),
@@ -900,7 +895,7 @@ page("unlock", "UNLOCKS AND CLOTHES", {
 	end},
 })
 page("jimmy", "JIMMY", {
-	link("Perks", "perks"), link("Daily challenges", "challenges"), link("Statistics", "stats"), link("Weapons", "weapons"), link("Unlocks and clothes", "unlock"),
+	link("Perks", "perks"), link("Daily challenges", "challenges"), link("Statistics", "stats"), link("Weapons", "weapons"), link("Unlocks and clothes", "unlock"), link("Replay missions", "replay"),
 	pick("Money multiplier", "money", {1, 2, 3, 5, 10}, true),
 }, LIFE.side)
 page("world", "WORLD", {
@@ -918,6 +913,7 @@ page("world", "WORLD", {
 	weather(0, "Weather 1"), weather(1, "Weather 2"), weather(2, "Weather 3"), weather(3, "Weather 4"),
 	weather(4, "Weather 5"), weather(5, "Weather 6"),
 	{"Normal weather", function() try(WeatherRelease) notify("Normal weather") end},
+	{"Photo mode", PHOTO.start},
 })
 
 page("map", "MAP", mapTop)
@@ -942,6 +938,7 @@ UI.keep(51, "st_smart", STREET.SMART)
 UI.keep(52, "st_speedo", STREET.UNITS)
 UI.keep(53, "st_guard", STREET.GUARDS)
 UI.keep(56, "lk_mode", LOCK.MODES)
+UI.keep(34, "drift")
 UI.keep(54, "colour", {"Gold", "Blue", "Green", "Red", "Purple", "White"})
 -- the name of a combo is kept as its number in the list of the style; "Best" is the first
 local function comboAt(put)
@@ -951,6 +948,7 @@ local function comboAt(put)
 	return i and list[i] or "Best"
 end
 function UI.onLoad()
+	MAKER.load()
 	local n = table.getn(COMBAT.STYLES)
 	S.style = math.max(1, math.min(n, whole(S.style)))
 	FIGHT.choose(S.style)
@@ -971,6 +969,7 @@ end
 local downSince
 local H = {walk = 0}
 local function notReady()
+	PHOTO.stop()
 	UI.close()
 	endJump()
 	FIGHT.release()
@@ -992,6 +991,7 @@ local function frame(now)
 	local ok, id = pcall(PlayerGetPedIndex)
 	if ok and id then me, BM.me = id, id end
 	if not ready() then notReady() return end
+	if PHOTO.on() then PHOTO.update(now) return end
 	if not H.hello then greet() end
 	keepAll(now)
 	everyFrame(now)

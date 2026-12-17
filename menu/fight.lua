@@ -254,6 +254,7 @@ function FIGHT.pages()
 		{"Which combo", function() pickCombo(1) end, function() return S.combo end, adj = pickCombo},
 		UI.link("Combo list", "guide"),
 		{"Combo practice", function() TRAIN.start(0) end, to = true},
+		UI.link("Make your own style", "maker"), UI.link("Make your own combo", "mycombo"),
 		UI.toggle("Lock-on", "lk_on"), UI.pick("Lock-on button", "lk_mode", LOCK.MODES), UI.toggle("Dash attacks", "lk_dash"), UI.toggle("Advanced targeting", "advanced"), UI.toggle("Combo system", "flow"),
 		UI.toggle("Reverse grabs of adults", "st_reverse"), UI.toggle("X to dodge", "st_dodge"), UI.pick("Auto defence", "st_guard", STREET.GUARDS),
 		UI.toggle("Styles in missions too", "fightM"), UI.toggle("Hit counter", "hits"), UI.toggle("Always show the buttons", "hints"),

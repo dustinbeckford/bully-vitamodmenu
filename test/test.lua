@@ -8,7 +8,7 @@ ImportScript = function(f) -- the same parts as in tools/build.py
  if f == 'BModFgt.lua' then part('combat', readAll('menu/combat.lua'))
  elseif f == 'BModStr.lua' then part('street', readAll('menu/data.lua') .. 'BMDATA = {LANDMARKS, CLOTHES}\n' .. readAll('menu/street.lua'))
  elseif f == 'BModUi.lua' then for _, n in ipairs({'ui', 'text', 'lock', 'fight'}) do part(n, readAll('menu/' .. n .. '.lua')) end
- elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) elseif f == 'BModCar.lua' then part('garage', readAll('menu/garage.lua')) else error(f) end end
+ elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'race', 'maker', 'extra'}) do part(n, readAll('menu/' .. n .. '.lua')) end else error(f) end end
 T=0 PAD={} LOG={} W={area=0,x=270,y=-110,z=6.4,hp=100,pp=200,mission=false,car=false,wep=-1,owned={},cl={},ctl=1,h=10}
 local function L(s) table.insert(LOG,T..' '..s) end
 GetTimer=function() return T end
@@ -215,7 +215,7 @@ do local SQ=6 local drawn,oldTarget,oldMe,oldPos2=PedIsPlaying,PedGetTargetPed,P
  -- every style can be chosen and all of its moves come out; the last entry gives Jimmy his own punches back
  local NS=table.getn(COMBAT.STYLES) for s=2,NS do style(s)
   reset() for i=1,4 do square(60) run(1000) end square(700) run(1200)
-  if s<NS then assert(table.getn(nodes)==5,'style '..s..': '..table.getn(nodes)) if s==2 then got('/Global/BoxingPlayer/EvadeBank/')
+  if COMBAT.STYLES[s].light then assert(table.getn(nodes)==5,'style '..s..': '..table.getn(nodes)) if s==2 then got('/Global/BoxingPlayer/EvadeBank/')
     -- locked on he stands further away: he steps in, and the combo goes on
     local home=W.x COP.x=W.x+2.4 reset() for i=1,3 do square(60) run(500) end assert(table.getn(nodes)==3,'locked on: '..table.getn(nodes)) got('LeftCharge') got('RightCharge',2) got('Right2',3) assert(COP.x-W.x<1.3 and COP.x-W.x>1,'steps in: '..(COP.x-W.x))
     -- the game's own punch pushes the move aside once: it comes out all the same
@@ -343,6 +343,64 @@ do local kept PedLockTarget=function(a,b,c) kept=b end TARGET=-1 FIGHTING=true C
   local oldS=PedSetActionNode PedSetActionNode=function() end COP.x=W.x+1 tapL() for _,b in ipairs({6,9}) do for wait=33,500,66 do gone=false run(700) PAD[b]=true run(60) PAD[b]=nil run(wait) gone=true run(700) end end gone=false run(600) assert(asked>0)
   LOCK.release() PedIsPlaying,PedIsValid,PedSetActionNode=oldP,oldV,oldS end
  PedGetTargetPed=oldT FIGHTING=false print('lock ok') end
+quiet() CARS_NEAR=nil
+-- replay, pins, races, drifting, photo mode, combo maker
+do local oldG,oldV,oldH=VehicleGetModelId,VehicleGetPosXYZ,PedGetHeading VehicleGetPosXYZ=function() return CAR.x,CAR.y,CAR.z end CARS_NEAR={50} VehicleGetModelId=function() return W.model or 295 end
+ local oldMoney,oldMult=W.money,BM.S.money BM.S.money=1 W.money=100000 local function note(s) for _,n in ipairs(NOTES) do if sfind(n.s,s,1,true) then return n.s end end end
+ -- replay: only finished missions, asks first, starts the right one
+ local started ForceStartMission=function(c) started=c W.mission=true end DONE['1_03'],DONE['5_B']=true,true
+ go('JIMMY','Replay missions') assert(val('Chapter 1')=='1 of 13' and val('Chapter 5')=='1 of 9' and val('Finale')=='0 of 3',SCREEN) at('Chapter 1') press(X) assert(sfind(SCREEN,'The Setup',1,true) and not sfind(SCREEN,'Save Algie',1,true),SCREEN)
+ press(X) assert(not started and note('Have you saved your game?')) press(X) run(900) assert(started=='1_03' and not UI.open) W.mission=false run(500) assert(LIFE.stat('replays')==1)
+ started=nil ForceStartMission=function() end go('JIMMY','Replay missions','Chapter 5') press(X) press(X) run(16000) assert(note('did not start'),'a mission that does not start says so')
+ ForceStartMission=nil go('JIMMY','Replay missions','Chapter 5') press(X) assert(note("can't do that")) shut()
+ for _,c in ipairs(REPLAY.CHAPTERS) do assert(math.mod(table.getn(c[2]),2)==0) for i=1,table.getn(c[2]),2 do assert(rfind(c[2][i],'^[1-6]_%w+$') and slen(c[2][i+1])>3) end end print('replay ok')
+ -- pins: kept by the plugin, travelled to, shown on the map, eight at the most
+ W.x,W.y,W.z,W.area=566,-100,6,0 go('MAP','My pins','Pin this spot') assert(note('Pinned: 1. Near Town Square')) run(3000) assert(KEPT[500]=='1' and KEPT[501]=='5660' and KEPT[502]=='-1000' and KEPT[504]=='0',tostring(KEPT[501]))
+ W.x,W.y,W.z,W.area=-500.5,310,31,14 press(X) press(O) press(X) assert(sfind(SCREEN,'2. Indoors',1,true),SCREEN) W.x,W.y,W.area=0,0,0 at('2. Indoors') press(X) assert(not sfind(SCREEN,'Show the way',1,true)) press(X) run(2500) assert(W.area==14 and math.abs(W.x+500.5)<.1) W.area=0
+ go('MAP','My pins','1. Near Town Square','Show the way') assert(BM.goalName()=='1. Near Town Square') press(X) at('Remove it') press(X) assert(sfind(SCREEN,'Removed',1,true)) shut() BM.goal()
+ go('MAP','My pins') for i=1,9 do press(X) end assert(note('Eight pins')) shut() run(6000) for i=1,8 do LIFE.set(495+5*i,0) end print('pins ok')
+ -- a race: to the start, through every gate, record, medal and prize; a second, slower one keeps the record
+ local by={} for _,g in ipairs(BMDATA[1]) do for _,l in ipairs(g.list) do by[l[1]]=l end end
+ for _,c in ipairs(RACE.COURSES) do for i,n in ipairs(c[2]) do assert(by[n],'no such place: '..n) if i>1 then local a,b=by[n],by[c[2][i-1]] assert((a[2]-b[2])^2+(a[3]-b[3])^2>1600,'gates too close: '..n) end end end
+ local course=RACE.COURSES[2] local function to(n) local l=by[n] CAR.x,CAR.y=l[2]+3,l[3] W.x,W.y=CAR.x,CAR.y end
+ local function drive(ms) for i,n in ipairs(course[2]) do assert(RACE.on(),'ended early') assert(BM.goalName()=='Race: '..n,tostring(BM.goalName())) if i>1 then run(ms) end to(n) run(200) end end
+ W.car=50 W.model=295 CAR.x,CAR.y=0,0 W.money=100000 go('CARS','Races and drifting',course[1]) assert(RACE.on() and not UI.open) local xp=LIFE.get(100,0)
+ drive(5000) assert(not RACE.on() and not BM.goalName()) local rec=LIFE.get(559+4,0) assert(rec>15000 and rec<16500,rec) assert(note('GOLD!') and W.money==100000+11500,W.money) assert(LIFE.stat('races')==1 and LIFE.get(100,0)>xp) assert(FIGHTS.I and sfind(FIGHTS.I.s,'3 / 3',1,true) or sfind(FIGHTS.I.s,'2 / 3',1,true),FIGHTS.I.s)
+ run(3000) CAR.x,CAR.y=0,0 go('CARS','Races and drifting') assert(sfind(val(course[1]),'car 0:15',1,true),val(course[1])) at(course[1]) press(X) drive(9000) assert(LIFE.get(563,0)==rec and W.money==111500,'no prize twice')
+ -- on a bike it is another record; out of the saddle for too long, a mission, giving up: all of them end it
+ W.model=273 CAR.x,CAR.y=0,0 go('CARS','Races and drifting',course[1]) drive(60000) assert(LIFE.get(562,0)>150000 and LIFE.get(563,0)==rec)
+ local function start() CAR.x,CAR.y=0,0 W.car=50 go('CARS','Races and drifting',course[1]) to(course[2][1]) run(300) assert(RACE.on()) end
+ start() W.car=false run(9000) assert(RACE.on()) run(5000) assert(not RACE.on() and note('You left your vehicle')) start() W.mission=true run(300) assert(not RACE.on() and not BM.goalName()) W.mission=false
+ start() go('CARS','Races and drifting','Give up the race') assert(not RACE.on()) start() go('CREW','Courier job') assert(note('Finish the race first')) shut() RACE.stop() start() W.area=14 run(300) assert(not RACE.on()) W.area=0
+ print('races ok')
+ -- drifting: sideways counts, straight on does not, a wall takes it all. H is where the car points
+ PedGetHeading=function() return H end local function move(ms,v,a) local e=T+ms while T<e do W.x,W.y=CAR.x,CAR.y local dt=34 CAR.x,CAR.y=CAR.x-math.sin(H+a)*v*dt/1000,CAR.y+math.cos(H+a)*v*dt/1000 run(30) end end
+ W.model=295 W.car=50 CAR.x,CAR.y=0,0 W.x,W.y=0,0 run(3000) FIGHTS.I=nil LIFE.set(140,0) local was=LIFE.stat('drift') assert(was==0) move(3000,15,0) assert(not FIGHTS.I,'straight on is no drift') move(2000,15,.7) assert(FIGHTS.I,"no drift shown v="..tostring(STREET.speed)) assert(sfind(FIGHTS.I.s,'Drift',1,true)) move(1600,15,0) local d=LIFE.stat('drift') assert(d>400 and d<900,'drift '..d..' before '..was)
+ move(2000,15,-.7) run(1) move(400,0,0) move(1500,15,0) assert(LIFE.stat('drift')==d and note('Crashed'),'a crash') FIGHTS.I=nil move(1500,10,math.pi) assert(not FIGHTS.I,'backwards is no drift')
+ W.model=273 FIGHTS.I=nil move(1500,15,.7) assert(not FIGHTS.I,'a bike does not drift') W.model=295 BM.S.drift=false move(1500,15,.7) assert(not FIGHTS.I,'switched off') BM.S.drift=true
+ move(2000,15,0) go('CARS','Races and drifting','Drift run') assert(RACE.on()) for i=1,14 do move(3000,15,.7) move(1400,15,0) end assert(not RACE.on()) assert(LIFE.get(599,0)>3000,LIFE.get(599,0)) print('drift ok',LIFE.get(599,0)) W.car=false
+ PedGetHeading=oldH
+ -- photo mode: the camera moves, the clock comes back, a blow ends it
+ local cam,fov,back CameraSetXYZ=function(x,y,z,a,b,c) assert(c) cam={x,y,z,a,b,c} end CameraSetFOV=function(f) fov=f end CameraReturnToPlayer=function() back=true end
+ local oldS=GetStickValue local stk={} GetStickValue=function(b,p) return stk[b] or oldS(b,p) end
+ W.x,W.y,W.z,W.h,W.hp=270,-110,6.4,10,200 go('WORLD','Photo mode') run(300) assert(PHOTO.on() and cam and W.ctl==0 and not UI.open) assert(math.abs(cam[1]-270)<.01 and math.abs(cam[2]+107)<.01 and cam[5]<cam[2],'in front of him, looking back')
+ local y0=cam[2] stk[17]=1 run(500) stk[17]=nil assert(cam[2]<y0-1,'forwards') local x0=cam[1] stk[16]=-1 run(500) stk[16]=nil assert(math.abs(cam[1]-x0)>1) stk[17]=-1 run(20000) stk[17]=nil assert((cam[1]-270)^2+(cam[2]+110)^2<=401,'stays near him')
+ PAD[12]=true run(5000) PAD[12]=nil assert(fov==20) press(U) assert(W.h==11) press(R) FIGHTS.I=nil run(400) assert(FIGHTS.I) press(6) FIGHTS.I=nil run(600) assert(not FIGHTS.I,'a clean picture') PAD[D]=true run(1500) PAD[D]=nil assert(not UI.open)
+ press(O) assert(not PHOTO.on() and back and W.ctl==1 and W.h==10,'all as before '..W.h) go('WORLD','Photo mode') run(200) W.hp=150 run(100) assert(not PHOTO.on() and W.ctl==1,'hurt') W.hp=200
+ go('WORLD','Photo mode') run(200) local ld=AreaIsLoading AreaIsLoading=function() return true end run(100) assert(not PHOTO.on()) AreaIsLoading=ld run(100) CameraSetXYZ=nil go('WORLD','Photo mode') assert(note("can't do that") and not PHOTO.on()) shut() GetStickValue=oldS print('photo ok')
+ -- the combo maker: changes are kept, come back, and are what Jimmy does
+ local mine,at_=COMBAT.find('My style') assert(at_==table.getn(COMBAT.STYLES)) go('FIGHT','Make your own style') assert(val('1st hit')=='Left jab') at('1st hit') press(LF) assert(val('1st hit')=='Windmill','no fireball for a tap: '..val('1st hit')) press(R) press(R) assert(val('1st hit')=='Right jab') assert(mine.light[1][2]==COMBAT.MOVES[2][2][2])
+ at('Flick, then tap') for i=1,7 do press(LF) end assert(val('Flick, then tap')=='Fireball',val('Flick, then tap')) assert(mine.special.wind.shot and mine.special.wind.act=='fall') at('Back + tap') press(R) press(R) assert(mine.special.sweep.name=='Axe handle 2' or mine.special.sweep.name=='Axe handle',mine.special.sweep.name)
+ local names={} for _,n in ipairs(COMBAT.picks(mine)) do assert(not names[n],'twice in the list: '..n) names[n]=true end
+ at('Fight with My style') press(X) shut() run(3000) assert(FIGHT.style()==mine and KEPT[600]=='2' and KEPT[20]==tostring(at_*100),tostring(KEPT[20]))
+ go('FIGHT','Make your own combo') local function set(i,what) at('Step '..i) for k=1,20 do if val('Step '..i)==what then return end press(R) end error('no '..what) end
+ set(1,'1st hit') set(2,'Launcher') set(3,'Heavy move') set(4,'2nd hit') set(5,'3rd hit') set(6,'Stunner') local own=COMBAT.own(mine) assert(table.concat(own,' ')=='My combo L1 launcher air1 air2 air3 stunner',table.concat(own,' '))
+ at('Make it my one-button combo') press(X) shut() run(3000) assert(BM.S.combo=='My combo' and BM.S.auto=='One press') assert(KEPT[610]=='2' and KEPT[611]=='6')
+ for _,st in ipairs(COMBAT.STYLES) do local l=COMBAT.list(st) if st.light then assert(l[table.getn(l)][1]=='My combo') for _,c in ipairs(l) do COMBAT.explain(st,c) for i=2,table.getn(c) do COMBAT.how(st,c[i]) end end else assert(not l[1]) end end
+ -- another start of the game: the same style, the same combo
+ COMBAT.custom({1,2,5,6,7,11,9,8,10,3}) COMBAT.mine=nil UI.loaded=false BM.S.combo='Best' run(3000) assert(mine.special.wind.shot and COMBAT.own(mine) and BM.S.combo=='My combo' and FIGHT.style()==mine,'comes back: '..BM.S.combo)
+ go('FIGHT','Make your own combo','Clear') assert(not COMBAT.own(mine)) shut() go('FIGHT','Make your own style','Start over') assert(mine.special.wind.act=='launch') shut() BM.S.auto='Off' BM.S.combo='Best' FIGHT.choose(1) run(3000) print('maker ok')
+ VehicleGetModelId,VehicleGetPosXYZ=oldG,oldV W.money,BM.S.money=oldMoney,oldMult W.model=nil CAR.x,CAR.y=W.x+3,W.y end
 quiet() CARS_NEAR=nil
 -- every page, every entry runs
 shut() math.randomseed(5) open() for i=1,9000 do if not UI.open and not BM.busy then for k=1,9 do if UI.open then break end open() end end press(math.random(0,9)>7 and O or ({U,D,LF,R,X,X,D,12,10})[math.random(1,9)]) if math.random(1,40)==1 then W.z=W.z+1 end end

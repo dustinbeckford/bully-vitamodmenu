@@ -132,6 +132,37 @@ for name, mv in pairs(SIGNATURE) do
 		tomb = m("knee", "launch", 6, "Rising knee"), splits = m("thrust", "fall", 9, "Front kick"), sweep = m("low", "trip", 5, "Low kick")}
 end
 COMBAT.find_ = nil
+-- My style: put together by the player (maker.lua) from these moves. {name, move, act and hurt for everything but plain taps}
+local function pickable(name, mv, act, hurt, shot) return {name, mv, act = act, hurt = hurt, shot = shot} end
+COMBAT.MOVES = {pickable("Left jab", ANIM.left, "crumple", 4), pickable("Right jab", ANIM.right, "crumple", 4), pickable("Roundhouse kick", ANIM.kick, "fall", 9),
+	pickable("Hook", ANIM.hook, "fall", 8), pickable("Cross", ANIM.cross, "fall", 8), pickable("Big right", ANIM.straight, "crumple", 9), pickable("Uppercut", ANIM.upper, "launch", 9),
+	pickable("Rising knee", ANIM.knee, "launch", 7), pickable("Low kick", ANIM.low, "trip", 6), pickable("Front kick", ANIM.thrust, "fall", 9),
+	pickable("Axe handle", SIGNATURE["Brawler"], "fall", 10), pickable("Hammer", SIGNATURE["Bully (Russell)"], "crumple", 9), pickable("Tackle", SIGNATURE["Jock"], "fall", 10),
+	pickable("Dirty knee", SIGNATURE["Gary"], "crumple", 9), pickable("Overhand", {"BOSS_Russell", "Short/Strikes/LightAttacks/OverHand", 510, nil, 230}, "fall", 7),
+	pickable("Windmill", {"B_Striker_A", "Short/Strikes/LightAttacks/WindMill_R", 500, nil, 230}, "fall", 7), pickable("Fireball", ANIM.straight, "fall", 7, SPARK)}
+-- at the end of the list: the Vita keeps the style as its number
+local MINE = {name = "My style", groups = {"Boxing", "P_Striker", "Nemesis", "G_Striker", "Russell", "B_Striker"}, reach = 1.2, ground = m("punch")}
+table.insert(COMBAT.STYLES, MINE)
+function COMBAT.custom(ids) -- ten numbers in COMBAT.MOVES: three taps, hold, wind, demon, sweep, tomb, splits, tornado
+	local used = {}
+	local function full(n, unique)
+		local c = COMBAT.MOVES[ids[n]]
+		local a, name = c[2], c[1]
+		if unique then -- combos are chosen by their name
+			while used[name] do name = name .. " 2" end
+			used[name] = true
+		end
+		return {a[1], a[2], a[3], a[4], a[5], act = c.act, hurt = c.hurt, name = name, shot = c.shot, fx = c.shot and BLAST}
+	end
+	local function tap(n) local a = COMBAT.MOVES[ids[n]][2] return {a[1], a[2], a[3], a[4], a[5]} end
+	MINE.light, MINE.heavy = {tap(1), tap(2), tap(3)}, full(4)
+	local last = full(4)
+	last.act, last.hurt, last.shot = "fall", 7, nil
+	MINE.special = {wind = full(5, true), demon = full(6, true), sweep = full(7, true), tomb = full(8, true), splits = full(9, true), tornado = full(10, true),
+		air = {m("left", "launch", 2), m("right", "launch", 2), last}}
+	MINE.flow = nil
+end
+COMBAT.custom({1, 2, 5, 6, 7, 11, 9, 8, 10, 3})
 COMBAT.GROUPS = {"Boxing", "P_Striker", "Nemesis", "G_Striker"} -- the animations all of that needs
 -- the jump. Two nodes on the way to the running jump have names nobody knows; these two spellings have the same checksum.
 local LEAP, LEAPING = {"/Global/Player/JumpActions/Jump/JAV0NYA9/JB5I72OD/CompressLeft", "Act/Player.act"}, "/Global/Player/JumpActions"
@@ -831,7 +862,25 @@ function COMBAT.how(st, id) -- what to press, what it is called
 	if sp and sp[id] then name = sp[id].name end
 	return h[1], name
 end
-function COMBAT.list(st) -- {name, hit, hit, ...}
+-- My combo: the steps in COMBAT.mine, as far as this style has them. After a launch the next three blows land in the air.
+function COMBAT.own(st)
+	if not st or not st.light or not COMBAT.mine then return nil end
+	local out, sp, air = {"My combo"}, specials(st), nil
+	for _, id in ipairs(COMBAT.mine) do
+		local mv = sp and sp[id]
+		if air and air < 3 then
+			air = air + 1
+			table.insert(out, "air" .. air)
+		elseif KEYS[id] or mv then
+			table.insert(out, id)
+			air = nil
+			if id == "launcher" or mv and mv.act == "launch" or id == "heavy" and st.heavy.act == "launch" then air = 0 end
+			if mv and mv.follow then table.insert(out, mv.follow) end
+		end
+	end
+	if out[2] then return out end
+end
+local function combos(st)
 	local out = {}
 	if not st or not st.light then return out end
 	for _, t in ipairs(BASIC) do table.insert(out, t) end
@@ -849,7 +898,13 @@ function COMBAT.list(st) -- {name, hit, hit, ...}
 	if sp.electric and sp.electric.act == "launch" then table.insert(out, {"Master class", "L1", "L2", "electric", "air1", "air2", "air3"}) end
 	return out
 end
-local PLAIN = {["Jump-in combo"] = "The jump-in stuns them: land and keep going.", ["Jump kick"] = "Knocks them down.", ["Basic combo"] = "Safe and quick.", Launcher = DOES.launch, ["Air combo"] = "The last hit sends them away.", Finisher = "Knocks them away. Stronger the longer the combo is.",
+function COMBAT.list(st) -- {name, hit, hit, ...}; My combo is the last, so that the others keep their numbers
+	local out = combos(st)
+	local own = COMBAT.own(st)
+	if own then table.insert(out, own) end
+	return out
+end
+local PLAIN = {["My combo"] = "Your own.", ["Jump-in combo"] = "The jump-in stuns them: land and keep going.", ["Jump kick"] = "Knocks them down.", ["Basic combo"] = "Safe and quick.", Launcher = DOES.launch, ["Air combo"] = "The last hit sends them away.", Finisher = "Knocks them away. Stronger the longer the combo is.",
 	Stunner = DOES.crumple, ["The long one"] = "A stunner, and everything again.", ["Master class"] = "Two quick hits, then the electric."}
 function COMBAT.explain(st, t) -- all the presses in one line, and what it does; the same again in one or two short lines
 	local line, last, n = "", nil, 0
