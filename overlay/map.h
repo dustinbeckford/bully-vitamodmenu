@@ -14,8 +14,11 @@ static int nav_ok;
 
 #define ART_FILE  "ux0:data/Bully/bmmap.bin"   // the game's own town map, made by build_map.py or the installer
 #define ART_BLOCK 0x70000                      // 448 KB: too much for the plugin itself, so it is asked for at run time
+#define BOX_BLOCK 0x20000                      // after it: the finished map box (see draw_map)
 typedef struct { uint32_t magic; int32_t w, h, x0, y0, unit; uint32_t pal[16]; uint8_t px[]; } Art;   // two pixels a byte
 static const Art *art;                         // 0: no picture, the streets are drawn as lines instead
+static uint32_t *box;                          // 0: no memory for it, the map is drawn straight onto the screen
+static volatile int news = 1;                  // something on the map changed since it was drawn
 
 static int art_check(const Art *a, int bytes) {
 	const int head = 88;
@@ -68,7 +71,9 @@ static int16_t prev[MAXN];
 static uint8_t done[MAXN];
 static int adj_ready;
 static int16_t route[MAXR];
-static volatile int nroute;
+static volatile int nroute, passed;                      // nodes in the route, and how many lie behind Jimmy
+static int16_t heap[MAXN], place[MAXN];                  // open nodes, cheapest first; where each node is in there
+static int nheap;
 static int rgx, rgy, rage;
 
 static int nearest(int x, int y) {
@@ -81,8 +86,27 @@ static int nearest(int x, int y) {
 	return best;
 }
 
+static void heap_set(int i, int node) { heap[i] = (int16_t)node; place[node] = (int16_t)i; }
+static void heap_up(int node) {                          // new in the heap (place -1), or cheaper than before
+	int i = place[node] < 0 ? nheap++ : place[node];
+	while (i && cost[heap[(i - 1) / 2]] > cost[node]) { heap_set(i, heap[(i - 1) / 2]); i = (i - 1) / 2; }
+	heap_set(i, node);
+}
+static int heap_pop(void) {
+	int top = heap[0], node = heap[--nheap], i = 0;
+	for (;;) {
+		int k = 2 * i + 1;
+		if (k >= nheap) break;
+		if (k + 1 < nheap && cost[heap[k + 1]] < cost[heap[k]]) k++;
+		if (cost[heap[k]] >= cost[node]) break;
+		heap_set(i, heap[k]); i = k;
+	}
+	if (nheap) heap_set(i, node);
+	return top;
+}
+
 static void find_route(void) {
-	nroute = 0;
+	nroute = 0; passed = 0; news = 1;
 	rgx = M.gx; rgy = M.gy; rage = 0;
 	if (!nav_ok) return;
 	if (!adj_ready) {
@@ -96,18 +120,17 @@ static void find_route(void) {
 	// searched from the goal, so that following prev[] from the player gives the route in order
 	int from = nearest(M.gx, M.gy), to = nearest(M.x, M.y);
 	if (from < 0 || to < 0) return;
-	for (uint32_t i = 0; i < nav.nn; i++) { cost[i] = 0x7fffffff; prev[i] = -1; done[i] = 0; }
-	cost[from] = 0;
-	for (;;) {
-		int c = -1;
-		for (uint32_t i = 0; i < nav.nn; i++) if (!done[i] && cost[i] != 0x7fffffff && (c < 0 || cost[i] < cost[c])) c = (int)i;
-		if (c < 0 || c == to) break;
+	for (uint32_t i = 0; i < nav.nn; i++) { cost[i] = 0x7fffffff; prev[i] = -1; done[i] = 0; place[i] = -1; }
+	cost[from] = 0; nheap = 0; heap_up(from);
+	while (nheap) {
+		int c = heap_pop();
+		if (c == to) break;
 		done[c] = 1;
 		for (int k = adj_first[c]; k >= 0; k = adj_next[k]) {
 			const Edge *e = &nav.e[k >> 1];
 			int o = (k & 1) ? e->a : e->b;
 			int w = e->kind == 2 ? e->len * 2 : e->len;   // joins may cross a kerb or hedge: prefer real paths
-			if (cost[c] + w < cost[o]) { cost[o] = cost[c] + w; prev[o] = (int16_t)c; }
+			if (!done[o] && cost[c] + w < cost[o]) { cost[o] = cost[c] + w; prev[o] = (int16_t)c; heap_up(o); }
 		}
 	}
 	if (cost[to] == 0x7fffffff) return;
@@ -116,18 +139,20 @@ static void find_route(void) {
 	nroute = n;
 }
 
-// called with every position update (script thread): a new goal or leaving the route asks for a new one
+// called with every position update (about 15 a second): only a new goal or leaving the route asks for a new one
 static void route_update(void) {
 	if (!M.goal) { nroute = 0; return; }
 	rage++;
-	if (dist(rgx, rgy, M.gx, M.gy) > 50 || (!nroute && rage > 90)) { find_route(); return; }
-	if (rage < 60 || !nroute) return;
+	if (dist(rgx, rgy, M.gx, M.gy) > 50 || (!nroute && rage > 75)) { find_route(); return; }
+	if (rage < 8 || !nroute) return;
+	rage = 0;
 	int bd = 0x7fffffff, bi = 0, n = nroute;
 	for (int i = 0; i < n; i++) {
 		int d = dist(M.x, M.y, nav.n[route[i]].x, nav.n[route[i]].y);
 		if (d < bd) { bd = d; bi = i; }
 	}
-	if (bd > 350 || bi > 2) find_route();
+	if (bd > 350) find_route();
+	else if (bi != passed) { passed = bi; news = 1; }
 }
 
 // ---------------------------------------------------------------- drawing
@@ -180,12 +205,11 @@ static void draw_art(int size) {
 	}
 }
 
-static void draw_map(void) {
-	int size = 84 * sc;
+static void draw_box(int x, int y, int size) {             // x, y: top left corner, inside the frame
 	mhalf = size / 2;
-	bx0 = 16 * sc; by1 = fbh - 24 * sc; by0 = by1 - size; bx1 = bx0 + size;
+	bx0 = x; by0 = y; bx1 = x + size; by1 = y + size;
 	mcx = bx0 + mhalf; mcy = by0 + mhalf;
-	if ((nav_ok || art) && M.range > 0) {
+	{
 		fill(bx0 - sc, by0 - sc, size + 2 * sc, size + 2 * sc, 0xFF706050u);
 		if (art) draw_art(size); else fill(bx0, by0, size, size, 0xFF2A2018u);
 		int lim = M.range * 10 * 3 / 2;
@@ -204,7 +228,7 @@ static void draw_map(void) {
 		for (int pass = art ? 0 : 1; M.goal && n && pass < 2; pass++) {   // on the picture: a dark edge first
 			int x0 = mcx, y0 = mcy, x1, y1, w = pass ? 2 * sc : 4 * sc;
 			uint32_t c = !pass ? 0xFF101060u : art ? 0xFF3040FFu : 0xFF28C8FFu;
-			for (int i = n > 1 ? 1 : 0; i < n; i++) {        // the first node is usually just behind Jimmy
+			for (int i = passed + 1 < n ? passed + 1 : n - 1; i < n; i++) {   // the nearest node is usually just behind Jimmy
 				project(nav.n[route[i]].x, nav.n[route[i]].y, &x1, &y1);
 				line(x0, y0, x1, y1, w, c);
 				x0 = x1; y0 = y1;
@@ -233,7 +257,35 @@ static void draw_map(void) {
 			fill(mcx - w / 2, mcy - 3 * sc + i, w, 1, WHITE);
 		}
 	}
-	int tx = bx0, ty = fbh - 18 * sc;
+}
+
+// The screen is slow memory. The map is drawn in normal memory, only when something moved and at most every second
+// frame, and the finished picture is copied to the screen each frame.
+static void draw_map(void) {
+	static int last, had;
+	int size = 84 * sc, x0 = 16 * sc, y0 = fbh - 24 * sc - size;
+	if ((nav_ok || art) && M.range > 0 && x0 + size + sc <= fbw && y0 >= sc) {
+		if (!box) draw_box(x0, y0, size);
+		else {
+			const int w = size + 2 * sc;
+			last++;
+			if (had != w || (news && last >= 2)) {
+				uint32_t *f = fb; int a = fbw, b = fbh, c = pitch;
+				news = 0; last = 0; had = w;
+				fb = box; fbw = fbh = pitch = w;
+				draw_box(sc, sc, size);
+				fb = f; fbw = a; fbh = b; pitch = c;
+			}
+			for (int j = 0; j < w; j++) {
+				const uint32_t *s = box + j * w;
+				uint32_t *d = fb + (y0 - sc + j) * pitch + x0 - sc;
+				int i = 0;
+				for (; i + 4 <= w; i += 4) vst1q_u32(d + i, vld1q_u32(s + i));
+				for (; i < w; i++) d[i] = s[i];
+			}
+		}
+	}
+	int tx = x0, ty = fbh - 18 * sc;
 	for (int k = 0; M.line[k]; k++) {
 		glyph(tx + sc, ty + sc, (unsigned char)M.line[k], 0xFF000000u);
 		glyph(tx, ty, (unsigned char)M.line[k], WHITE);

@@ -5,6 +5,8 @@
   or a hideout. Works in missions too. This replaces the optional Brawling Style build.
 - **Cars:** Jimmy brakes and switches the engine off before getting out. "Drive nearest vehicle" no longer puts him on top
   of a driver. New: car power (x1 to x3) and unstick car.
+- **Faster and simpler:** the menu, the route search and the map drawing cost much less time. The minimap now only shows with a
+  waypoint; map, clock and money can be switched on for good in the menu.
 - **Give all weapons** includes the skateboard and rubber band ball, and says what was really added.
 
 Tested against a mock of the game only, not yet on a real Vita. Please report problems.

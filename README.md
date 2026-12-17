@@ -14,7 +14,7 @@ the port never draws text that scripts print.
 | Page | Contents |
 |---|---|
 | Fast travel | Every district and its key landmarks; save a spot and return to it |
-| Map and waypoint | Minimap on/off, clock and money on/off, set a waypoint to any landmark: the route follows the streets |
+| Map and waypoint | Minimap (shows with a waypoint, or always on), clock and money on/off, set a waypoint to any landmark: the route follows the streets |
 | Weapons | Any weapon with ammo, or everything Jimmy can store at once (14 items; bats, sticks and the like can only be held, so pick those one by one) |
 | Vehicles | Spawn any car, drive the nearest one, **Triangle enters any car** (on/off), getting dragged out (on/off), car power (x1 to x3), unstick car |
 | Cheats | Unlimited health, never wanted, unlimited ammo, 1-hit KO, super jump, refill health, clear trouble |

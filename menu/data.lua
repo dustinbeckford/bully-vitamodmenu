@@ -82,7 +82,7 @@ local STYLES = {
 			{"BOSS_Darby", "LeftHook", 420}, {"BOSS_Darby", "LeftHook/FinishingCross", 700}},
 		heavy = {"BOSS_Darby", "Short/Strikes/HeavyAttacks/Hook2", 850}},
 	{name = "Greaser (Johnny)", groups = {"G_Johnny", "G_Striker", "F_Greas"},
-		light = {{"G_Johnny", "Combo1", 380}, {"G_Johnny", "Combo1/RightHook/LeftHook", 420},
+		light = {{"G_Johnny", "Combo1/RightHook", 380}, {"G_Johnny", "Combo1/RightHook/LeftHook", 420},
 			{"G_Johnny", "Combo1/RightHook/LeftHook/RightStomach", 700}},
 		heavy = {"G_Johnny", "Short/Strikes/HeavyKick/HeavyKick", 950}, ground = {"G_Striker_A", "GroundAttack/GroundPunch", 800}},
 	{name = "Bully (Russell)", groups = {"Russell", "B_Striker", "F_BULLY"},

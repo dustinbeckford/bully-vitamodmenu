@@ -9,6 +9,7 @@
 #include <psp2/io/fcntl.h>
 #include <taihen.h>
 #include <stdint.h>
+#include <arm_neon.h>
 #include "font8x8_basic.h"
 
 #define BASE        0x98000000u
@@ -219,6 +220,7 @@ static void bridge(const char *s, int game_thread) {
 		return;
 	}
 	if (op == 'L') {
+		news = 1;
 		if (!*p) { M.nl = 0; return; }
 		while (M.nl < MAXL) {
 			int x = num(&p); if (!p) break;
@@ -229,12 +231,13 @@ static void bridge(const char *s, int game_thread) {
 	}
 	while (n < 5) { int v = num(&p); if (!p) break; a[n++] = v; }
 	if (op == 'P' && n == 5 && a[4] >= 0 && a[4] < 2000) {
+		if (M.x != a[0] || M.y != a[1] || M.s != a[2] || M.c != a[3] || M.range != a[4]) news = 1;
 		M.x = a[0]; M.y = a[1]; M.s = a[2]; M.c = a[3]; M.range = a[4];
 		M.alive = 45;
 		route_update();
 		if (game_thread) move_doors();
 	} else if (op == 'G') {
-		M.goal = n == 2;
+		M.goal = n == 2; news = 1;
 		if (n == 2) { M.gx = a[0]; M.gy = a[1]; }
 	} else if (op == 'D' && n == 3 && game_thread) {
 		swing_door(a[0], a[1], a[2] < 0 ? 0 : a[2] > 100 ? 100 : a[2]);
@@ -275,17 +278,18 @@ static void load_nav(void) {
 }
 
 static void load_art(void) {
+	void *m = 0;
+	SceUID b = sceKernelAllocMemBlock("bm_map", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW, ART_BLOCK + BOX_BLOCK, 0);
+	if (b < 0 || sceKernelGetMemBlockBase(b, &m) < 0 || !m) return;
+	box = (uint32_t *)((char *)m + ART_BLOCK);
 	SceUID f = sceIoOpen(ART_FILE, SCE_O_RDONLY, 0);
 	if (f < 0) return;
-	SceUID b = sceKernelAllocMemBlock("bm_map", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW, ART_BLOCK, 0);
-	void *m = 0;
-	if (b >= 0 && sceKernelGetMemBlockBase(b, &m) >= 0 && m) {
+	{
 		int got = 0, r;
 		while (got < ART_BLOCK && (r = sceIoRead(f, (char *)m + got, ART_BLOCK - got)) > 0) got += r;
 		if (art_check((const Art *)m, got)) art = (const Art *)m;
 	}
 	sceIoClose(f);
-	if (!art && b >= 0) sceKernelFreeMemBlock(b);
 }
 
 // copies every live "BM:" slot into text[], joined with '|'

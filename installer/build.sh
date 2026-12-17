@@ -9,7 +9,7 @@ arm-vita-eabi-gcc -O2 -std=gnu17 -Wall -Wno-attribute-alias -fno-builtin-printf 
   -lSceSysmem_stub -lSceLibKernel_stub -lSceKernelThreadMgr_stub -lSceProcessmgr_stub
 vita-elf-create build/installer.elf build/installer.velf
 vita-make-fself -c build/installer.velf build/eboot.bin
-vita-mksfoex -s TITLE_ID=BMMI00001 -s APP_VER=01.10 "Bully Mod Menu" build/param.sfo
+vita-mksfoex -s TITLE_ID=BMMI00001 -s APP_VER=01.20 "Bully Mod Menu" build/param.sfo
 vita-pack-vpk -s build/param.sfo -b build/eboot.bin \
   -a sce_sys/icon0.png=sce_sys/icon0.png \
   -a ../release/bmoverlay.suprx=bmoverlay.suprx -a build/boot.lur=boot.lur -a build/BModMenu.lur=BModMenu.lur \
