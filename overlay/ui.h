@@ -288,7 +288,7 @@ static void add_card(const char *s) {                               // N kind|he
 }
 static void draw_cards(int menu) {
 	uint32_t now = rd(TIMER);
-	int y = menu ? 290 : bars.alive > 0 ? 24 + 34 * (bars.n > 1 ? bars.n - 1 : 1) : 60, w = 340, x = menu ? RX + RW - w : 936 - w;
+	int y = menu ? 290 : bars.alive > 0 ? 24 + 34 * (bars.n > 1 ? bars.n - 1 : 1) : 76, w = 340, x = menu ? RX + RW - w : 936 - w;
 	for (int i = 0; i < CARDS; i++) {
 		if (!card[i].ends || card[i].ends < now || card[i].t > now) continue;
 		uint32_t c = card[i].kind == 2 ? RED : card[i].kind == 3 ? RGB(90, 200, 250) : accent;

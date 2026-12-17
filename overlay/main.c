@@ -190,6 +190,7 @@ static void fill(int x, int y, int w, int h, uint32_t c) {
 
 #include "ui.h"
 #include "map.h"
+#include "hud.h"
 
 static void draw_speedo(void) {                                   // bottom right: speed, unit, state of the vehicle
 	char v[8];
@@ -213,6 +214,7 @@ static void draw_speedo(void) {                                   // bottom righ
 //   O vehicle             open or close the door (or bonnet, or boot) Jimmy is standing at
 //   X vehicle             tell the driver to get out
 //   M...                  the menu, N messages, C hits in a row, I what the buttons do, Y large text, F health bars, Z lock-on: see ui.h
+//   W..., J...            the modern HUD: see hud.h
 //   K place number        keep a number for good (string.format("BM?k", place) gives it back)
 //   S speed unit state    speedometer (unit 0 = km/h, 1 = mph; state of the vehicle in percent), stays for 40 frames
 //   H row a b c d e       tune a kind of vehicle: top speed, engine, grip, brakes, steering in percent (see tune.h)
@@ -311,6 +313,7 @@ static void bridge(const char *s, int game_thread) {
 	if (op == 'M') { page_command(p); return; }
 	if (op == 'N') { if (*p == ' ') p++; add_card(p); return; }
 	if (op == 'C' || op == 'I' || op == 'Y' || op == 'F' || op == 'Z') { fight_command(op, p); return; }
+	if (op == 'W' || op == 'J') { hud_command(op, p); return; }
 	while (n < 6) { int v = num(&p); if (!p) break; a[n++] = v; }
 	if (op == 'K' && n == 2) { keep_set(a[0], a[1]); return; }
 	if (op == 'P' && n == 5 && a[4] >= 0 && a[4] < 2000) {
@@ -361,7 +364,7 @@ __attribute__((used)) int my_query(char *d, const char *f, uint32_t lo, uint32_t
 		digits(d + n, v);
 		return n + len(d + n);
 	}
-	d[0] = '-'; d[1] = 0;
+	d[0] = f[3] == 'h' ? '0' + HUD_VERSION : '-'; d[1] = 0;        // BM?h: is the modern HUD here?
 	return 1;
 }
 __attribute__((naked)) static void my_sprintf(void) {
@@ -456,8 +459,10 @@ static int display_hook(const SceDisplayFrameBuf *p, int sync) {
 		collect();
 		int menu = menu_alive > 0;
 		if (menu) menu_alive--;
-		if (M.alive > 0) { M.alive--; if (!menu) draw_map(); }
+		if (M.alive > 0) { M.alive--; if (!menu) { draw_map(); if (top.alive > 0 && M.goal && M.range > 0 && nav_ok) { next_turn(); draw_turn(fbh >= 544 ? 320 : 314); } } }
 		if (speedo.alive > 0) { speedo.alive--; if (!menu) draw_speedo(); }
+		if (top.alive > 0) { top.alive--; if (!menu && bars.alive <= 0) draw_top(hello <= 0); }
+		if (skill.alive > 0) { skill.alive--; if (!menu) draw_skills(); }
 		if (menu) draw_menu(); else draw_fight();
 		draw_cards(menu);
 		if (hello > 0) {

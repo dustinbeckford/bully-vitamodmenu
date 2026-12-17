@@ -175,6 +175,9 @@ Every one of them has the 10-hit combo and the moves of his own game. **Only Kaz
 
 With a quarter of his health left Jimmy is in **rage**: he hits harder, and one super is free.
 
+**For every fighter:** R right after a blow lands is a substitution (Jimmy changes places with them; four, one back every seven seconds). R + D-pad Up charges power.
+The third Square with the stick ends the combo forward (sends them flying), back (launches) or sideways (stuns). Heavy blows push people into walls ("Knockback").
+
 **Smarter enemies** (Off, Normal, Hard): they dodge an attack you keep opening with, hit back, and every clique has its own attacks. Not in missions.
 
 The power meter fills with hits, parries, and the hits Jimmy takes. Both fighters' health is at the top of the screen. The **fight camera** shows the fight from the side: never,
@@ -197,7 +200,7 @@ in the fight club, or always. With it, forward on the stick is towards the oppon
 **Auto defence** (Off / Dodge / Parry / Both): Jimmy steps out of the way of punches and kicks, or breaks the attack and hits back. It is off in lessons, boxing and wrestling.
 
 **Driving:**
-- **Tuning and paint:** top speed, engine, grip, brakes and steering, with Street, Sport, Race and Drift setups, and 11 colours. It changes the game's own handling of the kind of vehicle you are driving, and puts it back when you get out.
+- **Tuning and paint:** top speed, engine, grip, brakes and steering, with Street, Sport, Race, Drift and Weighty setups, and 11 colours. It changes the game's own handling of the kind of vehicle you are driving, and puts it back when you get out.
 - **Speedometer** in km/h or mph, with the state of the vehicle.
 - **Collisions:** crashes hurt Jimmy (never fatally), and people hit by the car fall over. Sedans and the police SUV get a realistic weight, so bikes and small things no longer stop them.
 
@@ -302,6 +305,9 @@ For the map, also put `bmnav.bin` and `bmmap.bin` in `out/`: `tools/build_nav.py
   `MissionForceCompleted`. The rubber band ball is weapon 325, the reward the game gives for all 75 rubber bands.
 
 ## Building from source
+
+**The modern HUD needs a newly built plugin.** `overlay/hud.h` (and changes in `main.c`, `map.h`, `ui.h`) are newer than `release/bmoverlay.suprx`. Run
+`overlay/build.sh`, put the result in `release/`, then run `installer/build.sh`. The scripts ask the plugin with `string.format("BM?h", 0)`: "2" means it has the HUD.
 
 - **Menu:** `python tools/build.py`. To test it without a Vita, run `tools/vluac.exe -r test/test.lua` and `test/street.lua` from
   the repository root. This runs the menu against a mock of the game, using the same cut-down `string`

@@ -114,7 +114,8 @@ local function draw(now)
 	if COMBAT.aiming() then
 		F.aimT = F.aimT or now
 		if not F.hintT then F.hintT = now end
-		if S.advanced and down(12) or S.advanced and down(13) then send("IGUARD   SUBSTITUTIONS " .. COMBAT.marks() .. "|+ Square throw   + Triangle super   + Circle power move   + X breaker   + Up charge")
+		if HUD.skills() then -- the modern HUD shows the moves by itself
+		elseif S.advanced and down(12) or S.advanced and down(13) then send("IGUARD   SUBSTITUTIONS " .. COMBAT.marks() .. "|+ Square throw   + Triangle super   + Circle power move   + X breaker   + Up charge")
 		elseif COMBAT.wounded() then send("IFINISH IT!|Hold R and press Triangle")
 		elseif S.hints or now - F.hintT < 3500 and now >= F.hintT then
 			if S.advanced then send("IFIGHTER CONTROLS|Square light   Triangle heavy   Circle special   X jump   R guard   Stick twice: dash   D-pad left / right: off")

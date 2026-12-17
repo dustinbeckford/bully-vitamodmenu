@@ -660,6 +660,9 @@ local function bout(title, foes) -- one fight; true when he wins, nil when nobod
 	if not opponents(foes) then shout("No opponent showed up", "", 2000) return nil end
 	C.hold = true
 	try(PlayerSetControl, 0)
+	local who = C.foes[1].name
+	if table.getn(foes) > 1 then who = table.getn(foes) .. " FIGHTERS" end
+	shout("JIMMY  VS  " .. who, title, 1600)
 	for n = 3, 1, -1 do shout(n, title, 800) end
 	C.hold = nil
 	try(PlayerSetControl, 1)

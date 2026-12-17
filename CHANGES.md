@@ -1,5 +1,11 @@
 ## 1.5 (not released yet)
 
+- **Modern HUD:** slim health and power bars, stars for trouble, money, a card with the next turn on the way to the waypoint, round corners and north on the map, and the four strong moves with the substitutions left. Needs the new overlay plugin (`overlay/hud.h`); with an older one, and in missions, the game's own HUD stays. "HUD" in the menu: Modern or Classic.
+- **Substitution:** R right after a blow lands, and Jimmy changes places with whoever hit him, unhurt. Four of them; one comes back every seven seconds. Not in missions.
+- **Charge power:** hold R and D-pad Up. There is no guard meanwhile.
+- **Knockback:** heavy blows send people sliding. Into a wall it hurts again and leaves them dazed.
+- **Three ways to end a combo:** the third light attack with the stick forward, back or sideways.
+- **"Weighty" driving setup:** softer grip and slower steering, so cars lean into slides. "JIMMY VS" before a fight in the club.
 - **Tekken fighters:** a 10-hit combo of his own for each, and attacks out of a dash. New: Paul Phoenix and King.
 - **Only for Captain Falcon:** up airs while they are in the air, a knee that has to be in time, down throw, stomp and neutral air as launchers, and a longer dash.
 - **Only for Kazuya:** an unblockable, electrics one after another in the air, and the wave dash.

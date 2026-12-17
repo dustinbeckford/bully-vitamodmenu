@@ -251,6 +251,14 @@ static void draw_box(int x, int y, int size) {             // x, y: top left cor
 			fill(x - 3 * sc, y - 3 * sc, 6 * sc, 6 * sc, 0xFF101010u);
 			fill(x - 2 * sc, y - 2 * sc, 4 * sc, 4 * sc, 0xFF3C50FFu);
 		}
+		{                                                    // north, on the edge
+			int l = mhalf - 7 * sc, m = iabs(M.s) > iabs(M.c) ? iabs(M.s) : iabs(M.c), x = mcx + M.s * l / (m ? m : 1), y = mcy - M.c * l / (m ? m : 1);
+			for (int j = -5 * sc; j <= 5 * sc; j++) { int h = isqrt((uint32_t)(25 * sc * sc - j * j)); cfill(x - h, y + j, 2 * h, 1, 0xFF181410u); }
+			for (int j = 0; j < 5 * sc; j++) {                // the letter
+				int t = y - 5 * sc / 2 + j;
+				cfill(x - 2 * sc, t, sc, 1, WHITE); cfill(x + sc, t, sc, 1, WHITE); cfill(x - 2 * sc + j * 3 / 5, t, sc, 1, WHITE);
+			}
+		}
 		for (int i = 0; i < 5 * sc; i++) {                   // Jimmy: an arrow that always points up
 			int w = i + 2;
 			fill(mcx - w / 2 - 1, mcy - 3 * sc + i, w + 2, 1, 0xFF101010u);
@@ -279,9 +287,12 @@ static void draw_map(void) {
 			for (int j = 0; j < w; j++) {
 				const uint32_t *s = box + j * w;
 				uint32_t *d = fb + (y0 - sc + j) * pitch + x0 - sc;
-				int i = 0;
-				for (; i + 4 <= w; i += 4) vst1q_u32(d + i, vld1q_u32(s + i));
-				for (; i < w; i++) d[i] = s[i];
+				const int r = 9 * sc, e = j < r ? r - j : j >= w - r ? j - (w - r) + 1 : 0;   // round corners: this row is shorter
+				const int in = e ? r - isqrt((uint32_t)(r * r - e * e)) : 0, end = w - in;
+				int i = in;
+				for (; i + 4 <= end; i += 4) vst1q_u32(d + i, vld1q_u32(s + i));
+				for (; i < end; i++) d[i] = s[i];
+				if (e) for (i = 0; i < 2 * sc && in + i < end; i++) d[in + i] = d[end - 1 - i] = 0xFF706050u;
 			}
 		}
 	}
