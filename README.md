@@ -139,6 +139,7 @@ down, it moves on by itself.
 **People and crew:**
 - **Bribes:** hold **D-pad Up** next to a prefect or police officer while you are in trouble, or use the menu. The price rises with the trouble and with every bribe. They may refuse, which makes it worse. Once paid, they overlook small things for 45 seconds.
 - **Your own crew:** hold **D-pad Up** next to a student to recruit them, up to three at a time. Friends join for free, others want money, and those who can't stand you refuse. They follow you and fight whoever you fight. They go home when a mission starts. They and friends take the free seats of your car.
+- **Going steady:** ten of the friends can be asked, as in the PC version, once the friendship is at 70%. It brings 10% more XP and more invitations. One person at a time.
 - **Friends:** write to people, bring presents, hang out somewhere, or ask for help in a fight. The better they know you, the more they do for you.
 - **Fight club:** ten ranks, survival and bets in the warehouse at the docks. Fists only, and nobody gets expelled.
 - **Smarter prefects and police** (Off / Smart / Hard): they see a bit further, block and dodge more, and tell each other where you were last seen. They are not told where you go next, so hiding and turning corners still works.

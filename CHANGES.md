@@ -5,6 +5,7 @@
 - **Drift scoring:** points whenever a car goes sideways, up to five times as much for long drifts, and a 60-second drift run. A crash loses the points.
 - **Make your own style:** choose three taps, a heavy move and six specials from 17 moves. It is in the list of styles as "My style".
 - **Make your own combo:** up to eight steps, for any style. It can be the one-button combo, and be practised.
+- **Going steady** with a friend, as in the PC version: 10% more XP and more invitations.
 - **Photo mode:** a camera that flies around Jimmy, with zoom, time of day and weather.
 - **Map pins:** eight places of your own, to travel to or to show on the map. They are kept when the game is closed, and replace the one saved spot.
 

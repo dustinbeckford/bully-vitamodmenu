@@ -347,6 +347,11 @@ quiet() CARS_NEAR=nil
 -- replay, pins, races, drifting, photo mode, combo maker
 do local oldG,oldV,oldH=VehicleGetModelId,VehicleGetPosXYZ,PedGetHeading VehicleGetPosXYZ=function() return CAR.x,CAR.y,CAR.z end CARS_NEAR={50} VehicleGetModelId=function() return W.model or 295 end
  local oldMoney,oldMult=W.money,BM.S.money BM.S.money=1 W.money=100000 local function note(s) for _,n in ipairs(NOTES) do if sfind(n.s,s,1,true) then return n.s end end end
+ -- going steady: as on the PC. Not before they are good friends, one at a time, and it can end
+ local function who(n) go('CREW','Friends',n) end LIFE.set(100,0) who('Zoe') LIFE.set(208,60) at('Ask to go steady') press(X) assert(note('get to know each other') and LIFE.get(106,0)==0)
+ LIFE.set(208,80) local x0=LIFE.get(100,0) press(X) assert(LIFE.get(106,0)==3 and note('You and Zoe are going steady')) assert(LIFE.get(100,0)-x0==220,LIFE.get(100,0)-x0) run(2500) assert(KEPT[106]=='3')
+ who('Lola') LIFE.set(216,75) at('Ask to go steady') press(X) assert(LIFE.get(106,0)==5 and LIFE.get(208,0)==50) who('Lola') at('Break up') press(X) assert(LIFE.get(106,0)==0 and LIFE.get(216,0)==60) at('Ask to go steady')
+ for _,n in ipairs({'Petey','Russell','Algie','Casey','Norton','Omar'}) do who(n) for i=1,12 do assert(not sfind(SCREEN,'go steady',1,true),n) press(D) end end shut() print('steady ok')
  -- replay: only finished missions, asks first, starts the right one
  local started ForceStartMission=function(c) started=c W.mission=true end DONE['1_03'],DONE['5_B']=true,true
  go('JIMMY','Replay missions') assert(val('Chapter 1')=='1 of 13' and val('Chapter 5')=='1 of 9' and val('Finale')=='0 of 3',SCREEN) at('Chapter 1') press(X) assert(sfind(SCREEN,'The Setup',1,true) and not sfind(SCREEN,'Save Algie',1,true),SCREEN)

@@ -1,6 +1,6 @@
 -- BULLY MODERN for PS Vita - Jimmy's progress, friends, jobs, fight club and combo practice.
 -- The same things as on the PC, made smaller. Everything is kept as whole numbers by the plugin (UI.put), by place:
--- 100 points, 101 day, 102 all of today done, 103 rank, 104 stake, 105 parking spaces, 110-119 perks, 120-149 statistics,
+-- 100 points, 101 day, 102 all of today done, 103 rank, 104 stake, 105 parking spaces, 106 whom he goes steady with (number in PEOPLE, 0 = nobody), 110-119 perks, 120-149 statistics,
 -- 160-168 challenges, 200-263 friends, 300-395 vehicles (garage.lua), 400-499 combos learned (one per style, as bits), 500-619 see extra.lua
 LIFE, SOCIAL, CLUB, TRAIN, JOBS = {}, {}, {}, {}, {}
 local try, yes, num, is, whole, notify, send = BM.try, BM.yes, BM.num, BM.is, BM.whole, BM.notify, BM.send
@@ -64,6 +64,7 @@ function LIFE.level()
 end
 function LIFE.earn(points, why)
 	local before = LIFE.level()
+	if get(106, 0) > 0 then points = points * 1.1 end -- going steady
 	points = math.floor(points + 0.5)
 	set(100, get(100, 0) + points)
 	local after = LIFE.level()
@@ -273,7 +274,8 @@ local function runLife(now)
 	perksAtWork(now)
 end
 
--- ============================================================ friends: spending time together, presents, help. Nothing more than that.
+-- ============================================================ friends: spending time together, presents, help, and going steady with a schoolmate
+-- who likes Jimmy a lot. As on the PC it is a word in the menu, more messages and a little more XP; nothing more than that.
 -- name, model, what they like, favourite place. Place in the store: 196 + 4 * n: liking, day, what was done on that day (bits)
 local PEOPLE = {
 	{"Petey", 134, "Comic", "Comic Shop"}, {"Russell", 75, "Soda", "Gym & Pool"}, {"Zoe", 48, "Comic", "Billy Crane's Carnival"}, {"Beatrice", 3, "Book", "Library"},
@@ -285,14 +287,21 @@ local GIFTS = {{"Sweets", 300}, {"Comic", 400}, {"Book", 400}, {"Soda", 150}}
 local STEPS = {{85, "Best friend"}, {60, "Close friend"}, {30, "Friend"}, {10, "Acquaintance"}, {0, "Stranger"}}
 local DID = {text = 1, gift = 2, help = 4, out = 8, ride = 16}
 local O = {t = 0}
-for i, p in ipairs(PEOPLE) do p.at = 196 + 4 * i end
+for i, p in ipairs(PEOPLE) do p.at, p.n = 196 + 4 * i, i end
+for _, n in ipairs({3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) do PEOPLE[n].may = true end -- the same ten as on the PC
 local function like(p) return get(p.at, 5) end
-local function status(p) for _, s in ipairs(STEPS) do if like(p) >= s[1] then return s[2] end end return "Stranger" end
+local function steady(p) return get(106, 0) == p.n end
+local function status(p)
+	if steady(p) then return "Going steady" end
+	for _, s in ipairs(STEPS) do if like(p) >= s[1] then return s[2] end end return "Stranger" end
 local function change(p, n)
 	local before = status(p)
 	if n > 0 then n = n * (1 + 0.25 * perk("charm")) end
 	set(p.at, math.max(0, math.min(100, whole(like(p) + n))))
-	if n > 0 and status(p) ~= before then UI.toast(p[1] .. ": " .. status(p), "You get on better and better", "gold") end
+	if n < 0 and steady(p) and like(p) < 40 then
+		set(106, 0)
+		UI.toast(p[1] .. " broke up with you", "Make up for it", "bad")
+	elseif n > 0 and status(p) ~= before then UI.toast(p[1] .. ": " .. status(p), "You get on better and better", "gold") end
 end
 local function did(p, what) -- today already?
 	if get(p.at + 1, 0) ~= get(101, 1) then return false end
@@ -448,7 +457,9 @@ local function invites(now)
 	if now < O.nextInv or O.inv or O.out or is(MissionActive) or BM.busy then return end
 	O.nextInv = now + math.random(360000, 720000)
 	local may = {}
-	for _, p in ipairs(PEOPLE) do if like(p) >= 20 then table.insert(may, p) end end
+	for _, p in ipairs(PEOPLE) do
+		if like(p) >= 20 then for i = 1, steady(p) and 3 or 1 do table.insert(may, p) end end -- three times as likely
+	end
 	local n = table.getn(may)
 	if n == 0 then return end
 	local p = may[math.random(n)]
@@ -470,6 +481,20 @@ local function quarrels(now) -- hitting a friend costs friendship
 		end
 	end
 end
+local function askSteady(p)
+	if steady(p) then
+		set(106, 0)
+		change(p, -15)
+		notify("You and " .. p[1] .. " are just friends now")
+		return
+	end
+	if like(p) < 70 then UI.toast(p[1], "I like you, but let's get to know each other first.", "phone") return end
+	local old = PEOPLE[get(106, 0)]
+	if old then set(old.at, math.max(0, like(old) - 30)) end
+	set(106, p.n)
+	LIFE.earn(200)
+	UI.toast("You and " .. p[1] .. " are going steady", "10% more XP, and more messages", "gold")
+end
 UI.page("friend", "FRIEND", function()
 	local p = O.who or PEOPLE[1]
 	local items = {{"Write a message", function()
@@ -490,6 +515,11 @@ UI.page("friend", "FRIEND", function()
 			if e[1] == p[3] then change(p, 9) UI.toast(p[1], "My favourite! Thank you, Jimmy!", "phone")
 			else change(p, 4) UI.toast(p[1], "Oh, thanks. That's nice of you.", "phone") end
 		end, function() return dollars(e[2]) end})
+	end
+	if p.may then
+		local e = {"Ask to go steady", function() askSteady(p) end, d = "Needs 70% friendship. 10% more XP and more invitations. One person at a time."}
+		if steady(p) then e[1], e.d = "Break up", "You stay friends, but it will hurt a bit." end
+		table.insert(items, e)
 	end
 	return items
 end, function() local p = O.who or PEOPLE[1] return {{p[1], status(p), like(p)}, {"Favourite place", p[4]}, {"Likes", p[3]}} end)
