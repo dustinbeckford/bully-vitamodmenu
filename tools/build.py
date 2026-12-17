@@ -19,14 +19,18 @@ def main():
     ap.add_argument('--original', default=os.path.join(ROOT, 'original'))
     ap.add_argument('--out', default=os.path.join(ROOT, 'out'))
     ap.add_argument('--luac', default=os.path.join(ROOT, 'tools', 'vluac.exe'))
-    ap.add_argument('--lur-only', action='store_true', help='only compile the two scripts into installer/build/')
+    ap.add_argument('--lur-only', action='store_true', help='only compile the scripts into installer/build/')
     a = ap.parse_args()
 
     tmp = tempfile.mkdtemp()
     full = os.path.join(tmp, 'BModMenu.lua')
     menu_dir = os.path.join(ROOT, 'menu')
-    src = open(os.path.join(menu_dir, 'data.lua'), encoding='utf-8').read() + open(os.path.join(menu_dir, 'menu.lua'), encoding='utf-8').read()
-    open(full, 'w', encoding='utf-8', newline='\n').write(src)
+    # the game takes scripts of less than 100,000 bytes, so there are three: BModMenu imports BModStr and BModFgt
+    def write(name, text): open(os.path.join(tmp, name), 'w', encoding='utf-8', newline='\n').write(text)
+    def part(name): return open(os.path.join(menu_dir, name), encoding='utf-8').read()
+    write('BModMenu.lua', part('menu.lua'))
+    write('BModStr.lua', part('data.lua') + 'BMDATA = {LANDMARKS, CLOTHES}\n' + part('street.lua'))
+    write('BModFgt.lua', part('combat.lua'))
 
     def comp(p):
         o = os.path.join(tmp, os.path.basename(p) + 'c')
@@ -34,12 +38,14 @@ def main():
         subprocess.check_call([os.path.abspath(a.luac), os.path.basename(p), o], cwd=os.path.dirname(os.path.abspath(p)))
         return open(o, 'rb').read()
     boot_src = os.path.join(menu_dir, 'boot.lua')
-    menu, boot = comp(full), comp(boot_src)
-    assert len(menu) < 100000
+    menu, more, fight, boot = comp(full), comp(os.path.join(tmp, 'BModStr.lua')), comp(os.path.join(tmp, 'BModFgt.lua')), comp(boot_src)
+    assert max(len(menu), len(more), len(fight)) < 100000, (len(menu), len(more), len(fight))
     if a.lur_only:
         b = os.path.join(ROOT, 'installer', 'build')
         os.makedirs(b, exist_ok=True)
         open(os.path.join(b, 'BModMenu.lur'), 'wb').write(menu)
+        open(os.path.join(b, 'BModStr.lur'), 'wb').write(more)
+        open(os.path.join(b, 'BModFgt.lur'), 'wb').write(fight)
         open(os.path.join(b, 'boot.lur'), 'wb').write(boot)
         print('compiled into', b)
         return
@@ -59,11 +65,13 @@ def main():
     d += d[k:k + 8] + b'SLvesOrg.lur'.ljust(24, b'\0')   # the original script under a new name
     d[k:k + 8] = struct.pack('<II', *add(boot))           # its old name now starts the menu as well
     d += struct.pack('<II', *add(menu)) + b'BModMenu.lur'.ljust(24, b'\0')
+    d += struct.pack('<II', *add(more)) + b'BModStr.lur'.ljust(24, b'\0')
+    d += struct.pack('<II', *add(fight)) + b'BModFgt.lur'.ljust(24, b'\0')
 
     os.makedirs(a.out, exist_ok=True)
     open(os.path.join(a.out, 'Scripts.dir'), 'wb').write(d)
     open(os.path.join(a.out, 'Scripts.img'), 'wb').write(im)
-    print('entries', len(d) // 32, 'image', len(im), 'menu', len(menu), '->', a.out)
+    print('entries', len(d) // 32, 'image', len(im), 'menu', len(menu), '+', len(more), '+', len(fight), '->', a.out)
 
 
 if __name__ == '__main__':

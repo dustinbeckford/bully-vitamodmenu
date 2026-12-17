@@ -5,6 +5,7 @@
 // A line starting with '#' is a title, '>' the selected row, '~' a dim hint.
 #include <psp2/kernel/modulemgr.h>
 #include <psp2/kernel/sysmem.h>
+#include <psp2/kernel/threadmgr.h>
 #include <psp2/display.h>
 #include <psp2/io/fcntl.h>
 #include <taihen.h>
@@ -77,6 +78,74 @@ static void poi_room(void) {
 	__sync_synchronize();
 	l[0] = p[2] = POI_NEW;
 	poi_state = 1;
+}
+
+#define TUNE_TABLE (BASE + 0xbb2030u + 0x14u)   // mod_HandlingManager: one row per kind of vehicle
+#include "tune.h"
+static volatile struct { int alive, v, unit, hp; } speedo;
+
+// ---------------------------------------------------------------- mission circles
+// The rings on the ground for missions, shops, beds and so on fade with "mod(position - time, 0.2)" in their shader
+// (eff_marker). In the game's language mod() is never negative. The newer versions of the port compile the shaders on
+// the Vita with mod() replaced by fmod(), which is negative here, and so the rings are drawn with no opacity at all.
+// Every mod(a, b) is written out as ((b)*fract((a)/(b))) before the port gets to see it.
+#define GOT_SHADER (BASE + 0xb46954u)
+typedef void (*shader_t)(unsigned, int, const char *const *, const int *);
+static shader_t real_shader;
+static char shader_text[0x6000];
+static int rings;                                                 // shaders that were corrected
+static int word(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; }
+static int fix_mod(const char *s, int n, char *d, int max) {       // new length, 0 = nothing to do (or not understood)
+	int o = 0, found = 0;
+	for (int i = 0; i < n; i++) {
+		if (o > max - 400) return 0;
+		if (!(i + 4 < n && s[i] == 'm' && s[i + 1] == 'o' && s[i + 2] == 'd' && s[i + 3] == '(' && !(i && word(s[i - 1])))) { d[o++] = s[i]; continue; }
+		int a = i + 4, depth = 0, comma = 0, e = a;
+		for (; e < n; e++) {
+			if (s[e] == '(') depth++;
+			else if (s[e] == ')') { if (!depth) break; depth--; }
+			else if (s[e] == ',' && !depth) { if (comma) return 0; comma = e; }
+		}
+		if (e >= n || !comma || e - a > 150) return 0;
+		for (int k = a; k < e - 4; k++) if (s[k] == 'm' && s[k + 1] == 'o' && s[k + 2] == 'd' && s[k + 3] == '(') return 0;
+#define PUT(t) for (const char *q = t; *q; q++) d[o++] = *q
+#define PART(x, y) for (int k = x; k < y; k++) d[o++] = s[k]
+		PUT("(("); PART(comma + 1, e); PUT(")*fract(("); PART(a, comma); PUT(")/("); PART(comma + 1, e); PUT(")))");
+		i = e;
+		found = 1;
+	}
+	d[o] = 0;
+	return found ? o : 0;
+}
+static void my_shader(unsigned id, int count, const char *const *text, const int *len) {
+	if (count == 1 && text && text[0]) {
+		int n = len ? len[0] : -1;
+		if (n < 0) for (n = 0; text[0][n]; n++) ;
+		int m = fix_mod(text[0], n, shader_text, sizeof(shader_text));
+		if (m) {
+			const char *t = shader_text;
+			rings++;
+			real_shader(id, 1, &t, &m);
+			return;
+		}
+	}
+	real_shader(id, count, text, len);
+}
+static int hook_shader(void) {
+	uint32_t v = rd(GOT_SHADER);
+	if (v == (uint32_t)my_shader) return 1;
+	if (v < 0x80000000u || (v >= BASE && v < BASE + 0x1000000u)) return 0;   // not linked yet
+	real_shader = (shader_t)v;
+	*(volatile uint32_t *)GOT_SHADER = (uint32_t)my_shader;
+	return 1;
+}
+// the shaders are made while the game starts, before the first picture: this waits for the game to be linked
+static int shader_thread(SceSize args, void *argp) {
+	for (int i = 0; i < 60000; i++) {                                // gives up after about four minutes
+		if (mapped(GOT_SHADER) && hook_shader()) break;
+		sceKernelDelayThread(4000);
+	}
+	return sceKernelExitDeleteThread(0);
 }
 
 static void load_nav(void);
@@ -167,6 +236,20 @@ static void draw_text(void) {
 	}
 }
 
+static void draw_speedo(void) {                                   // bottom right: big digits, unit, state of the car
+	static const char *const unit[2] = {"km/h", "mph"};
+	int v = speedo.v, s = sc, big = sc * 3, right = fbw - 24 * sc, y = fbh - 52 * sc;
+	const char *u = unit[speedo.unit == 1];
+	uint32_t c = speedo.hp < 35 ? 0xFF4040F0u : speedo.hp < 70 ? 0xFF40C0F0u : 0xFF60D878u;
+	int x = right - 36 * s;
+	sc = big;
+	do { x -= 8 * big; glyph(x + s, y + s, (unsigned char)('0' + v % 10), 0xFF101010u); glyph(x, y, (unsigned char)('0' + v % 10), WHITE); v /= 10; } while (v);
+	sc = s;
+	for (int i = 0; u[i]; i++) { glyph(right - 33 * s + i * 8 * s + 1, y + 16 * s + 1, (unsigned char)u[i], 0xFF101010u); glyph(right - 33 * s + i * 8 * s, y + 16 * s, (unsigned char)u[i], GRAY | 0x202020u); }
+	fill(right - 108 * s, y + 28 * s, 108 * s, 5 * s, 0xFF201810u);
+	fill(right - 107 * s, y + 29 * s, 106 * s * speedo.hp / 100, 3 * s, c);
+}
+
 // ---------------------------------------------------------------- calls from the script
 // Every text goes through the library's strncpy pointer on the game's own thread before it reaches a slot.
 // Texts that start with "BM@" are commands for this plugin: they are handled right there and use up no slot.
@@ -176,6 +259,8 @@ static void draw_text(void) {
 //   D vehicle door pct    swing a car door to that opening (door 2 = front left, the driver's)
 //   O vehicle             open or close the door (or bonnet, or boot) Jimmy is standing at
 //   X vehicle             tell the driver to get out
+//   S speed unit state    speedometer (unit 0 = km/h, 1 = mph; state of the vehicle in percent), stays for 40 frames
+//   H row a b c d e       tune a kind of vehicle: top speed, engine, grip, brakes, steering in percent (see tune.h)
 // P has to come every frame: it also moves the doors that are swinging.
 #define GOT_STRNCPY (BASE + 0xb46914u)
 #define VT_AUTO     (BASE + 0xb33ea0u)   // CAutomobile's method table, as stored in the object
@@ -248,7 +333,7 @@ static int door_here(uint32_t v) {
 }
 
 static void bridge(const char *s, int game_thread) {
-	int a[5], n = 0;
+	int a[6], n = 0;
 	char op = s[0];
 	const char *p = s + 1;
 	if (op == 'T') {
@@ -268,13 +353,18 @@ static void bridge(const char *s, int game_thread) {
 		}
 		return;
 	}
-	while (n < 5) { int v = num(&p); if (!p) break; a[n++] = v; }
+	while (n < 6) { int v = num(&p); if (!p) break; a[n++] = v; }
 	if (op == 'P' && n == 5 && a[4] >= 0 && a[4] < 2000) {
 		if (M.x != a[0] || M.y != a[1] || M.s != a[2] || M.c != a[3] || M.range != a[4]) news = 1;
 		M.x = a[0]; M.y = a[1]; M.s = a[2]; M.c = a[3]; M.range = a[4];
 		M.alive = 45;
 		route_update();
 		if (game_thread) move_doors();
+	} else if (op == 'S' && n == 3) {
+		speedo.v = a[0] < 0 ? 0 : a[0] > 999 ? 999 : a[0]; speedo.unit = a[1];
+		speedo.hp = a[2] < 0 ? 0 : a[2] > 100 ? 100 : a[2]; speedo.alive = 40;
+	} else if (op == 'H' && n == 6) {
+		tune_set(a[0], a[1], a[2], a[3], a[4], a[5]);
 	} else if (op == 'G') {
 		M.goal = n == 2; news = 1;
 		if (n == 2) { M.gx = a[0]; M.gy = a[1]; }
@@ -359,6 +449,19 @@ static int collect(void) {
 	return t;
 }
 
+// the game's sedans weigh 400 kg and its police SUV hardly more: everything throws them about. Cars copy their weight
+// when they are made, so it is put right as soon as the table is filled in (seen twice, half a second apart)
+static void weights(void) {
+	static int wait = 30, seen, done;
+	if (done || --wait > 0) return;
+	wait = 30;
+	if (!mapped(TUNE_TABLE) || !tune_row(61) || !tune_row(65)) { seen = 0; return; }
+	if (!seen++) return;
+	tune_weight(61, 300);
+	tune_weight(65, 400);
+	done = 1;
+}
+
 static int display_hook(const SceDisplayFrameBuf *p, int sync) {
 	if (p && p->base && p->pixelformat == SCE_DISPLAY_PIXELFORMAT_A8B8G8R8 && check_game()) {
 		fb = (uint32_t *)p->base;
@@ -368,11 +471,13 @@ static int display_hook(const SceDisplayFrameBuf *p, int sync) {
 		sc = fbw >= 960 ? 2 : 1;
 		hook_text();
 		poi_room();
+		weights();
 		int menu = collect();
 		if (M.alive > 0) { M.alive--; draw_map(); }
+		if (speedo.alive > 0) { speedo.alive--; if (!menu) draw_speedo(); }
 		if (menu) draw_text();
 		else if (hello > 0) {
-			const char *m = poi_state > 0 ? "#Bully Modern overlay loaded +" : "#Bully Modern overlay loaded";
+			const char *m = poi_state > 0 ? rings ? "#Bully Modern overlay loaded ++" : "#Bully Modern overlay loaded +" : "#Bully Modern overlay loaded";
 			int i = 0;
 			while (m[i] && i < MAX_TEXT - 1) { text[i] = m[i]; i++; }
 			text[i] = 0;
@@ -386,6 +491,8 @@ static int display_hook(const SceDisplayFrameBuf *p, int sync) {
 void _start() __attribute__((weak, alias("module_start")));
 int module_start(SceSize args, void *argp) {
 	hook = taiHookFunctionImport(&ref, TAI_MAIN_MODULE, TAI_ANY_LIBRARY, 0x7A410B64, display_hook);
+	SceUID t = sceKernelCreateThread("bm_link", shader_thread, 0x10000100, 0x1000, 0, 0, 0);
+	if (t >= 0) sceKernelStartThread(t, 0, 0);
 	if (hook < 0) hook = taiHookFunctionExport(&ref, "SceDisplay", TAI_ANY_LIBRARY, 0x7A410B64, display_hook);
 	return SCE_KERNEL_START_SUCCESS;
 }

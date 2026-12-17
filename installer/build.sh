@@ -12,6 +12,6 @@ vita-make-fself -c build/installer.velf build/eboot.bin
 vita-mksfoex -s TITLE_ID=BMMI00001 -s APP_VER=01.20 "Bully Mod Menu" build/param.sfo
 vita-pack-vpk -s build/param.sfo -b build/eboot.bin \
   -a sce_sys/icon0.png=sce_sys/icon0.png \
-  -a ../release/bmoverlay.suprx=bmoverlay.suprx -a build/boot.lur=boot.lur -a build/BModMenu.lur=BModMenu.lur \
+  -a ../release/bmoverlay.suprx=bmoverlay.suprx -a build/boot.lur=boot.lur -a build/BModMenu.lur=BModMenu.lur -a build/BModStr.lur=BModStr.lur -a build/BModFgt.lur=BModFgt.lur \
   ../release/BullyModMenu.vpk
 ls -la ../release/BullyModMenu.vpk

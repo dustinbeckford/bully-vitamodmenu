@@ -171,7 +171,7 @@ static int append(SceUID out, const char *path, uint32_t *sector, uint8_t *entry
 }
 
 int installed(void) {
-	int n = load(SDIR "/Scripts.dir", dir, sizeof(dir) - 64);
+	int n = load(SDIR "/Scripts.dir", dir, sizeof(dir) - 128);
 	return n > 0 && find(dir, n, "BModMenu.lur") >= 0;
 }
 
@@ -188,12 +188,12 @@ const char *step_scripts(void) {
 	int n;
 	int64_t size;
 	if (exists(SDIR "/Scripts.img.before_bm") && exists(SDIR "/Scripts.dir.before_bm")) {
-		n = load(SDIR "/Scripts.dir.before_bm", dir, sizeof(dir) - 64);
+		n = load(SDIR "/Scripts.dir.before_bm", dir, sizeof(dir) - 128);
 		size = size_of(SDIR "/Scripts.img.before_bm");
 		in = sceIoOpen(SDIR "/Scripts.img.before_bm", SCE_O_RDONLY, 0);
 	} else {
 		if ((err = open_obb(&in))) return err;
-		n = z[1].size > sizeof(dir) - 64 ? -1 : (int)z[1].size;
+		n = z[1].size > sizeof(dir) - 128 ? -1 : (int)z[1].size;
 		size = z[0].size;
 		sceIoLseek(in, z[1].at, SCE_SEEK_SET);
 		if (n > 0 && rd(in, dir, n) != n) n = -1;
@@ -211,6 +211,10 @@ const char *step_scripts(void) {
 		err = "cannot add the menu (memory card full?)"; goto done;
 	}
 	named(dir + n + 8, "BModMenu.lur"); n += 32;
+	if (!append(out, "app0:BModStr.lur", &sector, dir + n)) { err = "cannot add the menu (memory card full?)"; goto done; }
+	named(dir + n + 8, "BModStr.lur"); n += 32;
+	if (!append(out, "app0:BModFgt.lur", &sector, dir + n)) { err = "cannot add the menu (memory card full?)"; goto done; }
+	named(dir + n + 8, "BModFgt.lur"); n += 32;
 	if (sceIoClose(out) < 0) { out = -1; err = "cannot finish the scripts"; goto done; }
 	out = -1;
 	if (!save(SDIR "/bm_dir.tmp", dir, n)) { err = "cannot write the script list"; goto done; }

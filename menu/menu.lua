@@ -1,10 +1,15 @@
 -- BULLY MODERN for PS Vita - in-game menu (runs as a normal game script; Lua 5.0, no DSL)
 -- Hold D-pad Down to open. Up/Down move, Cross select, Circle back, Left/Right change or jump.
 
+-- the game takes scripts of up to 100 KB only, so there are three
+ImportScript("BModStr.lua") -- data.lua and street.lua
+ImportScript("BModFgt.lua") -- combat.lua
+local LANDMARKS, CLOTHES, STYLES = BMDATA[1], BMDATA[2], COMBAT.STYLES
 local UP, DOWN, LEFT, RIGHT, CROSS, CIRCLE, TRIANGLE = 2, 3, 0, 1, 7, 8, 9
 local OPEN_MS, ROWS = 600, 6
 local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
-	map = false, info = false, anim = true, drag = true, power = 1, fightM = true}
+	map = false, info = false, anim = true, drag = true, power = 1, fightM = true, flow = true, auto = "Off", hits = true}
+for k, v in pairs(STREET.DEFAULTS) do S[k] = v end
 local open, stack, cursor, toastText, toastT = false, {}, 1, nil, 0
 local job, dirty, drawn = nil, true, 0
 local held, rep = {}, {}
@@ -446,7 +451,7 @@ local function weather(n, label) return {label, function() try(WeatherSet, n) no
 page("main", "BULLY MODERN", {
 	link("Fast travel", "travel"), link("Map and waypoint", "map"), link("Weapons", "weapons"), link("Vehicles", "cars"), link("Cheats", "cheats"),
 	link("Unlocks and money", "unlock"), link("Time and weather", "time"), link("Fighting style", "fight"),
-	{"Close", function() closeMenu() end},
+	link("People and crew", "street"), {"Close", function() closeMenu() end},
 })
 local districts = {
 	{"Save this spot", function()
@@ -746,6 +751,7 @@ local function isCar(veh)
 end
 -- brakes first: stepping out at speed left the car rolling on without anybody in it
 local function brake(veh)
+	STREET.calm(4000)
 	try(VehicleStop, veh)
 	local x, y, t = nil, nil, 0
 	pause(2000, function()
@@ -910,13 +916,17 @@ end
 
 -- ============================================================ fighting styles
 -- Jimmy keeps his own moves; only his punches at a target are replaced, by moves of the game's other fighters.
--- The game's own punch winds up while Square is held, so the new move starts when it is let go (or held long enough).
-local SQUARE, HOLD_MS = 6, 300
-local F = {style = 1, loaded = {}, step = 0, next = 0, last = 0}
+-- The styles and how the moves are done: combat.lua, the same file as on the PC.
+local SQUARE = 6
+local F = {style = 1, loaded = {}}
 local function loadStyle(n)
 	local st = STYLES[n]
-	F.style, F.step, F.ready, F.want, F.queued = n, 0, false, nil, nil
-	for _, g in ipairs(st.groups or {}) do
+	F.style, F.ready, F.want = n, false, nil
+	COMBAT.use(st)
+	local groups = {COMBAT.FLOW_GROUP}
+	for _, g in ipairs(st.groups or {}) do table.insert(groups, g) end
+	if not st.light then groups = {} end
+	for _, g in ipairs(groups) do
 		if not F.loaded[g] then
 			try(LoadAnimationGroup, g)
 			F.loaded[g] = true
@@ -938,7 +948,7 @@ local function canFight()
 	local ok, w = try(PedGetWeapon, me)
 	if not ok or w ~= -1 then return false end
 	return not onGround(me) and not yes(PedIsPlaying, me, "/Global/HitTree", true) and not yes(PedIsPlaying, me, GRAB, true)
-		and not yes(PedIsPlaying, me, "/Global/BoxingPlayer", true) and not yes(PedIsPlaying, me, "/Global/WrestlingACT", true)
+		and (COMBAT.tree() == "BoxingPlayer" or not yes(PedIsPlaying, me, "/Global/BoxingPlayer", true)) and not yes(PedIsPlaying, me, "/Global/WrestlingACT", true)
 end
 -- at the closet in the dorm or a hideout: its marker is the point CM_Corona of the interior that is loaded
 local function closetPoint() return GetPointList(POINTLIST._CM_CORONA) end
@@ -956,32 +966,22 @@ local function closetHint(now)
 	if at and not F.closet and not open then notify("Hold D-pad Down to change fighting style") end
 	F.closet = at
 end
-local function opponent()
-	local ok, p = try(PedGetTargetPed, me)
-	if not ok or type(p) ~= "number" or p < 0 or p == me or not yes(PedIsValid, p) or yes(PedIsDead, p) or yes(PedIsInAnyVehicle, p) then return nil end
-	local x, y = PlayerGetPosXYZ()
-	if within(p, 2.3, x, y) then return p end
-end
-local function strike(now, heavy)
-	local st, p = STYLES[F.style], opponent()
-	if not p or not canFight() then F.step = 0 return end -- the game's own punch goes on
-	local mv
-	if onGround(p) then
-		mv, F.step = st.ground, 0
-	elseif heavy then
-		mv, F.step = st.heavy, 0
-	else
-		if st.reach then
-			local x, y = PlayerGetPosXYZ()
-			if not within(p, st.reach, x, y) then F.step = 0 return end
-		end
-		if now - F.last > 1300 or F.step >= table.getn(st.light) then F.step = 0 end
-		F.step = F.step + 1
-		mv = st.light[F.step]
-	end
-	if not mv then return end
-	try(PedSetActionNode, me, "/Global/" .. mv[1] .. (mv[4] or "/Offense/") .. mv[2], "Act/Anim/" .. mv[1] .. ".act")
-	F.last, F.next, F.tree, F.stuck = now, now + mv[3], mv[1], now + mv[3] + 1500
+COMBAT.start({me = function() return me end, can = canFight, onGround = onGround, normal = normal, notify = notify,
+	attack = function() return down(SQUARE) end, missions = function() return yes(MissionActive) end,
+	flow = function() return S.flow end, auto = function() return S.auto end,
+	comboEnd = function(n, dmg)
+		F.hits = nil
+		if S.hits and n > 2 and not open and not yes(MissionActive) then notify(n .. " hits, " .. dmg .. " damage") end
+	end})
+-- every hit is counted on the screen; not in missions, whose own texts share the place
+local function countHits()
+	local c = COMBAT.combo()
+	if not c or c.n == F.hits then return end
+	F.hits = c.n
+	if not S.hits or open or c.n < 2 or is(MissionActive) then return end
+	local s = c.n .. " hits"
+	if c.label and c.labelT == c.t then s = s .. "  " .. c.label end
+	notify(s)
 end
 local function fighting(now)
 	-- at the start, and after a pause (loading, a cutscene) in which the game may have dropped the animations
@@ -992,22 +992,27 @@ local function fighting(now)
 		job = function() loadStyle(n) end
 		return
 	end
-	if F.stuck and now > F.stuck then -- a move that never ended by itself
-		F.stuck = nil
-		if yes(PedIsPlaying, me, "/Global/" .. F.tree, true) then normal() end
-	end
-	if open or job then F.down, F.queued = nil, nil return end
-	if down(SQUARE) then
-		if not F.down then F.down, F.used = now, false end
-		if not F.used and now - F.down >= HOLD_MS then F.used, F.queued, F.queuedT = true, "heavy", now end
-	elseif F.down then
-		if not F.used then F.queued, F.queuedT = "light", now end
-		F.down = nil
-	end
-	if F.queued and now >= F.next then
-		local kind = F.queued
-		F.queued = nil
-		if now - F.queuedT < 500 then strike(now, kind == "heavy") end -- a press from longer ago is forgotten
+	COMBAT.update(now, open or job)
+	countHits()
+end
+
+-- ============================================================ people, crew, speedometer, tuning: see street.lua
+STREET.start({S = S, notify = notify, me = function() return me end, lesson = lesson,
+	cross = function() return not open and down(7) end,
+	free = function() return not is(MissionActive) and not job end,
+	hold = function() return not open and down(UP) end,
+	sit = function()
+		local veh = driving()
+		return veh, veh and isCar(veh)
+	end,
+	tune = function(row, a, b, c, d, e) send("H " .. row .. " " .. a .. " " .. b .. " " .. c .. " " .. d .. " " .. e) end})
+local function street(now)
+	STREET.update(now)
+	local v, unit, hp = STREET.speedo()
+	if v and not open and (v ~= T.shown or now > (T.shownT or 0)) then
+		T.shown, T.shownT = v, now + 400
+		if unit == "mph" then unit = 1 else unit = 0 end
+		send("S " .. v .. " " .. unit .. " " .. hp)
 	end
 end
 
@@ -1018,6 +1023,7 @@ local function everyFrame(now)
 	carPower(now)
 	fighting(now)
 	closetHint(now)
+	street(now)
 	if S.sprint and now - (C.sprintT or 0) > 3000 then C.sprintT = now try(PedSetInfiniteSprint, me, true) end
 	if not open then
 		triangleCars(now)
@@ -1029,7 +1035,35 @@ local function everyFrame(now)
 	hud(now)
 end
 
-local cl = {{"Drive nearest vehicle", driveNearest}, toggle("Triangle takes any car", "tri"),
+local function pick(label, key, list, pct) -- steps through a list of values
+	return {label, function()
+		local at = 1
+		for i, v in ipairs(list) do if v == S[key] then at = i end end
+		S[key] = list[math.mod(at, table.getn(list)) + 1]
+	end, function() if pct then return whole(S[key] * 100) .. "%" end return S[key] end}
+end
+page("street", "PEOPLE AND CREW", {
+	{"Recruit student", STREET.recruitNearest},
+	{"Crew: attack my target", STREET.attack, function() return STREET.crewSize() .. " of " .. STREET.MAX end},
+	{"Send the crew home", function() STREET.dismiss() end},
+	{"Bribe prefect or police", STREET.bribeNearest},
+	toggle("Hold D-pad Up for it", "st_talk"),
+	pick("Prefects and police", "st_smart", STREET.SMART),
+	toggle("Smarter students", "st_people"),
+})
+local tl = {{"Setup", function()
+		local p = STREET.PRESETS[math.mod(STREET.preset(), table.getn(STREET.PRESETS)) + 1]
+		S.t_top, S.t_acc, S.t_grip, S.t_brake, S.t_steer = p[2], p[3], p[4], p[5], p[6]
+	end, function() local _, n = STREET.preset() return n end},
+	pick("Top speed", "t_top", STREET.STEPS, true), pick("Engine", "t_acc", STREET.STEPS, true), pick("Grip", "t_grip", STREET.STEPS, true),
+	pick("Brakes", "t_brake", STREET.STEPS, true), pick("Steering", "t_steer", {1, 1.1, 1.2, 1.35, 0.75}, true)}
+for i, c in ipairs(STREET.PAINT) do
+	local n = i
+	table.insert(tl, {"Paint: " .. c[1], function() STREET.paint(n) end})
+end
+page("tuning", "TUNING", tl)
+local cl = {link("Tuning and paint", "tuning"), pick("Speedometer", "st_speedo", STREET.UNITS), toggle("Crashes hurt", "st_crash"),
+	{"Drive nearest vehicle", driveNearest}, toggle("Triangle takes any car", "tri"),
 	toggle("Get-in animation", "anim", function() T.failIn, T.failOut = 0, 0 end),
 	{"Get out", function() if yes(PlayerIsInAnyVehicle) then job = leaveCar end end},
 	toggle("People can drag you out", "drag"),
@@ -1047,14 +1081,55 @@ page("cars", "VEHICLES", cl)
 page("cheats", "CHEATS", {
 	toggle("Unlimited health", "god"), toggle("Never wanted", "wanted"),
 	toggle("Unlimited ammo", "ammo", function() C.noFill = nil end),
-	toggle("1-hit KO", "ko"), toggle("Super jump", "jump"),
+	toggle("1-hit KO", "ko"), toggle("Super jump", "jump"), pick("Auto defence", "st_guard", STREET.GUARDS), toggle("X to dodge", "st_dodge"),
 	{"Refill health", function()
 		local ok, max = try(PedGetMaxHealth, me)
 		if ok and max then PlayerSetHealth(max) notify("Health refilled") end
 	end},
 	{"Clear trouble", function() PlayerSetPunishmentPoints(0) notify("Trouble cleared") end},
 })
-local styleItems = {}
+-- the guide: every combo of the style that is on; one page per combo with each hit, and Jimmy can show it
+page("combo", "COMBO", function()
+	local st, t = STYLES[F.want or F.style], F.look
+	local line, all, does, more = COMBAT.explain(st, t)
+	local items = {{"Show me (stand in front of someone)", function()
+		if not S.flow then notify("Turn the combo system on first") return end
+		local ids = {}
+		for i = 2, table.getn(t) do table.insert(ids, t[i]) end
+		closeMenu()
+		COMBAT.play(ids)
+	end}, {does, function() end}}
+	if more then table.insert(items, 2, {more, function() end}) end
+	for i = 2, table.getn(t) do
+		local how, name = COMBAT.how(st, t[i])
+		table.insert(items, {(i - 1) .. ". " .. how .. " - " .. name, function() end})
+	end
+	return items
+end)
+page("guide", "COMBO GUIDE", function()
+	local st = STYLES[F.want or F.style]
+	local items = {}
+	for _, c in ipairs(COMBAT.list(st)) do
+		local t = c
+		local line = COMBAT.explain(st, t)
+		table.insert(items, {t[1], function() F.look = t push(PAGES.combo) end, function() return line end})
+	end
+	if not items[1] then table.insert(items, {"Jimmy's own moves have no combos", function() end}) end
+	table.insert(items, {"Counter", function() notify("Dodge a blow with X, then hit at once: stuns") end, function() return "X, then tap" end})
+	table.insert(items, {"Against grabs", function() notify("X dodges it, or breaks free right after") end, function() return "X" end})
+	table.insert(items, {"Tap, Hold: Square. Flick, Back, Up, Side: left stick", function() end})
+	return items
+end)
+page("combos", "COMBOS", {
+	link("Combo guide", "guide"), toggle("Combo system", "flow"),
+	{"Auto combo", function()
+		if S.auto == "Off" then S.auto = "Tap" notify("Every tap is the best next hit")
+		elseif S.auto == "Tap" then S.auto = "Full" notify("One tap does the whole combo")
+		else S.auto = "Off" end
+	end, function() return S.auto end},
+	toggle("Count the hits", "hits"), toggle("X to dodge, also grabs", "st_dodge"),
+})
+local styleItems = {link("Combos, guide, auto combo", "combos")}
 for i, st in ipairs(STYLES) do
 	local n, name = i, st.name
 	table.insert(styleItems, {name, function() F.want = n notify("Style: " .. name) end,
