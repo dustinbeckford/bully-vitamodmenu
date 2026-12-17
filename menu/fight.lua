@@ -162,7 +162,7 @@ local function cameraOff()
 end
 local function camera(now)
 	local p = LOCK.target()
-	local want = p and S.camera ~= "Off" and S.advanced and (S.camera == "Always" or CLUB.foes()) and not is(MissionActive) and COMBAT.aiming() and yes(PedIsValid, p)
+	local want = p and not FPV.on() and S.camera ~= "Off" and S.advanced and (S.camera == "Always" or CLUB.foes()) and not is(MissionActive) and COMBAT.aiming() and yes(PedIsValid, p)
 	local ok, px, py, pz
 	if want then ok, px, py, pz = pcall(PedGetPosXYZ, p) end
 	if not want or not ok or not px or type(CameraSetXYZ) ~= "function" then

@@ -5,7 +5,7 @@
 ImportScript("BModFgt.lua") -- combat.lua
 ImportScript("BModStr.lua") -- data.lua, street.lua, race.lua and ninja.lua (which needs combat.lua)
 ImportScript("BModUi.lua") -- ui.lua, text.lua, lock.lua, fight.lua and maker.lua
-ImportScript("BModMor.lua") -- more.lua
+ImportScript("BModMor.lua") -- more.lua and fpv.lua
 ImportScript("BModCar.lua") -- garage.lua, extra.lua, phone.lua, tekken.lua and hud.lua
 --@foe.lua
 local LANDMARKS, CLOTHES = BMDATA[1], BMDATA[2]
@@ -13,7 +13,7 @@ local UP, DOWN, TRIANGLE = 2, 3, 9
 local OPEN_MS = 600
 local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
 	map = false, info = false, anim = true, drag = true, power = 1, fightM = true, flow = true, auto = "Off", hits = true,
-	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, lk_auto = "When I attack", camera = "Fight club", bars = true, foes = "Normal", knock = true, hud = "Modern", style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then"}
+	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, lk_auto = "When I attack", camera = "Fight club", bars = true, foes = "Normal", knock = true, hud = "Modern", fp = false, fp_fov = 75, fp_speed = 1, fp_invert = false, fp_head = "Steady", fp_body = true, fp_mission = false, style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then"}
 for k, v in pairs(STREET.DEFAULTS) do S[k] = v end
 BM.S = S
 local try, yes, is, down, send, notify, whole, hit = BM.try, BM.yes, BM.is, BM.down, BM.send, BM.notify, BM.whole, BM.hit
@@ -329,6 +329,7 @@ local function pause(ms, done)
 	local t = GetTimer()
 	while GetTimer() - t < ms do
 		pcall(hud, GetTimer(), true)
+		pcall(FPV.update, GetTimer())
 		Wait(0)
 		if done then
 			local ok, v = pcall(done)
@@ -949,6 +950,8 @@ UI.keep(61, "bars")
 UI.keep(62, "foes", FOE.LEVELS)
 UI.keep(63, "knock")
 UI.keep(64, "hud", HUD.STYLES)
+for i, k in ipairs({"fp", "fp_fov", "fp_speed", "fp_invert", "fp_body", "fp_mission"}) do UI.keep(64 + i, k) end
+UI.keep(71, "fp_head", FPV.HEADS)
 UI.keep(54, "colour", {"Gold", "Blue", "Green", "Red", "Purple", "White"})
 -- the name of a combo is kept as its number in the list of the style; "Best" is the first
 local function comboAt(put)
@@ -978,7 +981,34 @@ end
 -- ============================================================ main loop
 local downSince
 local H = {walk = 0}
+-- weapons the game aims with a view of its own, while L or R is held
+local AIMED = {[303] = true, [306] = true, [305] = true, [396] = true, [307] = true, [328] = true, [326] = true, [321] = true, [309] = true, [394] = true,
+	[312] = true, [313] = true, [301] = true, [349] = true, [320] = true, [399] = true, [325] = true}
+local function aiming() return (down(10) or down(11) or down(12) or down(13)) and AIMED[BM.num(PedGetWeapon, me) or -1] end
+local function raw(id) local ok, v = pcall(GetStickValue, id, 0) if ok and type(v) == "number" then return v end return 0 end
+FPV.start({S = S, me = function() return me end, look = function() return raw(18), raw(19) end, mouse = function() end,
+	walking = function() return math.abs(raw(16)) + math.abs(raw(17)) > 0.25 end, riding = function() return is(PlayerIsInAnyVehicle) end,
+	target = function() if LOCK.kept() or down(10) then return LOCK.target() end end, frozen = function() return UI.open end,
+	busy = function() -- fighting, climbing, holding somebody: leave him alone
+		local t = GetTimer()
+		if down(6) or down(7) or down(8) or down(9) or down(12) or down(13) or COMBAT.aiming() then H.busyT = t + 700 end
+		return t < (H.busyT or 0) and (H.busyT - t) < 2000
+	end,
+	away = function()
+		if aiming() then H.aimT = GetTimer() + 250 end
+		return is(MinigameIsActive) or FIGHT.lesson() or is(MissionActive) and not S.fp_mission or GetTimer() < (H.aimT or 0) and H.aimT - GetTimer() < 1000
+	end})
+local function view(now)
+	local both = not UI.open and down(DOWN) and (down(12) or down(13)) and not aiming()
+	if both and not H.both then
+		S.fp = not S.fp
+		notify(S.fp and "First person: on" or "First person: off")
+	end
+	H.both = both
+	FPV.update(now)
+end
 local function notReady()
+	FPV.stop()
 	PHOTO.stop()
 	UI.close()
 	endJump()
@@ -1001,12 +1031,13 @@ local function frame(now)
 	local ok, id = pcall(PlayerGetPedIndex)
 	if ok and id then me, BM.me = id, id end
 	if not ready() then notReady() return end
-	if PHOTO.on() then PHOTO.update(now) return end
+	if PHOTO.on() then FPV.stop() PHOTO.update(now) return end
 	if not H.hello then greet() end
 	keepAll(now)
 	everyFrame(now)
+	view(now)
 	if UI.open then UI.update(now) return end
-	if down(DOWN) and not CLUB.hold() then
+	if down(DOWN) and not down(12) and not down(13) and not CLUB.hold() then
 		downSince = downSince or now
 		if now - downSince > OPEN_MS then
 			downSince = nil

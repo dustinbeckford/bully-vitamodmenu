@@ -1,5 +1,6 @@
 ## 1.5 (not released yet)
 
+- **First person:** R and D-pad Down, or the phone's Camera app. The right stick looks, the left stick walks where you look, and every other button does what it always does. Look speed, field of view, inverted look, head movement and hiding Jimmy's body can be set. Off in missions unless you want it.
 - **Modern HUD:** slim health and power bars, stars for trouble, money, a card with the next turn on the way to the waypoint, round corners and north on the map, and the four strong moves with the substitutions left. Needs the new overlay plugin (`overlay/hud.h`); with an older one, and in missions, the game's own HUD stays. "HUD" in the menu: Modern or Classic.
 - **Substitution:** R right after a blow lands, and Jimmy changes places with whoever hit him, unhurt. Four of them; one comes back every seven seconds. Not in missions.
 - **Charge power:** hold R and D-pad Up. There is no guard meanwhile.

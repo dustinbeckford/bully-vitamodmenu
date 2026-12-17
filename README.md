@@ -178,6 +178,10 @@ With a quarter of his health left Jimmy is in **rage**: he hits harder, and one 
 **For every fighter:** R right after a blow lands is a substitution (Jimmy changes places with them; four, one back every seven seconds). R + D-pad Up charges power.
 The third Square with the stick ends the combo forward (sends them flying), back (launches) or sideways (stuns). Heavy blows push people into walls ("Knockback").
 
+**First person** (R + D-pad Down, or the phone's Camera app): the right stick looks, the left stick walks where you look, every other button is as usual. It follows whoever
+Jimmy is locked on to, looks at the road while driving (hold the right stick to look around), and hands over to the game while he aims a slingshot or the like. `menu/fpv.lua` is
+the same file as on the PC; `test/fpv.lua` tests it.
+
 **Smarter enemies** (Off, Normal, Hard): they dodge an attack you keep opening with, hit back, and every clique has its own attacks. Not in missions.
 
 The power meter fills with hits, parries, and the hits Jimmy takes. Both fighters' health is at the top of the screen. The **fight camera** shows the fight from the side: never,

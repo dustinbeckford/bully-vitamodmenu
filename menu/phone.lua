@@ -232,7 +232,10 @@ UI.page("message", "MESSAGE", function()
 end)
 UI.page("phonejobs", "JOBS", {{"Courier job", function() JOBS.start() end, JOBS.label}, UI.link("Fight club", "club"), UI.link("Races and drifting", "races"), UI.link("Replay missions", "replay")})
 UI.page("profile", "JIMMY", {UI.link("Perks", "perks"), UI.link("Daily challenges", "challenges"), UI.link("Statistics", "stats")}, LIFE.side)
-UI.page("phonecam", "CAMERA", {{"Photo mode", PHOTO.start}})
+UI.page("phonecam", "CAMERA", {
+	UI.toggle("First person", "fp"), UI.pick("Look speed", "fp_speed", FPV.SPEEDS, true), UI.toggle("Up looks down", "fp_invert"),
+	UI.pick("Field of view", "fp_fov", FPV.FOVS), UI.pick("Head movement", "fp_head", FPV.HEADS), UI.toggle("Show Jimmy's body", "fp_body"),
+	UI.toggle("Also in missions", "fp_mission"), {"Photo mode", PHOTO.start}})
 UI.page("phoneset", "PHONE OPTIONS", {
 	UI.toggle("Short D-pad Up opens it", "phone", nil, "Outdoors and outside of missions. Holding Up still recruits and bribes. Off: open it from the menu."),
 	UI.pick("Calls", "calls", PHONE.CALLS),
@@ -246,7 +249,7 @@ PHONE.TABS = {{"MESSAGES", "inbox"}, {"CONTACTS", "friends"}, {"JOBS", "phonejob
 -- the first tab of the menu: the same apps, for where the short press doesn't work
 local APPS = {{"Messages", "What people wrote. Friends also call."}, {"Contacts", "Friends, your crew, and everything you can do with them."},
 	{"Jobs", "Courier job, fight club, races and drifting, and missions to play again."}, {"Garage", "Your own vehicles: buy, bring, sell."},
-	{"Map", "Fast travel, waypoints and your pins."}, {"Camera", "Photo mode."}, {"Jimmy", "Perks, daily challenges and statistics."}, {"Phone options", "Calls, and how the phone opens."}}
+	{"Map", "Fast travel, waypoints and your pins."}, {"Camera", "First person and photo mode."}, {"Jimmy", "Perks, daily challenges and statistics."}, {"Phone options", "Calls, and how the phone opens."}}
 local items = {}
 for i, a in ipairs(APPS) do
 	local n = i

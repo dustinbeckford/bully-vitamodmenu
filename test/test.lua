@@ -8,7 +8,7 @@ ImportScript = function(f) -- the same parts as in tools/build.py
  if f == 'BModFgt.lua' then part('combat', readAll('menu/combat.lua'))
  elseif f == 'BModStr.lua' then part('street', readAll('menu/data.lua') .. 'BMDATA = {LANDMARKS, CLOTHES}\n' .. readAll('menu/street.lua')) part('race', readAll('menu/race.lua')) part('ninja', readAll('menu/ninja.lua'))
  elseif f == 'BModUi.lua' then for _, n in ipairs({'ui', 'text', 'lock', 'fight', 'maker'}) do part(n, readAll('menu/' .. n .. '.lua')) end
- elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'extra', 'phone', 'tekken', 'hud'}) do part(n, readAll('menu/' .. n .. '.lua')) end else error(f) end end
+ elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) part('fpv', readAll('menu/fpv.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'extra', 'phone', 'tekken', 'hud'}) do part(n, readAll('menu/' .. n .. '.lua')) end else error(f) end end
 T=0 PAD={} LOG={} W={area=0,x=270,y=-110,z=6.4,hp=100,pp=200,mission=false,car=false,wep=-1,owned={},cl={},ctl=1,h=10}
 local function L(s) table.insert(LOG,T..' '..s) end
 GetTimer=function() return T end
@@ -581,5 +581,16 @@ do quiet() shut() W.x,W.y=270,-110 LIFE.set(106,0) LIFE.set(101,LIFE.get(101,1)+
  W.mission=true run(1000) W.mission=false local r=math.random math.random=function(a,b) if b then return b end return 1 end run(16000) phone(8) at('Ring me now') press(X) run(2000) assert(PHONE.busy()) W.mission=true run(200) assert(not PHONE.busy()) W.mission=false math.random=r
  BM.S.calls='Off' LIFE.set(101,LIFE.get(101,1)+1) run(1000) for i=1,60 do if SOCIAL.invitation() then break end run(30000) end local inv=SOCIAL.invitation() assert(inv) phone(1) press(X) at('Accept') press(X) run(1500) assert(sfind(BM.goalName() or '',' with ',1,true)) W.x=900 W.mission=true run(1500) W.mission=false quiet() W.x,W.y=270,-110 run(500)
  print('phone ok') end
+-- first person (test/fpv.lua tests the camera itself): R and D-pad Down, weapons with their own view, missions, photo mode, the menu
+do quiet() shut() W.wep=-1 W.mission=false run(3000) local cam,ret,faced=nil,0,0 local oldC,oldR,oldF,oldW,oldGS=CameraSetXYZ,CameraReturnToPlayer,PedFaceHeading,PedGetWeapon,GetStickValue
+ CameraSetXYZ=function(x,y,z,a,b,c) cam={x,y,z,a,b,c} end CameraReturnToPlayer=function() ret=ret+1 end PedFaceHeading=function(p,d) assert(d>=0 and d<=360) faced=faced+1 end
+ local wep,RS=-1,0 PedGetWeapon=function() return wep end GetStickValue=function(b,p) if b==18 then return RS end return oldGS(b,p) end
+ run(500) assert(not cam and not FPV.on()) PAD[12]=true run(66) PAD[3]=true run(1500) PAD[3]=nil PAD[12]=nil run(100) assert(FPV.on() and cam and not UI.open,'on, and no menu') assert(math.abs(cam[1]-W.x)<1 and cam[3]>W.z+1)
+ run(1000) RS=1 run(600) RS=0 run(1200) assert(faced>0,'he turns along') local a=cam open() assert(UI.open and FPV.on()) local yaw=FPV.yaw() RS=1 run(500) RS=0 assert(FPV.yaw()==yaw,'the menu holds it still') shut()
+ wep=303 ret=0 PAD[10]=true run(300) assert(not FPV.on() and ret==1,'the slingshot has its own view') PAD[10]=nil run(600) assert(FPV.on()) wep=-1
+ W.mission=true run(200) assert(not FPV.on()) BM.S.fp_mission=true run(200) assert(FPV.on(),'if he wants') BM.S.fp_mission=false W.mission=false run(200) assert(FPV.on())
+ W.car=true run(500) assert(FPV.on()) W.car=false run(300)
+ run(4000) assert(KEPT[65]==1 or KEPT[65]=='1','kept '..tostring(KEPT[65])) PAD[12]=true PAD[3]=true run(100) PAD[12]=nil PAD[3]=nil run(100) assert(not FPV.on() and not BM.S.fp)
+ CameraSetXYZ,CameraReturnToPlayer,PedFaceHeading,PedGetWeapon,GetStickValue=oldC,oldR,oldF,oldW,oldGS run(3000) print('first person ok') end
 shut() math.randomseed(5) open() for i=1,9000 do if not UI.open and not BM.busy then for k=1,9 do if UI.open then break end open() end end press(math.random(0,9)>7 and O or ({U,D,LF,R,X,X,D,12,10})[math.random(1,9)]) if math.random(1,40)==1 then W.z=W.z+1 end end
 run(3000) assert(not MISSING,MISSING) print('random presses ok') for i=1,14 do print(LOG[i]) end print('MEM KB',gcinfo())

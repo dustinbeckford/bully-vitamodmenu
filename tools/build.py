@@ -13,6 +13,45 @@ import argparse, os, struct, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+def without_names(b):
+    """Leaves out the names of local variables (only error messages use them; a function without any has an empty list here too).
+    Line numbers and everything else stay. Lua 5.0, 32 bit, numbers as floats."""
+    assert b[:5] == b'\x1bLuaP' and b[5:9] == b'\x01\x04\x04\x04', b[:14]
+    num = b[13]                                         # bytes in a number
+    at, out = 14 + num, []
+    out.append(b[:at])
+    def take(n):
+        nonlocal at
+        at += n
+        assert at <= len(b)
+        return b[at - n:at]
+    def integer(): return struct.unpack('<i', take(4))[0]
+    def text(): take(integer())
+    def function():
+        nonlocal at
+        start = at
+        text(); integer(); take(4)                      # source, line, upvalues/parameters/varargs/stack
+        take(4 * integer())                             # line numbers
+        out.append(b[start:at] + b'\0\0\0\0')
+        for _ in range(integer()): text(); integer(); integer()
+        start = at
+        for _ in range(integer()): text()               # names of upvalues
+        for _ in range(integer()):
+            kind = take(1)[0]
+            if kind == 3: take(num)
+            elif kind == 4: text()
+            else: assert kind == 0, kind
+        count = integer()
+        out.append(b[start:at])
+        for _ in range(count): function()
+        start = at
+        take(4 * integer())
+        out.append(b[start:at])
+    function()
+    assert at == len(b)
+    return b''.join(out)
+
+
 PARTS = ['BModMenu', 'BModStr', 'BModFgt', 'BModUi', 'BModMor', 'BModCar']
 
 
@@ -34,14 +73,14 @@ def main():
     write('BModStr.lua', part('data.lua') + 'BMDATA = {LANDMARKS, CLOTHES}\n' + part('street.lua') + scope('race.lua') + scope('ninja.lua'))
     write('BModFgt.lua', part('combat.lua'))
     write('BModUi.lua', part('ui.lua') + scope('text.lua') + scope('lock.lua') + scope('fight.lua') + scope('maker.lua'))
-    write('BModMor.lua', part('more.lua'))
+    write('BModMor.lua', part('more.lua') + scope('fpv.lua'))
     write('BModCar.lua', part('garage.lua') + scope('extra.lua') + scope('phone.lua') + scope('tekken.lua') + scope('hud.lua'))
 
     def comp(p):
         o = os.path.join(tmp, os.path.basename(p) + 'c')
         # run from the file's own folder: the compiler stores the name it is given inside the script
         subprocess.check_call([os.path.abspath(a.luac), os.path.basename(p), o], cwd=os.path.dirname(os.path.abspath(p)))
-        return open(o, 'rb').read()
+        return without_names(open(o, 'rb').read())
     boot_src = os.path.join(menu_dir, 'boot.lua')
     parts = [(n, comp(os.path.join(tmp, n + '.lua'))) for n in PARTS]
     boot = comp(boot_src)
