@@ -126,8 +126,9 @@ function UI.page(name, title, items, side) -- items: a list, or a function that 
 	end
 	PAGES[name] = {title = title, items = items, side = side, cursor = 1}
 end
+local main, left = nil, {} -- the menu's own tabs (the phone has others); the tab each of them was left at
 function UI.tabs(list) -- {{name, page}, ...}
-	UI.TABS = list
+	main, UI.TABS = list, list
 end
 local function top() return stack[table.getn(stack)] end
 local function goTo(p) cursor = p.cursor or 1 dirty = true end
@@ -152,8 +153,10 @@ function UI.close()
 	UI.save()
 	try(PlayerSetControl, 1)
 end
-function UI.show(name) -- opens the menu where it was, or at a tab and a page in it: UI.show({3, "styles"})
+function UI.show(name, list) -- opens the menu where it was, or at a tab and a page in it: UI.show({3, "styles"}). list: other tabs
 	local s = ""
+	left[UI.TABS] = tab
+	UI.TABS = list or main
 	for i, t in ipairs(UI.TABS) do if i > 1 then s = s .. "|" end s = s .. t[1] end
 	send("MT" .. s)
 	if UI.colour then send("MC " .. UI.colour()) end
@@ -161,7 +164,7 @@ function UI.show(name) -- opens the menu where it was, or at a tab and a page in
 	-- buttons still held from opening must be released first
 	held[DOWN], rep[DOWN] = GetTimer(), GetTimer() + 100000
 	stack = {}
-	toTab(name and name[1] or tab)
+	toTab(name and name[1] or left[UI.TABS] or 1)
 	if name and name[2] then UI.push(name[2]) end
 	try(PlayerSetControl, 0)
 	try(SoundPlay2D, "ButtonUp")
@@ -173,6 +176,8 @@ local function back()
 	goTo(top())
 	try(SoundPlay2D, "ButtonDown")
 end
+
+UI.back = back
 
 -- ============================================================ entries
 function UI.link(label, name, d) return {label, function() UI.push(name) end, to = true, d = d} end

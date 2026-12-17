@@ -1,5 +1,6 @@
 ## 1.4 (not released yet)
 
+- **Phone:** a short press of D-pad Up opens it outdoors. Messages that are kept, contacts you can call, jobs, garage, map and camera. Friends, the courier office and the fight club call you while you walk around.
 - **Replay missions:** play every mission you finished again. Save your game first.
 - **Street races:** seven courses against the clock, with bronze, silver and gold for cars and for bikes. There are no opponents: you race the time.
 - **Drift scoring:** points whenever a car goes sideways, up to five times as much for long drifts, and a 60-second drift run. A crash loses the points.

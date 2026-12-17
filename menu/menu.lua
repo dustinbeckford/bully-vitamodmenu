@@ -2,17 +2,17 @@
 -- Hold D-pad Down to open. Up/Down move, Cross select, Circle back, Left/Right change, L/R go to the next tab.
 
 -- the game takes scripts of up to 100 KB only, so there are six (see tools/build.py)
-ImportScript("BModStr.lua") -- data.lua and street.lua
+ImportScript("BModStr.lua") -- data.lua, street.lua and race.lua
 ImportScript("BModFgt.lua") -- combat.lua
-ImportScript("BModUi.lua") -- ui.lua, text.lua, lock.lua and fight.lua
+ImportScript("BModUi.lua") -- ui.lua, text.lua, lock.lua, fight.lua and maker.lua
 ImportScript("BModMor.lua") -- more.lua
-ImportScript("BModCar.lua") -- garage.lua, race.lua, maker.lua and extra.lua
+ImportScript("BModCar.lua") -- garage.lua, extra.lua and phone.lua
 local LANDMARKS, CLOTHES = BMDATA[1], BMDATA[2]
 local UP, DOWN, TRIANGLE = 2, 3, 9
 local OPEN_MS = 600
 local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
 	map = false, info = false, anim = true, drag = true, power = 1, fightM = true, flow = true, auto = "Off", hits = true,
-	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, style = 1, colour = "Gold", drift = true}
+	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then"}
 for k, v in pairs(STREET.DEFAULTS) do S[k] = v end
 BM.S = S
 local try, yes, is, down, send, notify, whole, hit = BM.try, BM.yes, BM.is, BM.down, BM.send, BM.notify, BM.whole, BM.hit
@@ -801,7 +801,7 @@ end
 STREET.start({S = S, notify = notify, me = function() return me end, lesson = FIGHT.lesson,
 	cross = function() return not UI.open and down(7) end,
 	free = function() return not is(MissionActive) and not job and not BM.busy end,
-	hold = function() return not UI.open and down(UP) end,
+	hold = function() return not UI.open and not PHONE.busy() and down(UP) end,
 	rode = SOCIAL.rode, painted = GARAGE.painted, bribed = function() LIFE.count("bribes") end,
 	sit = BM.sit,
 	tune = function(row, a, b, c, d, e) send("H " .. row .. " " .. a .. " " .. b .. " " .. c .. " " .. d .. " " .. e) end})
@@ -824,6 +824,7 @@ local function everyFrame(now)
 	FIGHT.update(now, UI.open or job ~= nil or CLUB.hold())
 	street(now)
 	LIFE.update(now)
+	PHONE.update(now)
 	if S.sprint and now - (C.sprintT or 0) > 3000 then C.sprintT = now try(PedSetInfiniteSprint, me, true) end
 	if not UI.open and not BM.busy then
 		triangleCars(now)
@@ -862,13 +863,13 @@ page("cars", "CARS", {link("My vehicles", "garage"), link("Spawn a vehicle", "sp
 	toggle("Get-in animation", "anim", function() T.failIn, T.failOut = 0, 0 end),
 	toggle("People can drag you out", "drag"), toggle("Crashes hurt", "st_crash"), pick("Speedometer", "st_speedo", STREET.UNITS)})
 page("crew", "CREW AND FRIENDS", {
-	link("Friends", "friends"),
+	{"Phone", function() PHONE.open() end}, link("Friends", "friends"),
 	{"Recruit student", STREET.recruitNearest},
 	{"Crew: attack my target", STREET.attack, function() return STREET.crewSize() .. " of " .. STREET.MAX end},
 	{"Send the crew home", function() STREET.dismiss() end},
 	{"Bribe prefect or police", STREET.bribeNearest},
 	toggle("Hold D-pad Up for it", "st_talk"),
-	{"Courier job", JOBS.start, JOBS.label}, link("Fight club", "club"),
+	{"Courier job", function() JOBS.start() end, JOBS.label}, link("Fight club", "club"),
 })
 page("cheats", "CHEATS", {
 	toggle("Unlimited health", "god"), toggle("Never wanted", "wanted"),
@@ -939,6 +940,8 @@ UI.keep(52, "st_speedo", STREET.UNITS)
 UI.keep(53, "st_guard", STREET.GUARDS)
 UI.keep(56, "lk_mode", LOCK.MODES)
 UI.keep(34, "drift")
+UI.keep(57, "phone")
+UI.keep(58, "calls", PHONE.CALLS)
 UI.keep(54, "colour", {"Gold", "Blue", "Green", "Red", "Purple", "White"})
 -- the name of a combo is kept as its number in the list of the style; "Best" is the first
 local function comboAt(put)
@@ -982,7 +985,7 @@ local function greet() -- once the player has really walked a little (the script
 		if d < 1 then H.walk = H.walk + d else H.walk = 0 end
 		if H.walk > 4 then
 			H.hello = true
-			UI.toast("Bully Modern", "Hold D-pad Down for the menu", "gold")
+			UI.toast("Bully Modern", "Hold D-pad Down for the menu, tap D-pad Up for the phone", "gold")
 		end
 	end
 	H.x, H.y = x, y

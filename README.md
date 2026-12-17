@@ -16,7 +16,7 @@ the port never draws text that scripts print.
 | Map | Fast travel to every district and its landmarks, **pins of your own**, waypoints with a route along the streets, street map and clock on or off |
 | Cars | **My vehicles** (register, buy, sell, have them brought to you), spawn any car, tuning and paint, **races and drift scoring**, drive the nearest one, car power, friends ride along, Triangle enters any car, crash damage, speedometer |
 | Fight | Fighting style, **one-button combo** and which combo it does, combo list, **combo practice**, **your own style and combo**, **lock-on**, **advanced targeting**, reversing grabs, dodge, auto defence |
-| Crew | **Friends**, recruit students, orders, bribes, **courier job**, **fight club** |
+| Crew | **Phone**, **friends**, recruit students, orders, bribes, **courier job**, **fight club** |
 | Jimmy | **Level and perks**, **daily challenges**, **statistics**, weapons, unlocks and clothes, **replay missions**, money multiplier |
 | World | How smart prefects, police and students are, dorm rooms open, time of day, weather, **photo mode** |
 | Cheats | Unlimited health, never wanted, unlimited ammo, 1-hit KO, super jump, infinite sprint, refill health, clear trouble |
@@ -139,6 +139,7 @@ down, it moves on by itself.
 **People and crew:**
 - **Bribes:** hold **D-pad Up** next to a prefect or police officer while you are in trouble, or use the menu. The price rises with the trouble and with every bribe. They may refuse, which makes it worse. Once paid, they overlook small things for 45 seconds.
 - **Your own crew:** hold **D-pad Up** next to a student to recruit them, up to three at a time. Friends join for free, others want money, and those who can't stand you refuse. They follow you and fight whoever you fight. They go home when a mission starts. They and friends take the free seats of your car.
+- **Phone:** outdoors, press **D-pad Up** briefly. It has messages, contacts, jobs, garage, map, camera and options. When it rings, D-pad Up answers and D-pad Down ignores; the same buttons say yes and no. Calls come now and then, often or never, and "Ring me now" under Options brings one at once. It is off indoors, in missions and while you hold L or R.
 - **Going steady:** ten of the friends can be asked, as in the PC version, once the friendship is at 70%. It brings 10% more XP and more invitations. One person at a time.
 - **Friends:** write to people, bring presents, hang out somewhere, or ask for help in a fight. The better they know you, the more they do for you.
 - **Fight club:** ten ranks, survival and bets in the warehouse at the docks. Fists only, and nobody gets expelled.

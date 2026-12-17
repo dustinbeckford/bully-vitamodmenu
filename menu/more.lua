@@ -285,7 +285,7 @@ local PEOPLE = {
 }
 local GIFTS = {{"Sweets", 300}, {"Comic", 400}, {"Book", 400}, {"Soda", 150}}
 local STEPS = {{85, "Best friend"}, {60, "Close friend"}, {30, "Friend"}, {10, "Acquaintance"}, {0, "Stranger"}}
-local DID = {text = 1, gift = 2, help = 4, out = 8, ride = 16}
+local DID = {text = 1, gift = 2, help = 4, out = 8, ride = 16, call = 32}
 local O = {t = 0}
 for i, p in ipairs(PEOPLE) do p.at, p.n = 196 + 4 * i, i end
 for _, n in ipairs({3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) do PEOPLE[n].may = true end -- the same ten as on the PC
@@ -313,8 +313,6 @@ local function today(p, what) -- once a day each
 	set(p.at + 2, get(p.at + 2, 0) + DID[what])
 	return true
 end
-local CHAT = {"Hey! Nothing much going on here.", "Did you see what happened in class?", "Stay out of trouble, Hopkins.", "We should do something soon!",
-	"Gary is up to something again, I'm telling you.", "Crabblesnitch was looking for you.", "The food today... don't ask.", "Thanks for writing. Made my day."}
 local RIDE = {"Nice car! Is it yours?", "Shotgun!", "Keep your eyes on the road, Hopkins.", "Can we put some music on?", "Slow down, will you?",
 	"Beats walking.", "Whatever you did at school today, I don't want to know.", "Turn left. No, the other left!", "Don't let the prefects see us.",
 	"We should do this more often."}
@@ -458,13 +456,28 @@ local function invites(now)
 	O.nextInv = now + math.random(360000, 720000)
 	local may = {}
 	for _, p in ipairs(PEOPLE) do
-		if like(p) >= 20 then for i = 1, steady(p) and 3 or 1 do table.insert(may, p) end end -- three times as likely
+		if like(p) >= 20 and not did(p, "out") then for i = 1, steady(p) and 3 or 1 do table.insert(may, p) end end -- three times as likely
 	end
 	local n = table.getn(may)
 	if n == 0 then return end
 	local p = may[math.random(n)]
 	O.inv = {p = p, place = favourite(p), t = now}
-	UI.toast(p[1], "Want to hang out at the " .. O.inv.place[1] .. "? (menu, Crew, Friends)", "phone")
+	if not PHONE.invite(p.n) then PHONE.receive(p.n, 21) end -- a call or a message
+end
+SOCIAL.PEOPLE, SOCIAL.like, SOCIAL.change, SOCIAL.today, SOCIAL.did, SOCIAL.goOut, SOCIAL.favourite = PEOPLE, like, change, today, did, goOut, favourite -- for phone.lua
+function SOCIAL.outing() return O.out end
+function SOCIAL.invitation() return O.inv end
+function SOCIAL.accept()
+	local i = O.inv
+	if not i then notify("Too late") return end
+	O.inv = nil
+	goOut(i.p, i.place, true)
+end
+function SOCIAL.write(p)
+	if not today(p, "text") then notify(p[1] .. " hasn't answered yet. Try tomorrow.") return end
+	change(p, 2)
+	notify("Message sent")
+	PHONE.answer(p.n)
 end
 local function quarrels(now) -- hitting a friend costs friendship
 	local x, y, z = place()
@@ -497,11 +510,8 @@ local function askSteady(p)
 end
 UI.page("friend", "FRIEND", function()
 	local p = O.who or PEOPLE[1]
-	local items = {{"Write a message", function()
-			if not today(p, "text") then notify(p[1] .. " hasn't answered yet. Try tomorrow.") return end
-			change(p, 2)
-			UI.toast(p[1], CHAT[math.random(table.getn(CHAT))], "phone")
-		end, d = "Once a day. Keeps the friendship going."},
+	local items = {{"Write a message", function() SOCIAL.write(p) end, d = "Once a day. Keeps the friendship going. The answer comes a little later."},
+		{"Call", function() PHONE.call(p) end, d = "Talk for a moment, and meet if you like. Counts once a day."},
 		{"Hang out: " .. p[4], function() goOut(p, favourite(p)) end, d = "The place " .. p[1] .. " likes best. You walk or drive there together."},
 		{"Hang out: Town Square", function() goOut(p, places()[12] or places()[1]) end, d = "Meet in town. You walk or drive there together."},
 		{"Ask for help", function() help(p) end, d = "Comes over and fights on your side. Once a day, for friends."}}
@@ -527,7 +537,7 @@ UI.page("friends", "FRIENDS", function()
 	local items = {}
 	if O.out then table.insert(items, {"Say goodbye to " .. O.out.p[1], function() change(O.out.p, -3) endOuting("Oh. Okay. Another time, then.") end}) end
 	if O.inv then
-		table.insert(items, {"Accept: " .. O.inv.p[1], function() local i = O.inv O.inv = nil goOut(i.p, i.place, true) end, d = "Wants to hang out at the " .. O.inv.place[1] .. "."})
+		table.insert(items, {"Accept: " .. O.inv.p[1], SOCIAL.accept, d = "Wants to hang out at the " .. O.inv.place[1] .. "."})
 	end
 	for _, p in ipairs(PEOPLE) do
 		local q = p
@@ -553,7 +563,7 @@ local function dropJob(ok, text)
 		J = {}
 	end
 end
-function JOBS.start()
+function JOBS.start(factor) -- factor: pays more (a job offered on the phone)
 	if J.to then dropJob(false, "You gave it up") return end
 	if not BM.free() then return end
 	if RACE.on() then notify("Finish the race first") return end
@@ -569,7 +579,7 @@ function JOBS.start()
 	local m, n = may[math.random(k)], J.streak or 0
 	-- the way is about 1.4 times as long as the straight line; every delivery in a row leaves a little less time
 	local sec = math.floor(m[2] * 1.4 / 7.5 * math.max(0.7, 1 - n * 0.04) + 15)
-	J = {to = m[1], streak = n, ends = GetTimer() + sec * 1000, pay = math.floor(300 + m[2] * 2 + n * 150), began = GetTimer()}
+	J = {to = m[1], streak = n, ends = GetTimer() + sec * 1000, pay = math.floor((300 + m[2] * 2 + n * 150) * (factor or 1)), began = GetTimer()}
 	BM.goal("Delivery: " .. m[1][1], m[1][2], m[1][3])
 	UI.close()
 	UI.toast("Package for: " .. m[1][1], sec .. " seconds, " .. dollars(whole(reward(J.pay))), "phone")
@@ -777,6 +787,11 @@ local function bet() -- one fight against somebody, for money
 	end)
 end
 function CLUB.hold() return C.hold end
+function CLUB.next() -- who is next, and for how much; nothing when he is the champion
+	local r = LADDER[get(103, 0) + 1]
+	if r then return r[1][2] .. (r[2] and ", " .. r[2][2] or "") .. (r[3] and ", " .. r[3][2] or ""), dollars(r.prize) end
+end
+function CLUB.fight() ladder(math.min(get(103, 0) + 1, table.getn(LADDER))) end
 UI.page("club", "FIGHT CLUB", function()
 	if BM.busy then return {{"Leave", function() C.quit = true UI.close() end, d = "Out of the warehouse, back to where you came from."}} end
 	local items = {{"Survival", survival, function() return "record " .. LIFE.stat("waves") end, d = "Wave after wave until you go down. The prize grows with every wave."},
