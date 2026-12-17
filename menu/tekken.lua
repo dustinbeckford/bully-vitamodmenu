@@ -83,6 +83,9 @@ explain("upair", "Square", "Up air")
 explain("fair", "Triangle", "Knee Smash")
 explain("throw", "R + Square", "Down throw")
 
+-- the third light attack with the stick ends the combo in another way
+local ENDER = {f = m("thrust", "fall", 10, "Blast ender"), b = m("upper", "launch", 7, "Launch ender"), s = m("hook", "crumple", 7, "Stun ender")}
+
 -- ============================================================ what a button does
 local T -- a 10-hit combo: n = the next blow, t = the last press
 local function other(c) -- somebody else Jimmy's stick points at, close enough to hit
@@ -143,6 +146,11 @@ function COMBAT.input(now, b, c)
 	if b == CIRCLE then return nil end
 	local p = other(c)
 	if p then return {id = "side", mv = OTHER, p = p} end
+	if b == LIGHT and c.chain and (c.keys == "LL" and not c.more or c.keys == "L" and c.more) and not c.full then
+		if c.y > 0.6 then return {id = "ender", mv = ENDER.f} end
+		if c.y < -0.6 then return {id = "ender", mv = ENDER.b} end
+		if math.abs(c.x) > 0.6 then return {id = "ender", mv = ENDER.s} end
+	end
 	if c.chain or c.busy then return nil end -- in the middle of a combo the stick changes nothing
 	local dir = st.dir or DIR
 	if b == LIGHT then -- back + Square is the sweep already

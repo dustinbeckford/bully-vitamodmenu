@@ -10,7 +10,7 @@ STREET.GUARDS = {"Off", "Dodge", "Parry", "Both"}
 STREET.UNITS = {"km/h", "mph", "Off"}
 STREET.STEPS = {1, 1.1, 1.2, 1.35, 1.5, 1.75, 2, 0.75}
 STREET.PRESETS = {{"Standard", 1, 1, 1, 1, 1}, {"Street", 1.1, 1.2, 1.1, 1.2, 1}, {"Sport", 1.2, 1.35, 1.2, 1.35, 1.1},
-	{"Race", 1.35, 1.75, 1.35, 1.5, 1.1}, {"Drift", 1.1, 1.5, 0.75, 1, 1.2}}
+	{"Race", 1.35, 1.75, 1.35, 1.5, 1.1}, {"Drift", 1.1, 1.5, 0.75, 1, 1.2}, {"Weighty", 1, 1.1, 0.75, 1, 0.75}}
 STREET.PAINT = {{"Black", 0}, {"White", 1}, {"Silver", 77}, {"Red", 14}, {"Dark red", 12}, {"Orange", 26}, {"Yellow", 6}, {"Green", 46},
 	{"Bright blue", 7}, {"Dark blue", 53}, {"Purple", 5}}
 

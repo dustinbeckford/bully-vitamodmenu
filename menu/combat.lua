@@ -570,6 +570,7 @@ local function land(now, seen)
 	-- in missions people only react the way the game wants it: some of the bosses wait for certain hits
 	if E.missions() or yes(PedIsDead, p) or (num(PedGetHealth, p) or 1) <= 0 then return end
 	try(PedSetActionNode, p, HIT .. REACT[mv.act], "Act/HitTree.act")
+	if mv.act == "fall" then COMBAT.knock(now, p, mv) end
 	if mv.act == "launch" then
 		local n = 0
 		if b.air and F.air then n = F.air.n end
@@ -825,22 +826,12 @@ local function super(now) -- all three bars, or one to finish somebody who can h
 	F.queued = {script = true, at = now, t = now, x = 0, y = 0}
 	if E.shout then E.shout(need == 0 and "RAGE ART" or "SUPER", F.style.name) end
 end
-local function breaker(now) -- out of somebody's combo
-	local p = opponent(2.6)
-	if not plays(E.me(), HIT) or plays(E.me(), HIT .. "/Standing/BlockHits") or not p or not pay(100, "A breaker") then return end
-	E.normal()
-	shield(now, 900)
-	F.next = now + 200
-	hurt(p, 2)
-	if not E.missions() then try(PedSetActionNode, p, HIT .. REACT.fall, "Act/HitTree.act") end
-	if E.shout then E.shout("BREAKER", "") end
-end
 -- R held: guard. With a button it is one of the strong moves. True while R has the buttons.
 local function guarding(now)
 	local held = E.guard and E.guard()
-	if held and not A.guard then A.guard = now if not plays(E.me(), HIT) then F.queued, F.queued2 = nil, nil end
+	if held and not A.guard then A.guard = now COMBAT.late(now, plays(E.me(), HIT) and not plays(E.me(), HIT .. "/Standing/BlockHits")) if not plays(E.me(), HIT) then F.queued, F.queued2 = nil, nil end
 	elseif not held then A.guard = nil end
-	if not held then return false end
+	if not held then A.charge = nil return false end
 	if edge(LIGHT) then
 		A.guard = 0 -- no parry any more
 		F.queued = {t = now, at = now, x = 0, y = 0, adv = true, id = "throw", mv = F.style.special and F.style.special.throw or THROW}
@@ -856,12 +847,15 @@ local function guarding(now)
 			F.queued = {t = now, at = now, x = 0, y = 0, adv = true, id = id, mv = better(mv)}
 		end
 	end
-	if edge(CROSS) then A.guard = 0 breaker(now) end
+	A.charge = COMBAT.focus(now)
+	if edge(CROSS) then A.guard = 0 if plays(E.me(), HIT) and not plays(E.me(), HIT .. "/Standing/BlockHits") then COMBAT.breaker(now, opponent(2.6)) end end
 	return true
 end
 function COMBAT.power() return F.power or 0 end
+COMBAT.charge, COMBAT.pay, COMBAT.hurt, COMBAT.shield = charge, pay, hurt, shield -- for ninja.lua
+function COMBAT.free(now, ms) E.normal() shield(now, ms) F.queued, F.queued2, F.start, F.blow, F.script, F.next = nil, nil, nil, nil, nil, now + 120 end
 function COMBAT.guard(now) -- how long he has been guarding (ms); nil = he is not. Not while he hits somebody himself
-	if not A.on or not A.guard or A.seen ~= now and now - A.seen > 100 or F.jump or F.start or F.script or now < F.next then return nil end
+	if not A.on or not A.guard or A.charge or A.seen ~= now and now - A.seen > 100 or F.jump or F.start or F.script or now < F.next then return nil end
 	return now - A.guard
 end
 function COMBAT.parried(now) charge(25) COMBAT.dodged(now) end
@@ -870,7 +864,7 @@ function COMBAT.wounded() return F.style and F.style.light and (F.power or 0) >=
 -- what a button does now: tekken.lua knows about dashes, directions, 10-hit combos and other opponents. false = nothing at all
 local function pressed(now, b, q)
 	local r = COMBAT.input and COMBAT.input(now, b, {x = F.sx, y = F.sy, style = F.style, p = opponent(7), last = F.last, dash = A.dashT and now - A.dashT,
-		chain = F.keys and F.keys ~= "" and now - F.last < 1300, full = F.queued2 ~= nil, busy = F.queued ~= nil or F.start ~= nil,
+		chain = F.keys and F.keys ~= "" and now - F.last < 1300, keys = F.keys, more = F.queued ~= nil, full = F.queued2 ~= nil, busy = F.queued ~= nil or F.start ~= nil,
 		up = F.air ~= nil or F.jump ~= nil, hurt = plays(E.me(), HIT), jump = F.jump ~= nil})
 	if r == false then return end
 	if r then A.dashT = nil end

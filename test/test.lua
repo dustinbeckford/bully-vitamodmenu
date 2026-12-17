@@ -6,7 +6,7 @@ local MENU_SRC = readAll('menu/menu.lua') do local a,b=string.find(MENU_SRC,'--@
 local function part(name, src) return assert(loadstring(src, name))() end
 ImportScript = function(f) -- the same parts as in tools/build.py
  if f == 'BModFgt.lua' then part('combat', readAll('menu/combat.lua'))
- elseif f == 'BModStr.lua' then part('street', readAll('menu/data.lua') .. 'BMDATA = {LANDMARKS, CLOTHES}\n' .. readAll('menu/street.lua')) part('race', readAll('menu/race.lua'))
+ elseif f == 'BModStr.lua' then part('street', readAll('menu/data.lua') .. 'BMDATA = {LANDMARKS, CLOTHES}\n' .. readAll('menu/street.lua')) part('race', readAll('menu/race.lua')) part('ninja', readAll('menu/ninja.lua'))
  elseif f == 'BModUi.lua' then for _, n in ipairs({'ui', 'text', 'lock', 'fight', 'maker'}) do part(n, readAll('menu/' .. n .. '.lua')) end
  elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'extra', 'phone', 'tekken'}) do part(n, readAll('menu/' .. n .. '.lua')) end else error(f) end end
 T=0 PAD={} LOG={} W={area=0,x=270,y=-110,z=6.4,hp=100,pp=200,mission=false,car=false,wep=-1,owned={},cl={},ctl=1,h=10}
@@ -192,6 +192,7 @@ do local SQ=6 local drawn,oldTarget,oldMe,oldPos2=PedIsPlaying,PedGetTargetPed,P
  W.car=false W.mission=false COP.x,COP.y,COP.z=W.x+1,W.y,W.z
  local function square(ms) PAD[SQ]=true run(ms) PAD[SQ]=nil run(60) end
  local function got(what,n) assert(nodes[n or 1] and sfind(nodes[n or 1],what,1,true),what..' / '..tostring(nodes[n or 1])) end
+ BM.S.knock=false -- these count on the opponent staying where he is
  local function reset() nodes={} run(3000) nodes={} end
  local function flip(l) go('FIGHT') local r=at(l) press(X) local v=val(l) shut() return v end
  local function style(n) go('FIGHT') at('Fighting style') press(X) for i=1,20 do if M.shown.first+M.shown.cur==n then break end press(D) end press(X) run(700) shut() assert(FIGHT.style()==COMBAT.STYLES[n]) end
@@ -346,7 +347,7 @@ do local kept PedLockTarget=function(a,b,c) kept=b end TARGET=-1 FIGHTING=true C
  PedGetTargetPed=oldT FIGHTING=false print('lock ok') end
 quiet() CARS_NEAR=nil
 -- fighter controls: jump, guard and parry, footwork, throws, power, K.O., locking on by itself, the camera from the side
-do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIGHT.choose(1) run(4000) BM.S.foes='Off' BM.S.lk_auto='Off' BM.S.camera='Off' BM.S.advanced=true BM.S.tri=false
+do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIGHT.choose(1) run(4000) BM.S.foes='Off' BM.S.lk_auto='Off' BM.S.camera='Off' BM.S.advanced=true BM.S.tri=false BM.S.knock=true
  local SQ,TR,CI,XX,RB=6,9,8,7,12 if BM.S.auto~='Off' then BM.S.auto='Off' end
  local old={} for _,k in ipairs({'PedLockTarget','PedGetTargetPed','PlayerSetPosSimple','PedSetActionNode','PedIsPlaying','PedApplyDamage','PedFaceObjectNow','EffectCreate','GetStickValue','PedSetEffectedByGravity','PedGetWeapon','PedIsDead','PedFindInAreaXYZ','PedGetMaxHealth','CameraSetXYZ','CameraReturnToPlayer'}) do old[k]=_G[k] end
  PedGetWeapon=function() return -1 end
@@ -400,6 +401,25 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
  BM.S.camera='Fight club' step(500) assert(not cam) BM.S.camera='Always' fresh() step(1500) assert(cam,'camera') local side=math.abs(cam[2]-W.y) assert(side>3 and math.abs(cam[1]-(W.x+.6))<.3,'from the side '..side)
  local right=(cam[5]-cam[2])*1 COP.x=W.x+5 local s=-1 if cam[5]<cam[2] then s=1 end push(s,0) push(s,0) step(500) assert(not has(mine,'Evade') and COP.x-W.x<1.6,'forward is sideways on the stick '..COP.x-W.x..' '..last())
  local n=ret open() assert(ret==n+1) shut() BM.S.camera='Off' step(1000) cam=nil step(300) assert(not cam)
+ -- the ninja things: changing places just too late, charging, heavy blows that send them sliding, three ways to end a combo
+ do local near,set0=FOE.near,PedSetPosXYZ PedSetPosXYZ=function(p,x,y,z) assert(p==5 and z) COP.x,COP.y,COP.z=x,y,z end FOE.near=function() return {5} end FIGHT.choose(1) EHP=100
+  step(30000) assert(COMBAT.marks()==4,'four '..COMBAT.marks())
+  fresh() step(400) local x0,cx=W.x,COP.x held=true W.hp=170 step(99) PAD[RB]=true step(60) assert(W.x==cx and COP.x==x0,'changed places '..W.x..' '..COP.x) assert(W.hp==200,'unhurt '..W.hp) assert(COMBAT.marks()==3,COMBAT.marks()) step(60) assert(sfind(FIGHTS.Y.s,'SUBSTITUTION',1,true),FIGHTS.Y.s) held=false PAD[RB]=nil step(900) assert(W.hp==200)
+  fresh() x0=W.x held=true W.hp=170 step(600) PAD[RB]=true step(60) assert(W.x==x0 and COMBAT.marks()>=3 and W.hp==170,'too late') held=false PAD[RB]=nil
+  fresh() x0=W.x W.mission=true held=true step(99) PAD[RB]=true step(60) assert(W.x==x0,'not in missions') held=false PAD[RB]=nil W.mission=false
+  step(30000) for i=1,6 do fresh() held=true step(99) PAD[RB]=true step(60) held=false PAD[RB]=nil end assert(COMBAT.marks()<=2 and COMBAT.marks()>=0,'used up '..COMBAT.marks()) step(8000) local k=COMBAT.marks() step(7100) assert(COMBAT.marks()==math.min(4,k+1),'comes back')
+  -- charging: the meter goes up, there is no guard meanwhile, and the phone stays in his pocket
+  COMBAT.pay(COMBAT.power()) fresh() PAD[RB]=true PAD[2]=true step(1500) assert(COMBAT.power()>=25 and COMBAT.power()<=50,'charged '..COMBAT.power()) assert(not COMBAT.guard(T),'open') assert(not PHONE.busy()) PAD[2]=nil step(100) assert(COMBAT.guard(T),'guards again') PAD[RB]=nil step(300) assert(not PHONE.busy())
+  -- knockback: along the line of the blow, 1 to 3 m; a wall stops it and hurts; off = he stays
+  local function shove() fresh() ST[17]=1 step(60) tap(TR) ST[17]=0 step(2000) end
+  fresh() x0=COP.x shove() assert(has(theirs,'KNOCKDOWN'),last()) local far=COP.x-W.x print('slides',far) assert(far>2 and far<4.5,'slides '..far)
+  local setP=PedSetPosXYZ local wall=W.x+1.7 PedSetPosXYZ=function(p,x,y,z) setP(p,math.min(x,wall),y,z) end shove() assert(has(theirs,'BODYSTUN') and COP.x<=wall+.01 and sfind(FIGHTS.Y.s,'WALL HIT',1,true),'wall '..COP.x-W.x) PedSetPosXYZ=setP
+  BM.S.knock=false shove() local still=COP.x-W.x assert(still<1.6,'stays '..still) BM.S.knock=true
+  W.mission=true shove() assert(COP.x-W.x<1.6,'not in missions') W.mission=false
+  -- enders
+  local function ender(x,y) EHP=100 fresh() tap(SQ,40) step(380) tap(SQ,40) step(60) ST[16],ST[17]=x,y step(40) tap(SQ,40) step(1200) ST[16],ST[17]=0,0 return table.concat(theirs,' ') end
+  local a,b,c=ender(0,1),ender(0,-1),ender(1,0) assert(sfind(a,'KNOCKDOWN',1,true),'forward '..a) assert(sfind(b,'Front_Float',1,true),'back '..b) assert(sfind(c,'BODYSTUN',1,true),'side '..c)
+  FOE.near,PedSetPosXYZ=near,set0 print('ninja ok') end
  -- tekken: 10-hit combos, dashes, directions, the unblockable, somebody else, rage
  local two=false PedFindInAreaXYZ=function() if two then return true,0,5,6 end return true,0,5 end local oldPos,oldIn,oldTree,fac=PedGetPosXYZ,PedIsInCombat,PedGetTargetPed,PedGetFaction local O2={x=0,y=0} local oldV=PedIsValid PedIsValid=function(p) return p==6 or oldV(p) end
  PedGetPosXYZ=function(p) if p==6 then return O2.x,O2.y,W.z end return oldPos(p) end PedIsInCombat=function(p) if p==6 then return two end return oldIn(p) end PedGetTargetPed=function(p) if p==6 then return 0 end return oldTree(p) end

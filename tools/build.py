@@ -31,7 +31,7 @@ def main():
     def part(name): return open(os.path.join(menu_dir, name), encoding='utf-8').read()
     def scope(name): return '\ndo\n' + part(name) + '\nend\n'
     write('BModMenu.lua', part('menu.lua').replace('--@foe.lua\n', scope('foe.lua')))
-    write('BModStr.lua', part('data.lua') + 'BMDATA = {LANDMARKS, CLOTHES}\n' + part('street.lua') + scope('race.lua'))
+    write('BModStr.lua', part('data.lua') + 'BMDATA = {LANDMARKS, CLOTHES}\n' + part('street.lua') + scope('race.lua') + scope('ninja.lua'))
     write('BModFgt.lua', part('combat.lua'))
     write('BModUi.lua', part('ui.lua') + scope('text.lua') + scope('lock.lua') + scope('fight.lua') + scope('maker.lua'))
     write('BModMor.lua', part('more.lua'))
