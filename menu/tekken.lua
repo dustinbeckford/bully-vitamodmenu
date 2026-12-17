@@ -21,17 +21,14 @@ fighter("King", m("knee"), m("thrust", "fall", 14, "Konvict Kick"), "stomp", {
 local LIMB = {m("left"), m("right"), m("low"), m("kick")}
 local LAST = {"hook", "straight", "thrust", "kick"}
 local TENS = {
-	["Mishima (Kazuya)"] = {2, 1, 2, 2, 3, 4, 4, 3, 2, 1}, ["Heihachi Mishima"] = {2, 1, 2, 2, 3, 4, 4, 3, 2, 1}, ["Jin Kazama"] = {2, 3, 3, 3, 2, 1, 2, 3, 4, 2},
+	["Mishima (Kazuya)"] = {2, 1, 2, 2, 3, 4, 4, 3, 2, 1}, ["Heihachi Mishima"] = {2, 1, 2, 2, 3, 4, 4, 1, 2, 1}, ["Jin Kazama"] = {2, 3, 3, 3, 2, 1, 2, 3, 4, 2},
 	["Paul Phoenix"] = {1, 2, 3, 2, 1, 2, 1, 4, 2, 1}, ["King"] = {1, 2, 1, 1, 2, 4, 4, 4, 1, 3},
 }
-local function unblockable(name, fx) return m("straight", "fall", 24, name, {through = true, delay = 750, glow = fx, fx = fx}) end
 -- dir: the stick with Square (L) or Triangle (T): f forward, s sideways, b back. run: the same buttons out of a dash
 local DIR = {Lf = m("cross", "crumple", 5, "Lunge punch"), Ls = m("hook", "crumple", 5, "Side hook"), Tf = m("thrust", "fall", 8, "Front kick"), Ts = m("kick", "fall", 8, "Side kick"),
 	Tb = m("upper", "launch", 6, "Uppercut")}
 local RUN = {L = m("straight", "fall", 9, "Running punch"), T = m("knee", "launch", 8, "Running knee")}
 local OTHER = m("hook", "fall", 7, "Side strike") -- somebody else who comes too close
-local MISHIMA = {Lf = m("cross", "crumple", 6, "Devil Fist"), Ls = DIR.Ls, Tf = m("thrust", "fall", 11, "Left Splits Kick"), Ts = m("kick", "fall", 10, "Roundhouse"),
-	Tb = unblockable("Unblockable", SPARK)}
 for name, limbs in pairs(TENS) do
 	local st = COMBAT.find(name)
 	for i, l in ipairs(limbs) do
@@ -39,11 +36,14 @@ for name, limbs in pairs(TENS) do
 		st.special["ten" .. i] = {a[1], a[2], a[3], a[4], a[5], act = "crumple", hurt = 1.5, name = "Hit " .. i}
 	end
 	st.special.ten10 = m(LAST[limbs[10]], "fall", 14, "10 hits!", {fx = SPARK})
-	st.dir = MISHIMA
-	st.wave = true -- dashes follow each other quickly
 end
-COMBAT.find("Paul Phoenix").dir = {Lf = m("cross", "crumple", 6, "Jab step"), Ls = DIR.Ls, Tf = m("thrust", "fall", 11, "Side kick"), Ts = DIR.Ts, Tb = unblockable("Burning Fist", FIRE)}
-COMBAT.find("King").dir = {Lf = m("cross", "crumple", 6, "Elbow"), Ls = DIR.Ls, Tf = m("thrust", "fall", 11, "Big boot"), Ts = DIR.Ts, Tb = unblockable("Unblockable", SPARK)}
+-- Kazuya's alone, nobody else may get these: the unblockable, electric after electric in the air (loop), dashes that follow each other at once (wave)
+local KAZUYA = COMBAT.find("Mishima (Kazuya)")
+KAZUYA.loop, KAZUYA.wave = true, true
+KAZUYA.dir = {Lf = m("cross", "crumple", 6, "Devil Fist"), Ls = DIR.Ls, Tf = m("thrust", "fall", 11, "Left Splits Kick"), Ts = m("kick", "fall", 10, "Roundhouse"),
+	Tb = m("straight", "fall", 24, "Unblockable", {through = true, delay = 750, glow = SPARK, fx = SPARK})}
+COMBAT.find("Paul Phoenix").dir = {Lf = m("cross", "crumple", 6, "Jab step"), Ls = DIR.Ls, Tf = m("thrust", "fall", 11, "Side kick"), Ts = DIR.Ts, Tb = DIR.Tb}
+COMBAT.find("King").dir = {Lf = m("cross", "crumple", 6, "Elbow"), Ls = DIR.Ls, Tf = m("thrust", "fall", 11, "Big boot"), Ts = DIR.Ts, Tb = DIR.Tb}
 
 -- ============================================================ what a button does
 local T -- a 10-hit combo: n = the next blow, t = the last press
@@ -75,7 +75,7 @@ function COMBAT.input(now, b, c)
 	local sp = st.special
 	if c.hurt or c.up then
 		T = nil
-		if c.up and not c.hurt and not c.jump and b == LIGHT and c.dash and c.dash < 130 and sp and sp.electric then return {id = "electric"} end -- dash, electric, dash, electric
+		if c.up and not c.hurt and not c.jump and b == LIGHT and c.dash and c.dash < 130 and st.loop then return {id = "electric"} end -- dash, electric, dash, electric
 		return nil
 	end
 	if T and now - math.max(T.t, c.last) > 1100 and not c.busy then T = nil end

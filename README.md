@@ -151,10 +151,17 @@ down, it moves on by itself.
 | Input | Move |
 |---|---|
 | Forward twice, Triangle, then any button nine times | 10-hit combo |
-| Back + Triangle | Unblockable: slow, no guard stops it and nobody dodges it |
 | Forward twice, Square | Wind God Fist, Deathfist or Giant Swing |
 | Forward twice, Circle | Spinning Demon, Falling Leaf and so on |
-| Flick forward and Circle at once (Kazuya, Jin, Heihachi) | Electric. Again in time while they are in the air: up to three more |
+| Flick forward and Circle at once (Kazuya, Jin, Heihachi) | Electric |
+
+Every one of them has the 10-hit combo and the moves of his own game. **Only Kazuya** has these:
+
+| Input | Move |
+|---|---|
+| Back + Triangle | Unblockable: slow, no guard stops it and nobody dodges it |
+| The electric again, in time, while they are in the air | Electric loop: up to three more |
+| Forward twice, again and again | Wave dash: his dashes follow each other at once |
 
 With a quarter of his health left Jimmy is in **rage**: he hits harder, and one super is free.
 

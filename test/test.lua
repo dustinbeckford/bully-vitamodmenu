@@ -408,7 +408,7 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
  local function ready(name) local _,i=COMBAT.find(name) FIGHT.choose(i) step(1500) W.hp=200 if not LOCK.kept() then tap(10,100) step(300) end fresh() EHP=1000 ids,who={},{} assert(LOCK.kept() and COMBAT.advanced(),name) end
  local function hits(w) for _,i in ipairs(ids) do if i==w then return true end end end
  local function dash() push(0,1) push(0,1) end
- local order={['Mishima (Kazuya)']={2,1,2,2,3,4,4,3,2,1},['Jin Kazama']={2,3,3,3,2,1,2,3,4,2},['King']={1,2,1,1,2,4,4,4,1,3}}
+ local order={['Mishima (Kazuya)']={2,1,2,2,3,4,4,3,2,1},['Jin Kazama']={2,3,3,3,2,1,2,3,4,2},['King']={1,2,1,1,2,4,4,4,1,3},['Heihachi Mishima']={2,1,2,2,3,4,4,1,2,1},['Paul Phoenix']={1,2,3,2,1,2,1,4,2,1}}
  for _,n in ipairs({'Mishima (Kazuya)','Jin Kazama','Heihachi Mishima','Paul Phoenix','King'}) do local st=COMBAT.find(n) assert(st.special.ten10 and not st.special.ten11)
   if order[n] then for i=1,9 do local want=({'LeftCharge','RightCharge','MidKick','JackieKick'})[order[n][i]] assert(sfind(st.special['ten'..i][2],want,1,true),n..i) end end
   ready(n) COP.x=W.x+3 dash() tap(TR) for i=1,60 do tap(math.mod(i,2)==0 and SQ or TR,50) step(60) if hits('ten10') then break end end step(900)
@@ -423,6 +423,13 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
  ready('Brawler') two=true O2.x,O2.y=W.x,W.y+1.3 ST[16]=1 step(60) tap(SQ) ST[16]=0 step(1200) assert(who[6] and not who[5] and kept==5,'somebody else') O2.y=W.y-1.3 who={} fresh() ST[16]=1 step(60) tap(SQ) ST[16]=0 step(1200) assert(who[5] and not who[6],'he is on the other side') two=false
  ready('Brawler') W.hp=40 step(200) assert(sfind(FIGHTS.F.s,'RAGE',1,true)) local pw=COMBAT.power() PAD[RB]=true step(60) tap(TR) PAD[RB]=nil assert(sfind(FIGHTS.Y.s,'RAGE ART',1,true)) step(6000) W.hp=40 COMBAT.use(COMBAT.STYLES[1]) step(300) while COMBAT.power()>=300 do break end mine={} PAD[RB]=true step(60) tap(TR) PAD[RB]=nil step(200) assert(not mine[1] or sfind(FIGHTS.Y.s,'SUPER',1,true),'free only once') W.hp=200 step(200)
  -- enemies: repeating an opener gets it dodged, variety doesn't as much; an unblockable never; they answer, and that can be guarded and parried; their own moves come back
+ -- what is Kazuya's stays Kazuya's
+ do local rows={} for _,st in ipairs(COMBAT.STYLES) do local kz=st.name=='Mishima (Kazuya)' assert((st.loop and st.wave and true or false)==kz and (not st.loop)==(not st.wave),st.name)
+   for _,d in pairs(st.dir or {}) do if d.glow or d.through or d.delay then assert(kz,st.name) end end
+   if st.light then local l=false for _,t in ipairs(COMBAT.list(st)) do if t[1]=='Electric loop' then l=true end end assert(l==kz,'guide '..st.name) end
+   if st.special and st.special.ten1 then local t='' for i=1,9 do t=t..st.special['ten'..i][2] end t=t..st.special.ten10[2] assert(not rows[t],'same 10-hit combo: '..st.name) rows[t]=true end end end
+ for _,n in ipairs({'Jin Kazama','Heihachi Mishima'}) do ready(n) local function ew() ST[17]=1 step(33) ST[17]=0 step(33) tap(CI,40) end ew() for j=1,20 do step(33) if table.getn(ids)>=1 then break end end ew() step(900) assert(ids[1]=='electric' and ids[2]=='air3',n..' has one electric: '..table.concat(ids,' ')) end
+ for _,n in ipairs({'Jin Kazama','Heihachi Mishima','Paul Phoenix','King','Brawler'}) do ready(n) ST[17]=-1 step(60) tap(TR) ST[17]=0 step(200) assert(sfind(last(),'UpperCut',1,true),n..' back + Triangle: '..last()) end
  -- one electric after another: three more in the air at most, and only in time
  ready('Mishima (Kazuya)') local function ewgf() ST[17]=1 step(33) ST[17]=0 step(33) tap(CI,40) end ewgf() for i=1,5 do for j=1,20 do step(33) if table.getn(ids)>=i then break end end ewgf() end step(900) local k=0 for _,i in ipairs(ids) do if i=='electric' then k=k+1 end end assert(ids[4]=='electric' and ids[5]=='air3','electrics '..k..' '..table.concat(ids,' ')) print('loop',hurt,table.concat(ids,' '))
  assert(COMBAT.find('Mishima (Kazuya)').special.loop.hurt==5) ready('Mishima (Kazuya)') COMBAT.play({'electric','electric','electric','electric','air1','air2','air3'}) step(7000) assert(table.concat(ids,' ')=='electric electric electric electric air1 air2 air3',table.concat(ids,' '))

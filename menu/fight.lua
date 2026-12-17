@@ -312,7 +312,7 @@ UI.page("controls", "FIGHTER CONTROLS", {
 	row("Heavy attack", "Triangle", "After light hits it launches, finishes or stuns."),
 	row("Specials", "Circle", "With the stick forward, back or sideways it is another one. The style decides which."),
 	row("Side, back, forward", "Stick + Square", "At the start of a combo: side hook, sweep, or a lunge from farther away. Square goes on from there."),
-	row("Kicks and uppercut", "Stick + Triangle", "Forward and sideways are kicks, back is an uppercut. For Tekken fighters back is the unblockable: slow, but no guard stops it."),
+	row("Kicks and uppercut", "Stick + Triangle", "Forward and sideways are kicks, back is an uppercut. For Kazuya back is the unblockable: slow, but no guard stops it."),
 	row("Out of a dash", "Forward x2, button", "A running punch or knee. Tekken fighters: Square Wind God Fist (at once: electric), Circle their low, Triangle the 10-hit combo."),
 	row("10-hit combo", "Dash, Triangle", "Tekken fighters. Then one press of any button for each of the other nine blows."),
 	row("Somebody else", "Stick at him", "Attack with the stick towards a second enemy: hits him, and the lock stays."),

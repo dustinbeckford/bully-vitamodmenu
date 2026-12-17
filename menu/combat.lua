@@ -359,7 +359,7 @@ local function choose(st, p, now, heavy, press)
 	if air and (air.p ~= p or now > air.till) then air, F.air = nil, nil end
 	if sp and sp.air and air then -- still in the air after a launcher: up to three more blows
 		F.keys = ""
-		if press.id == "electric" and sp_.electric and sp_.electric.act == "launch" and (F.loops or 0) < 3 and p then -- one electric after another, as long as they are in time
+		if press.id == "electric" and st.loop and (F.loops or 0) < 3 and p then -- one electric after another, as long as they are in time
 			F.loops = (F.loops or 0) + 1
 			local e = sp_.loop
 			if not e then
@@ -1083,7 +1083,7 @@ local function combos(st)
 		end
 	end
 	if sp.electric and sp.electric.act == "launch" then table.insert(out, {"Master class", "L1", "L2", "electric", "air1", "air2", "air3"}) end
-	if sp.electric and sp.electric.act == "launch" then table.insert(out, {"Electric loop", "electric", "electric", "electric", "electric", "air1", "air2", "air3"}) end
+	if st.loop then table.insert(out, {"Electric loop", "electric", "electric", "electric", "electric", "air1", "air2", "air3"}) end
 	if sp.ten1 and E.named and E.named() then table.insert(out, {"10-hit combo", "ten1", "ten2", "ten3", "ten4", "ten5", "ten6", "ten7", "ten8", "ten9", "ten10"}) end
 	return out
 end

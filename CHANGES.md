@@ -1,6 +1,7 @@
 ## 1.5 (not released yet)
 
-- **Tekken fighters:** 10-hit combos, attacks out of a dash, unblockable moves, electric juggles and quick dashes. New: Paul Phoenix and King.
+- **Tekken fighters:** a 10-hit combo of his own for each, and attacks out of a dash. New: Paul Phoenix and King.
+- **Only for Kazuya:** an unblockable, electrics one after another in the air, and the wave dash.
 - **Attacks change with the stick** in every style, and Jimmy can hit a second enemy without letting go of the first.
 - **Rage:** with a quarter of his health left he hits harder, and one super is free.
 - **Smarter enemies:** they dodge what you repeat, hit back, and every clique fights its own way. Off, Normal or Hard.
