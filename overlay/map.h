@@ -298,6 +298,7 @@ static void draw_map(void) {
 	}
 	if (M.line[0]) {
 		int w = width(&F_SMALL, M.line, 99) + 16;
+		if (modern()) rounded(32, 505, w < 168 ? 168 : w, 24, 8, PANEL); else           // the modern look
 		rect(32, 505, w < 168 ? 168 : w, 24, PANEL);
 		say(&F_SMALL, 40, 510, M.line, 600, TEXT, PANEL);
 	}

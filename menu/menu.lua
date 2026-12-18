@@ -6,7 +6,7 @@ ImportScript("BModFgt.lua") -- combat.lua
 ImportScript("BModStr.lua") -- data.lua, street.lua, race.lua and ninja.lua (which needs combat.lua)
 ImportScript("BModUi.lua") -- ui.lua, text.lua, lock.lua, fight.lua and maker.lua
 ImportScript("BModMor.lua") -- more.lua and fpv.lua
-ImportScript("BModCar.lua") -- garage.lua, extra.lua, phone.lua, tekken.lua and hud.lua
+ImportScript("BModCar.lua") -- garage.lua, extra.lua, phone.lua, tekken.lua, hud.lua and wheel.lua
 --@foe.lua
 local LANDMARKS, CLOTHES = BMDATA[1], BMDATA[2]
 local UP, DOWN, TRIANGLE = 2, 3, 9
@@ -276,7 +276,7 @@ BM.goal = setGoal
 function BM.goalName() return N.name end
 local function statusLine(x, y, outdoors)
 	local s = ""
-	if S.info then
+	if S.info and not HUD.modern() then -- the modern HUD shows clock and money itself
 		local h, m = ClockGet()
 		local half = "AM"
 		if h >= 12 then half = "PM" end
@@ -302,7 +302,7 @@ end
 local function hud(now, fast)
 	local busy = fast or now < (N.busy or 0)
 	if not busy then
-		if not (S.map or S.info or N.name) then return end
+		if not (S.map or S.info or N.name or HUD.modern()) then return end
 		if N.p and now < N.p and N.p - now < 1000 then return end
 		N.p = now + 60
 	end
@@ -318,7 +318,7 @@ local function hud(now, fast)
 		send("T " .. statusLine(x, y, outdoors))
 	end
 	local h, range = PedGetHeading(me), 0
-	if (S.map or N.name) and outdoors then
+	if (S.map or N.name or HUD.modern()) and outdoors then -- the modern HUD has no other map
 		range = 85
 		if is(PlayerIsInAnyVehicle) then range = 130 end
 	end
@@ -830,6 +830,8 @@ local function everyFrame(now)
 	FOE.update(now)
 	COMBAT.more(now)
 	HUD.update(now, UI.open or job ~= nil or BM.busy)
+	WHEEL.update(now, not UI.open and job == nil and not BM.busy and not PHONE.busy() and not is(PlayerIsInAnyVehicle) and not is(MinigameIsActive)
+		and not FIGHT.lesson() and not LOCK.on() and not COMBAT.aiming() and not PHOTO.on())
 	if S.sprint and now - (C.sprintT or 0) > 3000 then C.sprintT = now try(PedSetInfiniteSprint, me, true) end
 	if not UI.open and not BM.busy then
 		triangleCars(now)
@@ -988,7 +990,7 @@ local function aiming() return (down(10) or down(11) or down(12) or down(13)) an
 local function raw(id) local ok, v = pcall(GetStickValue, id, 0) if ok and type(v) == "number" then return v end return 0 end
 FPV.start({S = S, me = function() return me end, look = function() return raw(18), raw(19) end, mouse = function() end,
 	walking = function() return math.abs(raw(16)) + math.abs(raw(17)) > 0.25 end, riding = function() return is(PlayerIsInAnyVehicle) end,
-	target = function() if LOCK.kept() or down(10) then return LOCK.target() end end, frozen = function() return UI.open end,
+	target = function() if LOCK.kept() or down(10) then return LOCK.target() end end, frozen = function() return UI.open or WHEEL.open() end,
 	busy = function() -- fighting, climbing, holding somebody: leave him alone
 		local t = GetTimer()
 		if down(6) or down(7) or down(8) or down(9) or down(12) or down(13) or COMBAT.aiming() then H.busyT = t + 700 end

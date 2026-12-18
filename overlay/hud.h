@@ -1,10 +1,11 @@
 // The modern HUD: slim bars for health and power, stars for trouble, money, what to do next on the way to the waypoint, and the
 // strong moves with what they need. Sent by the script (menu/hud.lua); string.format("BM?h", 0) tells it that this is here.
-//   W health power trouble unit|money   percent, 0 to 300, 0 to 5 stars, 1 = feet instead of metres
+//   W health power trouble unit|money|clock|weapon|ammo   percent, 0 to 300, 0 to 5 stars, 1 = feet instead of metres; the rest as text, may be empty
 //   J throw super power breaker marks   1 = can be done now; marks = substitutions left
 #define HUD_VERSION 2
-static struct { volatile int alive; int hp, power, stars, feet; char money[20]; } top;
+static struct { volatile int alive; int hp, power, stars, feet; char money[20], clock[12], weapon[28], ammo[8]; } top;
 static struct { volatile int alive; int on[4], marks; } skill;
+static int modern(void) { return top.alive > 0; }
 
 static void hud_command(char op, const char *s) {
 	int v[5];
@@ -14,8 +15,14 @@ static void hud_command(char op, const char *s) {
 		top.power = v[1] < 0 ? 0 : v[1] > 300 ? 300 : v[1];
 		top.stars = v[2] < 0 ? 0 : v[2] > 5 ? 5 : v[2];
 		top.feet = v[3];
-		if (*s == '|') s++;
-		copy(top.money, sizeof(top.money), s);
+		char *to[4] = {top.money, top.clock, top.weapon, top.ammo};
+		const int size[4] = {sizeof(top.money), sizeof(top.clock), sizeof(top.weapon), sizeof(top.ammo)};
+		for (int f = 0; f < 4; f++) {                              // fields after '|', each up to the next one
+			int k = 0;
+			if (*s == '|') s++;
+			while (*s && *s != '|') { if (k < size[f] - 1) to[f][k++] = *s; s++; }
+			to[f][k] = 0;
+		}
 		top.alive = 40;
 	} else {
 		for (int i = 0; i < 4; i++) skill.on[i] = v[i];
@@ -125,14 +132,32 @@ static void draw_top(int corner) {                                 // corner: th
 		slim(14, HEART, top.hp, 100, 1, low ? RED : RGB(244, 114, 152));
 		slim(37, BOLT, top.power, 300, 3, top.power >= 300 ? accent : RGB(84, 160, 246));
 	}
-	if (top.money[0]) {
-		int w = width(&F_BODY, top.money, 99) + 24;
-		rounded(936 - w, top.stars ? 40 : 14, w, 26, 8, PANEL);
-		right(&F_BODY, 924, top.stars ? 45 : 19, top.money, 200, TEXT, PANEL);
+	int y = 14;                                                    // the right column, from the top
+	if (top.clock[0]) {
+		int w = width(&F_BODY, top.clock, 99) + 24;
+		rounded(936 - w, y, w, 26, 8, PANEL);
+		right(&F_BODY, 924, y + 5, top.clock, 200, TEXT, PANEL);
+		y += 32;
 	}
 	if (top.stars) {
-		rounded(936 - 112, 14, 112, 24, 8, PANEL);
-		for (int i = 0; i < 5; i++) icon(STAR, 936 - 24 - i * 21, 18, 1, 0, i < top.stars ? WHITE : LINE);
+		rounded(936 - 112, y, 112, 24, 8, PANEL);
+		for (int i = 0; i < 5; i++) icon(STAR, 936 - 24 - i * 21, y + 4, 1, 0, i < top.stars ? WHITE : LINE);
+		y += 30;
+	}
+	if (top.money[0]) {
+		int w = width(&F_BODY, top.money, 99) + 24;
+		rounded(936 - w, y, w, 26, 8, PANEL);
+		right(&F_BODY, 924, y + 5, top.money, 200, RGB(120, 214, 140), PANEL);
+		y += 32;
+	}
+	if (top.weapon[0]) {                                           // a round badge with the ammo, and the name beside it
+		int w = width(&F_SMALL, top.weapon, 99) + 58;
+		rounded(936 - w, y, w, 34, 17, PANEL);
+		disc(936 - 17, y + 17, 14, accent);
+		disc(936 - 17, y + 17, 12, PANEL);
+		if (top.ammo[0]) middle(&F_SMALL, 936 - 17, y + 9, top.ammo, 26, TEXT, PANEL);
+		else disc(936 - 17, y + 17, 4, accent);
+		right(&F_SMALL, 936 - 40, y + 9, top.weapon, 200, TEXT, PANEL);
 	}
 }
 // the four buttons as they lie on the Vita, each with what it does together with R
@@ -152,4 +177,38 @@ static void draw_skills(void) {
 		middle(&F_SMALL, x, y + 1, NAME[i], 54, on ? TEXT : DIM, PANEL);
 	}
 	for (int i = 0; i < 4; i++) disc(804 + i * 24, 374, 6, i < skill.marks ? accent : LINE);       // substitutions
+}
+
+// ---------------------------------------------------------------- the weapon wheel
+//   V chosen|name|ammo|... eight times|e.g. "Circle: 2 of 3"|eight group names   slots go round from the top; a name may be empty
+static struct { volatile int alive; int at; char name[8][24], ammo[8][8], more[16], group[8][14]; } wheel;
+static void wheel_command(const char *s) {
+	int v = num(&s);
+	if (!s) return;
+	wheel.at = v;
+	if (*s == '|') s++;                                            // copy() takes one field and the '|' after it
+	for (int i = 0; i < 8; i++) { s = copy(wheel.name[i], sizeof(wheel.name[i]), s); s = copy(wheel.ammo[i], sizeof(wheel.ammo[i]), s); }
+	s = copy(wheel.more, sizeof(wheel.more), s);
+	for (int i = 0; i < 8; i++) s = copy(wheel.group[i], sizeof(wheel.group[i]), s);
+	wheel.alive = 12;
+}
+static void draw_wheel(void) {
+	static const short AT[8][2] = {{0, -168}, {119, -119}, {168, 0}, {119, 119}, {0, 168}, {-119, 119}, {-168, 0}, {-119, -119}};
+	const int cx = 480, cy = 272;
+	disc(cx, cy, 84, PANEL);
+	for (int i = 0; i < 8; i++) {
+		int x = cx + AT[i][0], y = cy + AT[i][1], on = i == wheel.at, have = wheel.name[i][0] != 0;
+		disc(x, y, 58, on ? accent : LINE);
+		disc(x, y, on ? 54 : 56, PANEL);
+		middle(&F_SMALL, x, y - (have ? 22 : 9), wheel.group[i], 104, on ? accent : DIM, PANEL);
+		if (have) {
+			middle(&F_SMALL, x, y - 3, wheel.name[i], 108, TEXT, PANEL);
+			if (wheel.ammo[i][0]) middle(&F_SMALL, x, y + 16, wheel.ammo[i], 80, DIM, PANEL);
+		}
+	}
+	if (wheel.at >= 0 && wheel.at < 8 && wheel.name[wheel.at][0]) {
+		middle(&F_BODY, cx, cy - 26, wheel.name[wheel.at], 136, TEXT, PANEL);
+		if (wheel.ammo[wheel.at][0]) middle(&F_BODY, cx, cy, wheel.ammo[wheel.at], 120, accent, PANEL);
+		if (wheel.more[0]) middle(&F_SMALL, cx, cy + 26, wheel.more, 136, DIM, PANEL);
+	} else middle(&F_SMALL, cx, cy - 9, "Right stick", 136, DIM, PANEL);
 }

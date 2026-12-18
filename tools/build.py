@@ -74,7 +74,7 @@ def main():
     write('BModFgt.lua', part('combat.lua'))
     write('BModUi.lua', part('ui.lua') + scope('text.lua') + scope('lock.lua') + scope('fight.lua') + scope('maker.lua'))
     write('BModMor.lua', part('more.lua') + scope('fpv.lua'))
-    write('BModCar.lua', part('garage.lua') + scope('extra.lua') + scope('phone.lua') + scope('tekken.lua') + scope('hud.lua'))
+    write('BModCar.lua', part('garage.lua') + scope('extra.lua') + scope('phone.lua') + scope('tekken.lua') + scope('hud.lua') + scope('wheel.lua'))
 
     def comp(p):
         o = os.path.join(tmp, os.path.basename(p) + 'c')

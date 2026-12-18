@@ -1,7 +1,9 @@
 -- BULLY MODERN for PS Vita - the modern HUD: health and power as slim bars, stars for trouble, money, and the strong moves with what they
 -- need. The plugin draws it (overlay/hud.h). An older plugin knows nothing of it: then, and in missions, everything stays as the game has it.
 HUD = {STYLES = {"Modern", "Classic"}}
-local TROUBLE, HEALTH = 0, 4 -- the game's own meters, by their place in its HUD
+-- the game's own parts, by their place in its HUD: trouble, health, clock, radar, money, weapon. Never the social prompts (23 to 37):
+-- the game only lets Jimmy greet, apologize and so on while those are visible
+local GAME = {0, 4, 6, 11, 13, 20}
 local H = {}
 function HUD.there() -- does the plugin know the modern HUD?
 	if H.there == nil and UI.online() then
@@ -15,16 +17,19 @@ local function meters(now, hide)
 		if H.was then for id, v in pairs(H.was) do if v then BM.try(ToggleHUDComponentVisibility, id, true) end end H.was = nil end
 		return
 	end
-	if H.hideT and now < H.hideT and H.hideT - now < 2000 then return end
-	H.hideT = now + 1000 -- the game shows them again now and then
-	if not H.was then H.was = {[TROUBLE] = true, [HEALTH] = true} end
-	for id in pairs(H.was) do BM.try(ToggleHUDComponentVisibility, id, false) end
+	if not H.was then -- what the game showed, to give it back as it was
+		H.was = {}
+		for _, id in ipairs(GAME) do local ok, v = pcall(HUDComponentGetVisibility, id) H.was[id] = not ok or v ~= false end
+	end
+	for _, id in ipairs(GAME) do BM.try(ToggleHUDComponentVisibility, id, false) end -- every frame: the game shows them again now and then
 end
 local function bit(v) if v then return 1 end return 0 end
 function HUD.skills() return H.skills end
+function HUD.modern() return H.on end
 function HUD.update(now, off)
 	local S = BM.S
 	local on = S.hud == "Modern" and not BM.is(MissionActive) and not BM.is(MinigameIsActive) and HUD.there()
+	H.on = on
 	if not on or not off then meters(now, on) end
 	H.skills = false
 	if not on or off then return end
@@ -39,7 +44,23 @@ function HUD.update(now, off)
 	local d = math.floor(cents / 100)
 	local c = cents - d * 100
 	if c < 10 then c = "0" .. c end
-	BM.send("W " .. hp .. " " .. power .. " " .. stars .. " " .. bit(S.st_speedo == "mph") .. "|$" .. d .. "." .. c)
+	local clock, w = "", BM.num(PedGetWeapon, BM.me) or -1
+	local ok, hh, mm = pcall(ClockGet)
+	if ok and hh and mm then
+		local half = "AM"
+		if hh >= 12 then half = "PM" end
+		hh = math.mod(hh, 12)
+		if hh == 0 then hh = 12 end
+		if mm < 10 then mm = "0" .. mm end
+		clock = hh .. ":" .. mm .. " " .. half
+	end
+	local name, n = "", ""
+	if w ~= -1 then
+		name = WHEEL.NAMES[w] or "Weapon"
+		local k = BM.num(PedGetAmmoCount, BM.me, w)
+		if k and k > 1 then n = "" .. math.floor(k) end
+	end
+	BM.send("W " .. hp .. " " .. power .. " " .. stars .. " " .. bit(S.st_speedo == "mph") .. "|$" .. d .. "." .. c .. "|" .. clock .. "|" .. name .. "|" .. n)
 	if H.skills then
 		local rage, free = COMBAT.rage()
 		BM.send("J 1 " .. bit(power >= 300 or rage and free or COMBAT.wounded()) .. " " .. bit(power >= 100) .. " " .. bit(power >= 100) .. " " .. COMBAT.marks())

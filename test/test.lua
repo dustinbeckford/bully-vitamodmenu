@@ -8,7 +8,7 @@ ImportScript = function(f) -- the same parts as in tools/build.py
  if f == 'BModFgt.lua' then part('combat', readAll('menu/combat.lua'))
  elseif f == 'BModStr.lua' then part('street', readAll('menu/data.lua') .. 'BMDATA = {LANDMARKS, CLOTHES}\n' .. readAll('menu/street.lua')) part('race', readAll('menu/race.lua')) part('ninja', readAll('menu/ninja.lua'))
  elseif f == 'BModUi.lua' then for _, n in ipairs({'ui', 'text', 'lock', 'fight', 'maker'}) do part(n, readAll('menu/' .. n .. '.lua')) end
- elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) part('fpv', readAll('menu/fpv.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'extra', 'phone', 'tekken', 'hud'}) do part(n, readAll('menu/' .. n .. '.lua')) end else error(f) end end
+ elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) part('fpv', readAll('menu/fpv.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'extra', 'phone', 'tekken', 'hud', 'wheel'}) do part(n, readAll('menu/' .. n .. '.lua')) end else error(f) end end
 T=0 PAD={} LOG={} W={area=0,x=270,y=-110,z=6.4,hp=100,pp=200,mission=false,car=false,wep=-1,owned={},cl={},ctl=1,h=10}
 local function L(s) table.insert(LOG,T..' '..s) end
 GetTimer=function() return T end
@@ -33,7 +33,7 @@ TextPrintString=function(s,d,st) assert(st==0,'style') assert(slen(s)<255,'too l
   elseif k=='X' then M.shown=nil elseif k=='K' then assert(M.shown) elseif k=='T' then assert(table.getn(cells(rest))==(UI.TABS==PHONE.TABS and 8 or 7)) elseif k=='C' then assert(sfind(rest,'^ %d+ %d+ %d+$')) else error('M'..k) end return end
  if op=='N' then local c=cells(rest) assert(table.getn(c)==3 and slen(c[1])==1,rest) assert(slen(c[2])<64 and slen(c[3])<120,rest) table.insert(NOTES,{t=T,s=c[2]..(c[3]~='' and ': '..c[3] or '')}) return end
  if op=='K' then local _,_,a,b=sfind(rest,'^ (%d+) (%-?%d+)$') assert(a,'keep '..rest) assert(a+0<1024) KEPT[a+0]=b return end
- if op=='W' or op=='J' then assert(HUDV and HUDV~='-','an old plugin gets none of it') FIGHTS[op]={t=T,s=rest} return end
+ if op=='W' or op=='J' or op=='V' then assert(HUDV and HUDV~='-','an old plugin gets none of it') FIGHTS[op]={t=T,s=rest} return end
  if op=='C' or op=='I' or op=='Y' or op=='F' or op=='Z' then FIGHTS[op]={t=T,s=rest} assert(op=='I' or op=='Y' or op=='F' or sfind(rest,'^ %d+ %d+ %d+'),s) if op=='I' then assert(slen(rest)<205,slen(rest)..rest) end return end
  if op~='P' and op~='T' then table.insert(CMD,ssub(s,4)) end
  if op~='T' then assert(not sfind(s,'[^%d%- ]',5),'bad number in '..s) end end
@@ -422,12 +422,24 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
   local a,b,c=ender(0,1),ender(0,-1),ender(1,0) assert(sfind(a,'KNOCKDOWN',1,true),'forward '..a) assert(sfind(b,'Front_Float',1,true),'back '..b) assert(sfind(c,'BODYSTUN',1,true),'side '..c)
   FOE.near,PedSetPosXYZ=near,set0 print('ninja ok') end
  -- the modern HUD: nothing at all with an old plugin; with the new one the game's two meters are hidden, but never in missions
- do local shown={} local oldT=ToggleHUDComponentVisibility ToggleHUDComponentVisibility=function(i,v) assert(i==0 or i==4) shown[i]=v end
+ do local shown={} local oldT=ToggleHUDComponentVisibility ToggleHUDComponentVisibility=function(i,v) assert(i<23 or i>37,'never the social prompts') shown[i]=v end
   fresh() assert(not FIGHTS.W and shown[4]==nil and not HUD.skills(),'old plugin')
   HUDV='2' for i=1,20 do local n,v=debug.getupvalue(HUD.there,i) if n=='H' then v.there=nil end end
-  fresh() step(300) print('hud',FIGHTS.W.s,FIGHTS.J.s) assert(sfind(FIGHTS.W.s,'^ 100 %d+ %d [01]|%$%d+%.%d%d$'),FIGHTS.W.s) assert(sfind(FIGHTS.J.s,'^ 1 [01] [01] [01] %d$')) assert(shown[4]==false and shown[0]==false)
+  fresh() step(300) print('hud',FIGHTS.W.s,FIGHTS.J.s) assert(sfind(FIGHTS.W.s,'^ 100 %d+ %d [01]|%$%d+%.%d%d|%d+:%d%d [AP]M|'),FIGHTS.W.s) assert(sfind(FIGHTS.J.s,'^ 1 [01] [01] [01] %d$')) assert(shown[4]==false and shown[0]==false)
   local i0=FIGHTS.I.t PAD[RB]=true step(500) PAD[RB]=nil assert(FIGHTS.I.t==i0,'the buttons are on the screen already')
   W.mission=true step(300) assert(shown[4]==true and shown[0]==true,'back in missions') local t0=FIGHTS.W.t step(500) assert(FIGHTS.W.t==t0) W.mission=false step(300) assert(shown[4]==false)
+  assert(shown[11]==false and shown[13]==false and shown[20]==false and shown[6]==false,'the whole game HUD')
+  -- the weapon wheel: hold D-pad Left, right stick to a slot, Circle for the next, let go to take it; a tap goes back
+  do local has,set,wp={[303]=true,[306]=true,[300]=true},{},-1 local oPH,oSW,oGW,oGS,oCtl=PlayerHasWeapon,PedSetWeapon,PedGetWeapon,GetStickValue,PlayerSetControl
+   local RS,ctl={0,0},1 PlayerHasWeapon=function(id) return has[id] or false end PedGetWeapon=function() return wp end PedSetWeapon=function(p,id,n) wp=id table.insert(set,id) end
+   PlayerSetControl=function(v) ctl=v end GetStickValue=function(b,p) if b==18 then return RS[1] end if b==19 then return RS[2] end return oGS(b,p) end
+   local held0=held held=false FIGHT.release() step(200) COP.x=W.x+80 step(3000) assert(not LOCK.on() and not COMBAT.aiming(),'not locked') PAD[0]=true step(400) assert(ctl==0 and WHEEL.open(),'open') RS={-0.7,0.7} step(200) assert(sfind(FIGHTS.V.s,'^ 1|Fists||Slingshot|',1),FIGHTS.V.s)
+   PAD[8]=true step(60) PAD[8]=nil step(60) assert(sfind(FIGHTS.V.s,'Super Sling',1,true) and sfind(FIGHTS.V.s,'2 of 2',1,true),FIGHTS.V.s) RS={0,0} PAD[0]=nil step(100)
+   assert(wp==306 and ctl==1 and not WHEEL.open(),'took it '..wp) step(300) assert(sfind(FIGHTS.W.s,'|Super Sling|',1,true),FIGHTS.W.s)
+   PAD[0]=true step(400) RS={1,0} step(100) RS={0,0} PAD[0]=nil step(100) assert(wp==300,'melee, on the left '..wp)
+   PAD[0]=true step(100) PAD[0]=nil step(100) assert(wp==306,'a tap goes back '..wp)
+   PAD[0]=true step(400) assert(WHEEL.open()) WHEEL.update(T,false) assert(ctl==1 and not WHEEL.open(),'a menu or a fight closes it') PAD[0]=nil step(100)
+   PlayerHasWeapon,PedSetWeapon,PedGetWeapon,GetStickValue,PlayerSetControl=oPH,oSW,oGW,oGS,oCtl COP.x=W.x+1.2 held=held0 step(500) print('wheel ok') end
   BM.S.hud='Classic' step(300) assert(shown[4]==true) BM.S.hud='Modern' step(300) BM.S.hud='Classic' step(100) ToggleHUDComponentVisibility=oldT print('hud ok') end
  -- tekken: 10-hit combos, dashes, directions, the unblockable, somebody else, rage
  local two=false PedFindInAreaXYZ=function() if two then return true,0,5,6 end return true,0,5 end local oldPos,oldIn,oldTree,fac=PedGetPosXYZ,PedIsInCombat,PedGetTargetPed,PedGetFaction local O2={x=0,y=0} local oldV=PedIsValid PedIsValid=function(p) return p==6 or oldV(p) end

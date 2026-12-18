@@ -188,6 +188,8 @@ static void fill(int x, int y, int w, int h, uint32_t c) {
 // colours are 0xAABBGGRR (A8B8G8R8)
 #define WHITE  0xFFFFFFFFu
 
+static void rounded(int x, int y, int w, int h, int r, uint32_t c);   // in hud.h, which needs map.h first
+static int modern(void);
 #include "ui.h"
 #include "map.h"
 #include "hud.h"
@@ -214,7 +216,7 @@ static void draw_speedo(void) {                                   // bottom righ
 //   O vehicle             open or close the door (or bonnet, or boot) Jimmy is standing at
 //   X vehicle             tell the driver to get out
 //   M...                  the menu, N messages, C hits in a row, I what the buttons do, Y large text, F health bars, Z lock-on: see ui.h
-//   W..., J...            the modern HUD: see hud.h
+//   W..., J..., V...      the modern HUD and the weapon wheel: see hud.h
 //   K place number        keep a number for good (string.format("BM?k", place) gives it back)
 //   S speed unit state    speedometer (unit 0 = km/h, 1 = mph; state of the vehicle in percent), stays for 40 frames
 //   H row a b c d e       tune a kind of vehicle: top speed, engine, grip, brakes, steering in percent (see tune.h)
@@ -314,6 +316,7 @@ static void bridge(const char *s, int game_thread) {
 	if (op == 'N') { if (*p == ' ') p++; add_card(p); return; }
 	if (op == 'C' || op == 'I' || op == 'Y' || op == 'F' || op == 'Z') { fight_command(op, p); return; }
 	if (op == 'W' || op == 'J') { hud_command(op, p); return; }
+	if (op == 'V') { wheel_command(p); return; }
 	while (n < 6) { int v = num(&p); if (!p) break; a[n++] = v; }
 	if (op == 'K' && n == 2) { keep_set(a[0], a[1]); return; }
 	if (op == 'P' && n == 5 && a[4] >= 0 && a[4] < 2000) {
@@ -462,9 +465,10 @@ static int display_hook(const SceDisplayFrameBuf *p, int sync) {
 		if (M.alive > 0) { M.alive--; if (!menu) { draw_map(); if (top.alive > 0 && M.goal && M.range > 0 && nav_ok) { next_turn(); draw_turn(fbh >= 544 ? 320 : 314); } } }
 		if (speedo.alive > 0) { speedo.alive--; if (!menu) draw_speedo(); }
 		if (top.alive > 0) { top.alive--; if (!menu && bars.alive <= 0) draw_top(hello <= 0); }
-		if (skill.alive > 0) { skill.alive--; if (!menu) draw_skills(); }
+		if (wheel.alive > 0) { wheel.alive--; if (!menu) draw_wheel(); }
+		if (skill.alive > 0) { skill.alive--; if (!menu && wheel.alive <= 0) draw_skills(); }
 		if (menu) draw_menu(); else draw_fight();
-		draw_cards(menu);
+		if (menu || wheel.alive <= 0) draw_cards(menu);                 // messages wait while the wheel is open
 		if (hello > 0) {
 			hello--;
 			const char *m = poi_state > 0 ? rings ? "Bully Modern loaded ++" : "Bully Modern loaded +" : "Bully Modern loaded";

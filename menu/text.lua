@@ -19,7 +19,7 @@ add({
 	["Head movement"] = "Steady: smooth, easy on the eyes. Natural: every step is felt.",
 	["Show Jimmy's body"] = "Off if his hair or shoulders get in the picture.",
 	["Also in missions"] = "Off: missions are seen as the game shows them. On: first person there too, except in cutscenes and lessons.",
-	["HUD"] = "Modern: slim health and power bars, stars for trouble, money, the next turn on the way and the strong moves. It needs the new overlay plugin; without it, and in missions, you see the game's own.",
+	["HUD"] = "Modern: slim health and power bars, stars for trouble, money, the next turn on the way and the strong moves. It takes the place of the game's map, clock, money and weapon too. It needs the new overlay plugin; without it, and in missions, you see the game's own.",
 	["Knockback"] = "Heavy blows send them sliding. Into a wall it hurts again and leaves them dazed.",
 	["Fight camera"] = "Shows the fight from the side, like a fighting game. Fight club: only there.",
 	["Health and power bars"] = "Both fighters' health at the top, Jimmy's power, and K.O.",
