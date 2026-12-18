@@ -21,6 +21,7 @@ add({
 	["Also in missions"] = "Off: missions are seen as the game shows them. On: first person there too, except in cutscenes and lessons.",
 	["HUD"] = "Modern: slim health and power bars, stars for trouble, money, the next turn on the way and the strong moves. It takes the place of the game's map, clock, money and weapon too. It needs the new overlay plugin; without it, and in missions, you see the game's own.",
 	["Stuns"] = "Moves that stun in the fighters' own games leave them dazed and open for a moment: Demon God Fist, Suigetsu Strike, Focus Attack, stun enders, counters and other strong blows that crumple them. Ryu also fills a stun meter as in Street Fighter: too many blows in a row and they are dizzy. Not in missions.",
+	["HUD part test"] = "For finding a piece of the game's HUD that stays on the screen with the modern HUD: each number hides one more part. Step through until it goes, and note the number. Off when done.",
 	["Knockback"] = "Heavy blows send them sliding. Into a wall it hurts again and leaves them dazed.",
 	["Fight camera"] = "Shows the fight from the side, like a fighting game. Fight club: only there.",
 	["Health and power bars"] = "Both fighters' health at the top, Jimmy's power, and K.O.",
