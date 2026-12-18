@@ -13,7 +13,7 @@ local UP, DOWN, TRIANGLE = 2, 3, 9
 local OPEN_MS = 600
 local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
 	map = false, info = false, anim = true, drag = true, power = 1, fightM = true, flow = true, auto = "Off", hits = true,
-	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, lk_auto = "When I attack", camera = "Fight club", bars = true, foes = "Normal", knock = true, hud = "Modern", fp = false, fp_fov = 75, fp_speed = 1, fp_invert = false, fp_head = "Steady", fp_body = true, fp_mission = false, style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then"}
+	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, lk_auto = "When I attack", camera = "Fight club", bars = true, foes = "Normal", knock = true, stun = true, hud = "Modern", fp = false, fp_fov = 75, fp_speed = 1, fp_invert = false, fp_head = "Steady", fp_body = true, fp_mission = false, style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then"}
 for k, v in pairs(STREET.DEFAULTS) do S[k] = v end
 BM.S = S
 local try, yes, is, down, send, notify, whole, hit = BM.try, BM.yes, BM.is, BM.down, BM.send, BM.notify, BM.whole, BM.hit
@@ -951,6 +951,7 @@ UI.keep(60, "camera", FIGHT.CAMERAS)
 UI.keep(61, "bars")
 UI.keep(62, "foes", FOE.LEVELS)
 UI.keep(63, "knock")
+UI.keep(72, "stun")
 UI.keep(64, "hud", HUD.STYLES)
 for i, k in ipairs({"fp", "fp_fov", "fp_speed", "fp_invert", "fp_body", "fp_mission"}) do UI.keep(64 + i, k) end
 UI.keep(71, "fp_head", FPV.HEADS)

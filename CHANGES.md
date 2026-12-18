@@ -4,6 +4,10 @@
 - **Fixed:** the strong-move buttons lit up when the move could not be done. Each one now lights only when it would work: Throw and Power move need someone to fight, Super needs its bars (fewer against someone nearly beaten, none with rage), Break only while somebody is hitting Jimmy.
 - **Fixed:** the game's prompts for talking to people (Greet, Taunt, Apologize and the rest) were hidden under the strong-move buttons. The buttons move up while a prompt shows.
 
+- **Stuns:** moves that stun in the fighters' own games now leave the opponent dazed and open for a moment instead of a quick stagger: Kazuya's Demon God Fist (2 s), Jin's Suigetsu Strike (1.8 s), Ryu's Focus Attack (2.2 s), and 1.5 s for stun enders, the Stunner, counters, Paul's Demolition Man and the Bully fighters' Big right, Switch hook, Hammer and Dirty knee. A wall hit dazes for 1.2 s. Any other blow that knocks them down or launches them ends the stun. Light hits that crumple still only stagger, and Mario's Cape doesn't stun, as in Smash.
+- **Dizzy, for Ryu:** a stun meter as in Street Fighter. About nine blows without a break and the opponent is dizzy for 3 s, then can't be made dizzy again for 6 s. The meter drains while they get a rest.
+- "Stuns" in the fighting settings turns both off. Not in missions.
+
 Needs both the new menu and the new overlay plugin. Not tested on a real Vita yet.
 
 ## 1.5
