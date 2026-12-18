@@ -1,9 +1,14 @@
 -- BULLY MODERN for PS Vita - the modern HUD: health and power as slim bars, stars for trouble, money, and the strong moves with what they
 -- need. The plugin draws it (overlay/hud.h). An older plugin knows nothing of it: then, and in missions, everything stays as the game has it.
 HUD = {STYLES = {"Modern", "Classic"}}
--- the game's own parts, by their place in its HUD: trouble, health, clock, radar, money, weapon. Never the social prompts (23 to 37):
--- the game only lets Jimmy greet, apologize and so on while those are visible
-local GAME = {0, 4, 6, 11, 13, 20}
+-- the game's own parts, by their place in its HUD: trouble, health, time of day, radar, money, the clock that comes up when Jimmy should
+-- be in class (15), weapon. Never the social prompts (23 to 36, and 37): the game only lets Jimmy greet, apologize and so on while those
+-- are visible. They sit where the strong moves are drawn, so those move up while one shows
+local GAME = {0, 4, 6, 11, 13, 15, 20}
+local function prompts() -- is one of the social prompts on the screen?
+	for id = 23, 36 do local ok, v = pcall(HUDComponentGetVisibility, id) if ok and v then return true end end
+	return false
+end
 local H = {}
 function HUD.there() -- does the plugin know the modern HUD?
 	if H.there == nil and UI.online() then
@@ -62,7 +67,7 @@ function HUD.update(now, off)
 	end
 	BM.send("W " .. hp .. " " .. power .. " " .. stars .. " " .. bit(S.st_speedo == "mph") .. "|$" .. d .. "." .. c .. "|" .. clock .. "|" .. name .. "|" .. n)
 	if H.skills then
-		local rage, free = COMBAT.rage()
-		BM.send("J 1 " .. bit(power >= 300 or rage and free or COMBAT.wounded()) .. " " .. bit(power >= 100) .. " " .. bit(power >= 100) .. " " .. COMBAT.marks())
+		local throw, super, more, breaker = COMBAT.ready()
+		BM.send("J " .. bit(throw) .. " " .. bit(super) .. " " .. bit(more) .. " " .. bit(breaker) .. " " .. COMBAT.marks() .. " " .. bit(prompts()))
 	end
 end

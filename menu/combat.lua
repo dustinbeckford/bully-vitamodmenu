@@ -860,6 +860,17 @@ function COMBAT.guard(now) -- how long he has been guarding (ms); nil = he is no
 end
 function COMBAT.parried(now) charge(25) COMBAT.dodged(now) end
 function COMBAT.wounded() return F.style and F.style.light and (F.power or 0) >= 100 and A.on and opponent(4) and wounded(opponent(4)) end
+-- what R and each button would do right now, by the same rules as guarding() and super(): throw, super, power move, breaker
+function COMBAT.ready()
+	local p, pw = opponent(E.dash and E.dash() or FAR), F.power or 0
+	if not p then return false, false, false, false end
+	local need = 300
+	if wounded(p) then need = 100 end
+	local rage, free = COMBAT.rage()
+	if rage and free then need = 0 end
+	local hit = plays(E.me(), HIT) and not plays(E.me(), HIT .. "/Standing/BlockHits")
+	return true, pw >= need and not E.onGround(p) and not F.jump, pw >= 100, pw >= 100 and hit and opponent(2.6) ~= nil
+end
 
 -- what a button does now: tekken.lua knows about dashes, directions, 10-hit combos and other opponents. false = nothing at all
 local function pressed(now, b, q)

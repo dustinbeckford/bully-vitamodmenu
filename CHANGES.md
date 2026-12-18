@@ -1,3 +1,11 @@
+## 1.5.1
+
+- **Fixed:** with the modern HUD, the game's own clock could show up under the health and power bars. That is the clock the game brings up when Jimmy should be in class; it is hidden now as well.
+- **Fixed:** the strong-move buttons lit up when the move could not be done. Each one now lights only when it would work: Throw and Power move need someone to fight, Super needs its bars (fewer against someone nearly beaten, none with rage), Break only while somebody is hitting Jimmy.
+- **Fixed:** the game's prompts for talking to people (Greet, Taunt, Apologize and the rest) were hidden under the strong-move buttons. The buttons move up while a prompt shows.
+
+Needs both the new menu and the new overlay plugin. Not tested on a real Vita yet.
+
 ## 1.5
 
 Install `BullyModMenu.vpk` with VitaShell, start it and press Cross. The same steps update an older version. This release includes everything from 1.4 below.

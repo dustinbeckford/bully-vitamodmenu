@@ -425,10 +425,10 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
  do local shown={} local oldT=ToggleHUDComponentVisibility ToggleHUDComponentVisibility=function(i,v) assert(i<23 or i>37,'never the social prompts') shown[i]=v end
   fresh() assert(not FIGHTS.W and shown[4]==nil and not HUD.skills(),'old plugin')
   HUDV='2' for i=1,20 do local n,v=debug.getupvalue(HUD.there,i) if n=='H' then v.there=nil end end
-  fresh() step(300) print('hud',FIGHTS.W.s,FIGHTS.J.s) assert(sfind(FIGHTS.W.s,'^ 100 %d+ %d [01]|%$%d+%.%d%d|%d+:%d%d [AP]M|'),FIGHTS.W.s) assert(sfind(FIGHTS.J.s,'^ 1 [01] [01] [01] %d$')) assert(shown[4]==false and shown[0]==false)
+  fresh() step(300) print('hud',FIGHTS.W.s,FIGHTS.J.s) assert(sfind(FIGHTS.W.s,'^ 100 %d+ %d [01]|%$%d+%.%d%d|%d+:%d%d [AP]M|'),FIGHTS.W.s) assert(sfind(FIGHTS.J.s,'^ [01] [01] [01] [01] %d [01]$'),FIGHTS.J.s) assert(shown[4]==false and shown[0]==false)
   local i0=FIGHTS.I.t PAD[RB]=true step(500) PAD[RB]=nil assert(FIGHTS.I.t==i0,'the buttons are on the screen already')
   W.mission=true step(300) assert(shown[4]==true and shown[0]==true,'back in missions') local t0=FIGHTS.W.t step(500) assert(FIGHTS.W.t==t0) W.mission=false step(300) assert(shown[4]==false)
-  assert(shown[11]==false and shown[13]==false and shown[20]==false and shown[6]==false,'the whole game HUD')
+  assert(shown[11]==false and shown[13]==false and shown[20]==false and shown[6]==false and shown[15]==false,'the whole game HUD, the class clock too')
   -- the weapon wheel: hold D-pad Left, right stick to a slot, Circle for the next, let go to take it; a tap goes back
   do local has,set,wp={[303]=true,[306]=true,[300]=true},{},-1 local oPH,oSW,oGW,oGS,oCtl=PlayerHasWeapon,PedSetWeapon,PedGetWeapon,GetStickValue,PlayerSetControl
    local RS,ctl={0,0},1 PlayerHasWeapon=function(id) return has[id] or false end PedGetWeapon=function() return wp end PedSetWeapon=function(p,id,n) wp=id table.insert(set,id) end

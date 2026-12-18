@@ -1,10 +1,11 @@
 // The modern HUD: slim bars for health and power, stars for trouble, money, what to do next on the way to the waypoint, and the
 // strong moves with what they need. Sent by the script (menu/hud.lua); string.format("BM?h", 0) tells it that this is here.
 //   W health power trouble unit|money|clock|weapon|ammo   percent, 0 to 300, 0 to 5 stars, 1 = feet instead of metres; the rest as text, may be empty
-//   J throw super power breaker marks   1 = can be done now; marks = substitutions left
+//   J throw super power breaker marks [up]   1 = can be done now; marks = substitutions left; up = 1 while a social prompt of the game
+//                                            is on the screen, where the buttons are (an older script leaves it out)
 #define HUD_VERSION 2
 static struct { volatile int alive; int hp, power, stars, feet; char money[20], clock[12], weapon[28], ammo[8]; } top;
-static struct { volatile int alive; int on[4], marks; } skill;
+static struct { volatile int alive; int on[4], marks, up; } skill;
 static int modern(void) { return top.alive > 0; }
 
 static void hud_command(char op, const char *s) {
@@ -27,6 +28,9 @@ static void hud_command(char op, const char *s) {
 	} else {
 		for (int i = 0; i < 4; i++) skill.on[i] = v[i];
 		skill.marks = v[4] < 0 ? 0 : v[4] > 4 ? 4 : v[4];
+		const char *more = s;
+		int up = num(&more);
+		skill.up = more && up == 1;
 		skill.alive = 24;
 	}
 }
@@ -165,8 +169,9 @@ static void draw_skills(void) {
 	static const char *const NAME[4] = {"Throw", "Super", "Power", "Break"};
 	static const short AT[4][2] = {{782, 462}, {840, 420}, {898, 462}, {840, 504}};
 	const uint32_t tint[4] = {RGB(236, 130, 190), RGB(96, 214, 170), RGB(240, 100, 96), RGB(120, 160, 250)};
+	const int lift = skill.up ? 190 : 0;                           // above the game's social prompts, below the weapon
 	for (int i = 0; i < 4; i++) {
-		int x = AT[i][0], y = AT[i][1], on = skill.on[i] != 0;
+		int x = AT[i][0], y = AT[i][1] - lift, on = skill.on[i] != 0;
 		uint32_t c = on ? tint[i] : LINE;
 		disc(x, y, 32, c);
 		disc(x, y, 29, PANEL);
@@ -176,7 +181,7 @@ static void draw_skills(void) {
 		else for (int j = 0; j < 12; j++) { rect(x - 6 + j, y - 18 + j, 2, 1, c); rect(x + 5 - j, y - 18 + j, 2, 1, c); }
 		middle(&F_SMALL, x, y + 1, NAME[i], 54, on ? TEXT : DIM, PANEL);
 	}
-	for (int i = 0; i < 4; i++) disc(804 + i * 24, 374, 6, i < skill.marks ? accent : LINE);       // substitutions
+	for (int i = 0; i < 4; i++) disc(804 + i * 24, 374 - lift, 6, i < skill.marks ? accent : LINE);       // substitutions
 }
 
 // ---------------------------------------------------------------- the weapon wheel
