@@ -1,4 +1,6 @@
-## 1.5 (not released yet)
+## 1.5
+
+Install `BullyModMenu.vpk` with VitaShell, start it and press Cross. The same steps update an older version. This release includes everything from 1.4 below.
 
 - **First person:** R and D-pad Down, or the phone's Camera app. The right stick looks, the left stick walks where you look, and every other button does what it always does. Look speed, field of view, inverted look, head movement and hiding Jimmy's body can be set. Off in missions unless you want it.
 - **Weapon wheel, as in GTA:** hold D-pad Left, pick a slot with the right stick, Circle for the next weapon in it, let go to take it. A quick tap goes back to the weapon before. Not while locked on.
@@ -15,7 +17,11 @@
 - **Rage:** with a quarter of his health left he hits harder, and one super is free.
 - **Smarter enemies:** they dodge what you repeat, hit back, and every clique fights its own way. Off, Normal or Hard.
 
-## 1.4 (not released yet)
+Tested against a mock of the game and with the overlay plugin running on the game's own library in an emulator, not yet on a real Vita. Please report problems.
+
+## 1.4
+
+Released together with 1.5.
 
 - **Fighter controls** (were "Advanced targeting"): guard and parry with R, throws, dashes and sidesteps, a power meter with power moves, a super and a breaker, health bars and K.O.
 - **Fight camera** from the side: in the fight club, always, or off.
