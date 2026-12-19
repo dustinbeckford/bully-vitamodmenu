@@ -32,6 +32,8 @@ add({
 	["Auto defence"] = "Jimmy dodges or parries by himself.",
 	["Styles in missions too"] = "Off: in missions Jimmy fights as he always did.",
 	["Hit counter"] = "Shows the hits in a row and the damage.",
+	["Picture rate"] = "The game holds itself at about 28 pictures a second. Smoother lets it go higher when it has time to spare. Needs the new overlay plugin.",
+	["Wallpaper"] = "The picture behind the apps, and during calls.",
 	["Always show the buttons"] = "Keeps the line with the buttons on the screen while you are locked on.",
 	["Fast travel"] = "Go straight to a place. Anywhere outdoors, when no mission is running.",
 	["Waypoint"] = "Choose a place: the street map shows the way there.",

@@ -1,3 +1,14 @@
+## 1.6 (not released yet)
+
+- **A real phone.** A short press of D-pad Up brings up a handset at the right, and Jimmy can keep walking while he looks at it. Home screen with nine apps and badges, the newest message on it, an inbox with one line per person, conversations with speech bubbles (your own messages too), a page for each friend, and calls on their own screen with subtitles. Four wallpapers. It goes away when somebody hits him. In a car he has to stop steering to use it. The menu's PHONE tab opens the same phone.
+- **Faster file access.** The port opened and closed its archives for every file and asked the memory card thousands of times for loose files that don't exist. The plugin keeps the archives open, remembers which folders are empty and reads ahead. An empty file `ux0:data/Bully/no_fastio` turns this off.
+- **Picture rate:** the game's own limiter holds it at about 28 pictures a second even when it has time to spare. "Picture rate" in the settings: Smoother (the new default) or As the game.
+- **Memory reserve:** when the game runs out of memory, the plugin has 12 MB left to help out with, where the game used to crash. An empty file `ux0:data/Bully/no_spare` turns it off.
+- **Log for tuning:** `ux0:data/Bully/bmperf.txt` gets a line every 30 seconds with picture rate, free memory and file times, and one for every long wait. It stays on the Vita.
+- The menu is seven scripts now; the installer adds the new one.
+
+Needs both the new menu and the new overlay plugin. Tested against a mock of the game and in an emulator. How much faster it is on a real Vita has not been measured yet.
+
 ## 1.5.1
 
 - **Fixed:** with the modern HUD, the game's own clock could show up under the health and power bars. That is the clock the game brings up when Jimmy should be in class; it is hidden now as well.

@@ -465,6 +465,8 @@ local function invites(now)
 	if not PHONE.invite(p.n) then PHONE.receive(p.n, 21) end -- a call or a message
 end
 SOCIAL.PEOPLE, SOCIAL.like, SOCIAL.change, SOCIAL.today, SOCIAL.did, SOCIAL.goOut, SOCIAL.favourite = PEOPLE, like, change, today, did, goOut, favourite -- for phone.lua
+function SOCIAL.who() return O.who or PEOPLE[1] end
+function SOCIAL.show(p) O.who = p UI.push("friend") end
 function SOCIAL.outing() return O.out end
 function SOCIAL.invitation() return O.inv end
 function SOCIAL.accept()

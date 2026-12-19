@@ -20,8 +20,15 @@ static uint32_t mix(uint32_t a, uint32_t b, int k) {               // k of 15 pa
 	return o;
 }
 // positions are in 960ths; a smaller picture gets everything shrunk
-static int sx(int v) { return v * fbw / 960; }
-static int sy(int v) { return v * fbh / 544; }
+static int plain;                                                  // 1: drawing into a picture of our own (phone.h), points as they are
+static int sx(int v) { return plain ? v : v * fbw / 960; }
+static int sy(int v) { return plain ? v : v * fbh / 544; }
+static void dot(int x, int y, uint32_t c, int a) {                 // a of 256 parts c, mixed with what is there. Only in normal memory
+	if (x < 0 || y < 0 || x >= fbw || y >= fbh) return;
+	uint32_t *p = fb + y * pitch + x, o = *p;
+	*p = 0xFF000000u | (((o & 0xFF00FFu) * (uint32_t)(256 - a) + (c & 0xFF00FFu) * (uint32_t)a) >> 8 & 0xFF00FFu)
+		| (((o & 0xFF00u) * (uint32_t)(256 - a) + (c & 0xFF00u) * (uint32_t)a) >> 8 & 0xFF00u);
+}
 static void rect(int x, int y, int w, int h, uint32_t c) {
 	int x0 = sx(x), y0 = sy(y), x1 = sx(x + w), y1 = sy(y + h);
 	if (w > 0 && x1 == x0) x1++;
@@ -31,7 +38,7 @@ static void rect(int x, int y, int w, int h, uint32_t c) {
 static const Glyph *glyph_of(const Font *f, char c) { int k = (unsigned char)c; return &f->g[k < 32 || k > 126 ? '?' - 32 : k - 32]; }
 static int width(const Font *f, const char *s, int n) { int w = 0; for (int i = 0; i < n && s[i]; i++) w += glyph_of(f, s[i])->adv; return w; }
 static int len(const char *s) { int n = 0; while (s[n]) n++; return n; }
-// at most n letters, cut off at width max; gives the position after the last one
+// at most n letters, cut off at width max; gives the position after the last one. back = 0: straight on what is there (plain only)
 static int put(const Font *f, int x, int y, const char *s, int n, int max, uint32_t c, uint32_t back) {
 	uint32_t lut[16];
 	for (int i = 0; i < 16; i++) lut[i] = mix(back, c, i);
@@ -40,7 +47,12 @@ static int put(const Font *f, int x, int y, const char *s, int n, int max, uint3
 		const Glyph *g = glyph_of(f, s[i]);
 		if (x + g->adv > end) break;
 		const uint8_t *px = f->px + g->at;
-		if (fbw == 960 && fbh == 544) {
+		if (plain && !back) {
+			for (int r = 0, k = 0; r < g->h; r++) for (int q = 0; q < g->w; q++, k++) {
+				int v = k & 1 ? px[k >> 1] >> 4 : px[k >> 1] & 15;
+				if (v) dot(x + g->x + q, y + g->y + r, c, v * 17 + 1);
+			}
+		} else if (plain || (fbw == 960 && fbh == 544)) {
 			for (int r = 0, k = 0; r < g->h; r++) {
 				int yy = y + g->y + r;
 				for (int q = 0; q < g->w; q++, k++) {
@@ -72,18 +84,21 @@ static void middle(const Font *f, int x, int y, const char *s, int max, uint32_t
 	if (w > max) w = max;
 	put(f, x - w / 2, y, s, 999, max, c, back);
 }
+static int fold(const Font *f, const char *s, int max) {           // how many letters go into the first line
+	int n = 0, cut = 0, w = 0;
+	while (s[n]) {
+		w += glyph_of(f, s[n])->adv;
+		if (w > max) break;
+		n++;
+		if (s[n] == ' ' || !s[n]) cut = n;
+	}
+	if (!s[n]) cut = n;
+	return cut ? cut : n ? n : 1;
+}
 // breaks a text into lines at the spaces; gives the y after the last line
 static int wrap(const Font *f, int x, int y, int lh, int bottom, const char *s, int max, uint32_t c, uint32_t back) {
 	while (*s && y + lh <= bottom) {
-		int n = 0, cut = 0, w = 0;
-		while (s[n]) {
-			w += glyph_of(f, s[n])->adv;
-			if (w > max) break;
-			n++;
-			if (s[n] == ' ' || !s[n]) cut = n;
-		}
-		if (!s[n]) cut = n;
-		if (!cut) cut = n ? n : 1;
+		int cut = fold(f, s, max);
 		put(f, x, y, s, cut, max + 40, c, back);
 		y += lh;
 		s += cut;
@@ -96,16 +111,21 @@ static int wrap(const Font *f, int x, int y, int lh, int bottom, const char *s, 
 #define ROWS  12
 #define SIDES 12
 #define TABS  10
-typedef struct { char kind; char label[72], value[40]; } Row;       // kind: - plain  > leads on  1 on  0 off  < can be changed  i only text
+typedef struct { char kind; char label[72], value[40], sub[64]; int who, badge; } Row;
+// kind: - plain  > leads on  1 on  0 off  < can be changed  i only text  m a conversation (phone). sub, who, badge: for the phone
+#define BUBBLES 8
 typedef struct {
 	int tab, cur, first, all, n, ns, deep;                          // cur: row on the screen that is selected, from 0
 	char title[48], desc[240], clock[16], money[20];
 	Row row[ROWS];
+	int hand, wall, who, nb;                                        // a page of the phone: see phone.h. 0 = the menu
+	struct { int me; char text[124]; } bubble[BUBBLES];
 	struct { char label[48], value[40]; int part; } side[SIDES];    // part: 0 to 100 = a bar, -1 = none
 } Page;
 static Page page[2];
 static volatile int live;                                           // the one that is shown; the script fills the other one
 static volatile int menu_alive;                                     // pictures left to show the menu
+static volatile int fresh;                                          // the phone has to be drawn again
 static char tabs[TABS][14];
 static int ntabs;
 
@@ -125,7 +145,7 @@ static void page_command(const char *s) {
 		g->first = num(&s); if (!s) return;
 		g->all = num(&s); if (!s) return;
 		g->deep = num(&s); if (!s) return;
-		g->n = g->ns = 0;
+		g->n = g->ns = g->nb = g->hand = g->who = 0;
 		g->desc[0] = 0;
 		if (*s == '|') s++;
 		s = copy(g->title, sizeof(g->title), s);
@@ -137,7 +157,24 @@ static void page_command(const char *s) {
 		r->kind = *s++;
 		s = copy(r->label, sizeof(r->label), s);
 		copy(r->value, sizeof(r->value), s);
+		r->sub[0] = 0; r->who = r->badge = 0;
 		g->n++;
+	} else if (op == 'H') {                                         // H kind wallpaper who: this page is on the phone (who: 0 = nobody, or 1 + the number)
+		int k = num(&s); if (!s) return;
+		int w = num(&s); if (!s) return;
+		int o = num(&s); if (!s) return;
+		g->hand = k < 0 || k > 5 ? 0 : k; g->wall = w; g->who = o < 0 ? 0 : o;
+	} else if (op == 'F' && g->n > 0) {                             // F who badge|text: more about the row just sent
+		Row *r = &g->row[g->n - 1];
+		r->who = num(&s); if (!s) { r->who = 0; return; }
+		r->badge = num(&s); if (!s) { r->badge = 0; return; }
+		if (*s == '|') s++;
+		copy(r->sub, sizeof(r->sub), s);
+	} else if (op == 'L' && g->nb < BUBBLES) {                      // L me|text: a message, the newest first (on the home screen: who|name, then 0|text)
+		int me = num(&s); if (!s) return;
+		if (*s == '|') s++;
+		g->bubble[g->nb].me = me;
+		copy(g->bubble[g->nb++].text, sizeof(g->bubble[0].text), s);
 	} else if (op == 'D') copy(g->desc, sizeof(g->desc), s);        // D text: what the selected row does
 	else if (op == 'S' && g->ns < SIDES) {                          // S part|label|value
 		g->side[g->ns].part = num(&s); if (!s) return;
@@ -145,7 +182,7 @@ static void page_command(const char *s) {
 		s = copy(g->side[g->ns].label, sizeof(g->side[0].label), s);
 		copy(g->side[g->ns].value, sizeof(g->side[0].value), s);
 		g->ns++;
-	} else if (op == 'E') { live = !live; menu_alive = 60; }        // E: done, show it
+	} else if (op == 'E') { live = !live; menu_alive = 60; fresh = 1; }        // E: done, show it
 	else if (op == 'K') { if (menu_alive) menu_alive = 60; }        // K: still open
 	else if (op == 'X') menu_alive = 0;                             // X: closed
 	else if (op == 'T') {                                           // T name|name|...
@@ -286,9 +323,11 @@ static void add_card(const char *s) {                               // N kind|he
 	card[at].t = now;
 	card[at].ends = now + (body[0] ? 5000 : 2800);
 }
+static int hand_shown(void);
 static void draw_cards(int menu) {
 	uint32_t now = rd(TIMER);
 	int y = menu ? 290 : bars.alive > 0 ? 24 + 34 * (bars.n > 1 ? bars.n - 1 : 1) : modern() ? 150 : 76, w = 340, x = menu ? RX + RW - w : 936 - w;
+	if (!menu && hand_shown()) { x = 680 - w; y = 24; }
 	for (int i = 0; i < CARDS; i++) {
 		if (!card[i].ends || card[i].ends < now || card[i].t > now) continue;
 		uint32_t c = card[i].kind == 2 ? RED : card[i].kind == 3 ? RGB(90, 200, 250) : accent;
@@ -437,8 +476,10 @@ static void keep_set(int i, int v) {
 	if (keep_ready && i >= 0 && i < KEEP && keep.v[i] != v) { keep.v[i] = v; keep_dirty = 1; }
 }
 static int keep_thread(SceSize args, void *argp) {                  // writes at most every three seconds, never on the game's thread
-	for (;;) {
+	perf_write(1);
+	for (int round = 1;; round++) {
 		sceKernelDelayThread(3000 * 1000);
+		if (round % 10 == 0) perf_write(0);
 		if (!keep_dirty) continue;
 		keep_dirty = 0;
 		for (int i = 0; i < KEEP; i++) keep_out.v[i] = keep.v[i];

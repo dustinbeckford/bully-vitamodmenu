@@ -1,19 +1,20 @@
 -- BULLY MODERN for PS Vita - in-game menu (runs as a normal game script; Lua 5.0, no DSL)
 -- Hold D-pad Down to open. Up/Down move, Cross select, Circle back, Left/Right change, L/R go to the next tab.
 
--- the game takes scripts of up to 100 KB only, so there are six (see tools/build.py)
+-- the game takes scripts of up to 100 KB only, so there are seven (see tools/build.py)
 ImportScript("BModFgt.lua") -- combat.lua
 ImportScript("BModStr.lua") -- data.lua, street.lua, race.lua and ninja.lua (which needs combat.lua)
 ImportScript("BModUi.lua") -- ui.lua, text.lua, lock.lua, fight.lua and maker.lua
 ImportScript("BModMor.lua") -- more.lua and fpv.lua
-ImportScript("BModCar.lua") -- garage.lua, extra.lua, phone.lua, tekken.lua, hud.lua and wheel.lua
+ImportScript("BModCar.lua") -- garage.lua, extra.lua, tekken.lua, hud.lua and wheel.lua
+ImportScript("BModPho.lua") -- phone.lua
 --@foe.lua
 local LANDMARKS, CLOTHES = BMDATA[1], BMDATA[2]
 local UP, DOWN, TRIANGLE = 2, 3, 9
 local OPEN_MS = 600
 local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
 	map = false, info = false, anim = true, drag = true, power = 1, fightM = true, flow = true, auto = "Off", hits = true,
-	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, lk_auto = "When I attack", camera = "Fight club", bars = true, foes = "Normal", knock = true, stun = true, hudtest = "Off", hud = "Modern", fp = false, fp_fov = 75, fp_speed = 1, fp_invert = false, fp_head = "Steady", fp_body = true, fp_mission = false, style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then"}
+	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, lk_auto = "When I attack", camera = "Fight club", bars = true, foes = "Normal", knock = true, stun = true, hudtest = "Off", hud = "Modern", fp = false, fp_fov = 75, fp_speed = 1, fp_invert = false, fp_head = "Steady", fp_body = true, fp_mission = false, style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then", wall = "Sunset", limit = "Smoother"}
 for k, v in pairs(STREET.DEFAULTS) do S[k] = v end
 BM.S = S
 local try, yes, is, down, send, notify, whole, hit = BM.try, BM.yes, BM.is, BM.down, BM.send, BM.notify, BM.whole, BM.hit
@@ -925,10 +926,17 @@ page("map", "MAP", mapTop)
 local COLOURS = {Gold = "255 200 60", Blue = "90 180 250", Green = "110 220 130", Red = "245 95 85", Purple = "190 140 250", White = "230 232 238"}
 function UI.colour() return COLOURS[S.colour] or COLOURS.Gold end
 local function recolour() send("MC " .. UI.colour()) end
+-- the game holds itself at 28 pictures a second even when it could do more; the plugin can give it a higher aim
+local LIMITS = {"Smoother", "As the game"}
+local function limiter(now)
+	if now < (N.aimT or 0) and N.aimT - now < 11000 and N.aim == S.limit then return end
+	N.aimT, N.aim = now + 10000, S.limit
+	send(S.limit == "Smoother" and "Q 40" or "Q 0")
+end
 page("settings", "SETTINGS", {
 	pick("Menu colour", "colour", {"Gold", "Blue", "Green", "Red", "Purple", "White"}, false, recolour),
 	pick("HUD", "hud", HUD.STYLES), pick("HUD part test", "hudtest", HUD.TEST), toggle("Always show map", "map"), toggle("Clock and money", "info", function() N.t = 0 end), pick("Speedometer", "st_speedo", STREET.UNITS),
-	toggle("Hit counter", "hits"), toggle("Always show the buttons", "hints"),
+	toggle("Hit counter", "hits"), toggle("Always show the buttons", "hints"), pick("Picture rate", "limit", LIMITS),
 	{"Settings are kept", nil, function() if UI.loaded then return "yes" end return "no" end, d = "Everything you set here is there again next time, whichever save you load. If this says no, the overlay plugin is an older one."},
 })
 FIGHT.pages()
@@ -946,6 +954,8 @@ UI.keep(56, "lk_mode", LOCK.MODES)
 UI.keep(34, "drift")
 UI.keep(57, "phone")
 UI.keep(58, "calls", PHONE.CALLS)
+UI.keep(73, "wall", PHONE.WALLS)
+UI.keep(74, "limit", LIMITS)
 UI.keep(59, "lk_auto", LOCK.AUTO)
 UI.keep(60, "camera", FIGHT.CAMERAS)
 UI.keep(61, "bars")
@@ -991,7 +1001,7 @@ local function aiming() return (down(10) or down(11) or down(12) or down(13)) an
 local function raw(id) local ok, v = pcall(GetStickValue, id, 0) if ok and type(v) == "number" then return v end return 0 end
 FPV.start({S = S, me = function() return me end, look = function() return raw(18), raw(19) end, mouse = function() end,
 	walking = function() return math.abs(raw(16)) + math.abs(raw(17)) > 0.25 end, riding = function() return is(PlayerIsInAnyVehicle) end,
-	target = function() if LOCK.kept() or down(10) then return LOCK.target() end end, frozen = function() return UI.open or WHEEL.open() end,
+	target = function() if LOCK.kept() or down(10) then return LOCK.target() end end, frozen = function() return UI.open and not UI.hand or WHEEL.open() end,
 	busy = function() -- fighting, climbing, holding somebody: leave him alone
 		local t = GetTimer()
 		if down(6) or down(7) or down(8) or down(9) or down(12) or down(13) or COMBAT.aiming() then H.busyT = t + 700 end
@@ -1037,6 +1047,7 @@ local function frame(now)
 	if PHOTO.on() then FPV.stop() PHOTO.update(now) return end
 	if not H.hello then greet() end
 	keepAll(now)
+	limiter(now)
 	everyFrame(now)
 	view(now)
 	if UI.open then UI.update(now) return end

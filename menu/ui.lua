@@ -4,10 +4,13 @@
 -- The mobile game's string library is not Lua's: string.find is a plain substring search and string.format only formats numbers.
 -- An entry is {label, action, value}: value() = the text at the right. Also: adj(way) = Left/Right change it, on() = a switch,
 -- to = leads to another page, d = what it does (or TEXT[label], see text.lua). Without an action it is only information.
+-- On the phone (UI.hand) the same pages go out as screens of it: who, sub and badge of an entry are for that, and UI.screen says what kind a page is.
 UI = {open = false, TABS = {}}
 BM = {}
 local UP, DOWN, LEFT, RIGHT, CROSS, CIRCLE = 2, 3, 0, 1, 7, 8
 local VIEW, ROWS = 12, 6 -- rows shown at once (as in ui.h); how far Left and Right jump
+local ROOM = {9, 8, 5, 6, 6} -- on the phone: home, a list, a conversation, the inbox, a person
+local HOME, CHAT = 1, 3
 local PAGES, TEXT = {}, {}
 UI.TEXT = TEXT
 local stack, tab, cursor, dirty, drawn, kept = {}, 1, 1, true, 0, 0
@@ -126,11 +129,14 @@ function UI.page(name, title, items, side) -- items: a list, or a function that 
 	end
 	PAGES[name] = {title = title, items = items, side = side, cursor = 1}
 end
+-- kind: see ROOM. about() = whom the page is about (a number), and what else goes on it: {{who or 0/1, text}, ...}
+function UI.screen(name, kind, about) PAGES[name].kind, PAGES[name].about = kind, about end
 local main, left = nil, {} -- the menu's own tabs (the phone has others); the tab each of them was left at
 function UI.tabs(list) -- {{name, page}, ...}
 	main, UI.TABS = list, list
 end
 local function top() return stack[table.getn(stack)] end
+function UI.at(name) return top() == PAGES[name] end
 local function goTo(p) cursor = p.cursor or 1 dirty = true end
 function UI.push(name)
 	top().cursor = cursor
@@ -145,18 +151,32 @@ local function toTab(i)
 	tab, stack = i, {PAGES[UI.TABS[i][2]]}
 	goTo(stack[1])
 end
+local walks
+function UI.walk(on) -- true: the game gets the sticks and nothing else, so he walks while he looks at the phone. false: he stands still. nil: everything back
+	if on == walks then return end
+	if walks then try(PlayerLockButtonInputsExcept, false) end
+	if on then
+		try(PlayerSetControl, 1)
+		try(PlayerLockButtonInputsExcept, true, 16, 17, 18, 19, 24)
+	elseif on == false then try(PlayerSetControl, 0) end
+	walks = on
+end
 function UI.close()
 	if not UI.open then return end
 	top().cursor = cursor
 	UI.open, stack = false, {}
 	send("MX")
 	UI.save()
+	UI.walk(nil)
+	UI.hand = false
 	try(PlayerSetControl, 1)
 end
 function UI.show(name, list) -- opens the menu where it was, or at a tab and a page in it: UI.show({3, "styles"}). list: other tabs
 	local s = ""
 	left[UI.TABS] = tab
 	UI.TABS = list or main
+	if UI.hand then UI.walk(nil) end
+	UI.hand = list ~= nil and list.hand == true
 	for i, t in ipairs(UI.TABS) do if i > 1 then s = s .. "|" end s = s .. t[1] end
 	send("MT" .. s)
 	if UI.colour then send("MC " .. UI.colour()) end
@@ -166,7 +186,7 @@ function UI.show(name, list) -- opens the menu where it was, or at a tab and a p
 	stack = {}
 	toTab(name and name[1] or left[UI.TABS] or 1)
 	if name and name[2] then UI.push(name[2]) end
-	try(PlayerSetControl, 0)
+	if UI.hand then UI.walk(not BM.is(PlayerIsInAnyVehicle)) else try(PlayerSetControl, 0) end
 	try(SoundPlay2D, "ButtonUp")
 end
 local function back()
@@ -204,6 +224,8 @@ local function redraw(now)
 	local n = table.getn(items)
 	if cursor > n then cursor = n end
 	if cursor < 1 then cursor = 1 end
+	local kind = UI.hand and (page.kind or 2)
+	local VIEW = kind and ROOM[kind] or VIEW
 	local first = math.max(1, math.min(cursor - math.floor(VIEW / 2), n - VIEW + 1))
 	local deep = 0
 	if table.getn(stack) > 1 then deep = 1 end
@@ -220,17 +242,25 @@ local function redraw(now)
 		if c < 10 then c = "0" .. c end
 		money = "$" .. d .. "." .. c
 	end
-	send("MB " .. tab - 1 .. " " .. cursor - first .. " " .. first .. " " .. n .. " " .. deep .. "|" .. page.title .. "|" .. clock .. "|" .. money)
+	local who, lines, title
+	if kind and page.about then who, lines, title = page.about() end
+	send("MB " .. tab - 1 .. " " .. cursor - first .. " " .. first .. " " .. n .. " " .. deep .. "|" .. (title or page.title) .. "|" .. clock .. "|" .. money)
+	if kind then
+		send("MH " .. kind .. " " .. UI.wall() .. " " .. (who and who + 1 or 0))
+		if lines then for _, l in ipairs(lines) do send("ML " .. l[1] .. "|" .. l[2]) end end
+	end
 	for i = first, math.min(n, first + VIEW - 1) do
 		local e, k = items[i], "-"
 		if e.on then if e.on() then k = "1" else k = "0" end
+		elseif kind and e.who then k = "m"
 		elseif e.adj then k = "<" elseif e.to then k = ">" elseif not e[2] then k = "i" end
 		local v = ""
 		if e[3] then v = word(e[3]()) end
 		send("MR" .. k .. e[1] .. "|" .. v)
+		if kind and (e.who or e.badge or e.sub) then send("MF " .. (e.who or 0) .. " " .. (e.badge and e.badge() or 0) .. "|" .. (e.sub or "")) end
 	end
 	local e = items[cursor]
-	if e then
+	if e and kind ~= HOME and kind ~= CHAT then
 		local d = e.d or TEXT[e[1]]
 		if type(d) == "function" then d = d() end
 		if d then send("MD" .. d) end
@@ -240,6 +270,7 @@ local function redraw(now)
 	send("ME")
 	dirty, drawn, kept = false, now, now
 end
+function UI.wall() return 0 end -- the picture behind the apps; phone.lua has the setting
 function UI.dirty() dirty = true end
 function UI.refresh() if UI.open then redraw(GetTimer()) end end
 
@@ -248,16 +279,26 @@ function UI.update(now)
 	if dirty then redraw(now) return end
 	local n = table.getn(shown)
 	local e = shown[cursor]
-	if hit(UP, now, true) then cursor = cursor - 1 if cursor < 1 then cursor = n end dirty = true end
-	if hit(DOWN, now, true) then cursor = cursor + 1 if cursor > n then cursor = 1 end dirty = true end
+	local grid = UI.hand and top().kind == HOME -- three apps in a row
+	if UI.hand then UI.walk(not BM.is(PlayerIsInAnyVehicle)) end
+	if hit(UP, now, true) then
+		if grid then cursor = math.mod(cursor + n - 4, n) + 1 else cursor = cursor - 1 if cursor < 1 then cursor = n end end
+		dirty = true
+	end
+	if hit(DOWN, now, true) then
+		if grid then cursor = math.mod(cursor + 2, n) + 1 else cursor = cursor + 1 if cursor > n then cursor = 1 end end
+		dirty = true
+	end
 	local l, r = hit(LEFT, now, true), hit(RIGHT, now, true)
 	if l or r then
 		dirty = true
-		if e and e.adj then if l then e.adj(-1) else e.adj(1) end
+		if grid then if l then cursor = math.mod(cursor + n - 2, n) + 1 else cursor = math.mod(cursor, n) + 1 end
+		elseif e and e.adj then if l then e.adj(-1) else e.adj(1) end
 		elseif l then cursor = math.max(1, cursor - ROWS) else cursor = math.min(n, cursor + ROWS) end
 	end
 	-- the triggers: which of the two numbers each has depends on the port's settings
 	local tl, tr = hit(10, now) or hit(11, now), hit(12, now) or hit(13, now)
+	if UI.hand then tl, tr = false, false end
 	if tl or tr then
 		if tl then toTab(tab - 1) else toTab(tab + 1) end
 		try(SoundPlay2D, "NavUp")

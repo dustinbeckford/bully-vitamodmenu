@@ -197,7 +197,7 @@ in the fight club, or always. With it, forward on the stick is towards the oppon
 **People and crew:**
 - **Bribes:** hold **D-pad Up** next to a prefect or police officer while you are in trouble, or use the menu. The price rises with the trouble and with every bribe. They may refuse, which makes it worse. Once paid, they overlook small things for 45 seconds.
 - **Your own crew:** hold **D-pad Up** next to a student to recruit them, up to three at a time. Friends join for free, others want money, and those who can't stand you refuse. They follow you and fight whoever you fight. They go home when a mission starts. They and friends take the free seats of your car.
-- **Phone:** outdoors, press **D-pad Up** briefly. It has messages, contacts, jobs, garage, map, camera and options. When it rings, D-pad Up answers and D-pad Down ignores; the same buttons say yes and no. Calls come now and then, often or never, and "Ring me now" under Options brings one at once. It is off indoors, in missions and while you hold L or R.
+- **Phone:** outdoors, press **D-pad Up** briefly. A handset comes up at the right, and Jimmy can walk on while you look at it (not in a car). The D-pad moves, Cross opens, Circle goes back or puts it away; it also goes away when somebody hits him. Apps: messages, contacts, map, jobs, garage, fighting, camera, Jimmy and settings (calls, wallpaper). When it rings, D-pad Up answers and D-pad Down ignores; the same buttons say yes and no. Calls come now and then, often or never, and "Ring me now" in its settings brings one at once. It is off indoors, in missions and while you hold L or R. With an older overlay plugin it looks like the menu.
 - **Going steady:** ten of the friends can be asked, as in the PC version, once the friendship is at 70%. It brings 10% more XP and more invitations. One person at a time.
 - **Friends:** write to people, bring presents, hang out somewhere, or ask for help in a fight. The better they know you, the more they do for you.
 - **Fight club:** ten ranks, survival and bets in the warehouse at the docks. Fists only, and nobody gets expelled.
@@ -303,6 +303,7 @@ For the map, also put `bmnav.bin` and `bmmap.bin` in `out/`: `tools/build_nav.py
   point `CM_Corona`, which the game loads with the dorm and each hideout.
 - **Races, drifting, own style:** `menu/race.lua` and `menu/maker.lua`, the same files as in the PC version. `menu/extra.lua` connects them, and holds
   replay, pins and photo mode. The numbers the plugin keeps are listed at the top of `menu/more.lua` and `menu/extra.lua`.
+- **Speed:** `overlay/io.h` keeps the archives open, answers for loose files that don't exist without asking the card, reads ahead for small reads, and keeps 12 MB for when the game runs out of memory. Empty files `no_fastio` and `no_spare` in `ux0:data/Bully` turn the two parts off, for finding the cause of a problem. `bmperf.txt` there has a line of numbers every 30 seconds; `bmperf_old.txt` is the one of the session before.
 - **Script size:** each compiled script must stay under 100,000 bytes (`tools/build.py` checks), so there are six (the list is in that file); the game is reported to
   crash at the start with scripts over 112 KB.
 - **The game's Lua is cut down:** `string` has only `find` (a plain substring search) and `format` (numbers
@@ -313,8 +314,8 @@ For the map, also put `bmnav.bin` and `bmmap.bin` in `out/`: `tools/build_nav.py
 
 ## Building from source
 
-**The modern HUD needs a newly built plugin.** `overlay/hud.h` (and changes in `main.c`, `map.h`, `ui.h`) are newer than `release/bmoverlay.suprx`. Run
-`overlay/build.sh`, put the result in `release/`, then run `installer/build.sh`. The scripts ask the plugin with `string.format("BM?h", 0)`: "2" means it has the HUD.
+`release/bmoverlay.suprx` belongs to the scripts in `menu/`. After changing `overlay/`, run `overlay/build.sh`, put the result in `release/`, then run `installer/build.sh`.
+The scripts ask the plugin what it can do: `string.format("BM?h", 0)` gives "2" when it has the HUD, `"BM?p"` gives "1" when it can draw the phone.
 
 - **Menu:** `python tools/build.py`. To test it without a Vita, run `tools/vluac.exe -r test/test.lua` and `test/street.lua` from
   the repository root. This runs the menu against a mock of the game, using the same cut-down `string`

@@ -208,9 +208,9 @@ const char *step_scripts(void) {
 	// the game's main script imports SLvesEff once at startup: our boot script takes its name, runs the
 	// original under a new one, and starts the menu
 	memcpy(dir + n, dir + k, 8); named(dir + n + 8, "SLvesOrg.lur"); n += 32;
-	static const char *const added[] = {"app0:BModMenu.lur", "app0:BModStr.lur", "app0:BModFgt.lur", "app0:BModUi.lur", "app0:BModMor.lur", "app0:BModCar.lur"};
+	static const char *const added[] = {"app0:BModMenu.lur", "app0:BModStr.lur", "app0:BModFgt.lur", "app0:BModUi.lur", "app0:BModMor.lur", "app0:BModCar.lur", "app0:BModPho.lur"};
 	int ok = append(out, "app0:boot.lur", &sector, dir + k);
-	for (int i = 0; i < 6 && ok; i++) {
+	for (int i = 0; i < 7 && ok; i++) {
 		ok = append(out, added[i], &sector, dir + n);
 		named(dir + n + 8, added[i] + 5); n += 32;
 	}

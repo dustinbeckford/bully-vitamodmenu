@@ -8,7 +8,7 @@ ImportScript = function(f) -- the same parts as in tools/build.py
  if f == 'BModFgt.lua' then part('combat', readAll('menu/combat.lua'))
  elseif f == 'BModStr.lua' then part('street', readAll('menu/data.lua') .. 'BMDATA = {LANDMARKS, CLOTHES}\n' .. readAll('menu/street.lua')) part('race', readAll('menu/race.lua')) part('ninja', readAll('menu/ninja.lua'))
  elseif f == 'BModUi.lua' then for _, n in ipairs({'ui', 'text', 'lock', 'fight', 'maker'}) do part(n, readAll('menu/' .. n .. '.lua')) end
- elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) part('fpv', readAll('menu/fpv.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'extra', 'phone', 'tekken', 'hud', 'wheel'}) do part(n, readAll('menu/' .. n .. '.lua')) end else error(f) end end
+ elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) part('fpv', readAll('menu/fpv.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'extra', 'tekken', 'hud', 'wheel'}) do part(n, readAll('menu/' .. n .. '.lua')) end elseif f == 'BModPho.lua' then part('phone', readAll('menu/phone.lua')) else error(f) end end
 T=0 PAD={} LOG={} W={area=0,x=270,y=-110,z=6.4,hp=100,pp=200,mission=false,car=false,wep=-1,owned={},cl={},ctl=1,h=10}
 local function L(s) table.insert(LOG,T..' '..s) end
 GetTimer=function() return T end
@@ -25,13 +25,17 @@ TextClear=function() error('would wipe the texts of the game') end
 TextPrintString=function(s,d,st) assert(st==0,'style') assert(slen(s)<255,'too long '..slen(s)) assert(ssub(s,1,3)=='BM@','marker')
  local op,rest=ssub(s,4,4),ssub(s,5) LAST[op]=s
  if op=='M' then local k=ssub(rest,1,1) rest=ssub(rest,2)
-  if k=='B' then local c=cells(rest) local _,_,a,b,f,n,dp=sfind(c[1],'^ (%d+) (%d+) (%d+) (%d+) ([01])$') assert(a,'page '..rest) M={shown=M.shown,tab=a+0,cur=b+0,first=f+0,all=n+0,title=c[2],row={},side={}} assert(table.getn(c)==4) assert(M.cur<12)
+  if k=='B' then local c=cells(rest) local _,_,a,b,f,n,dp=sfind(c[1],'^ (%d+) (%d+) (%d+) (%d+) ([01])$') assert(a,'page '..rest) M={shown=M.shown,deep=dp+0,tab=a+0,cur=b+0,first=f+0,all=n+0,title=c[2],row={},side={}} assert(table.getn(c)==4) assert(M.cur<12)
   elseif k=='R' then local c=cells(ssub(rest,2)) assert(table.getn(c)==2,rest) assert(slen(c[1])<72 and slen(c[2])<40,'cut off: '..rest) table.insert(M.row,{k=ssub(rest,1,1),l=c[1],v=c[2]}) assert(table.getn(M.row)<=12)
   elseif k=='D' then assert(slen(rest)<240 and not sfind(rest,'|',1,true),rest) M.desc=rest
   elseif k=='S' then local c=cells(rest) assert(sfind(c[1],'^ %-?%d+$') and table.getn(c)==3,rest) assert(slen(c[2])<48 and slen(c[3])<40,rest) table.insert(M.side,c)
   elseif k=='E' then assert(M.row[M.cur+1],'nothing selected in '..M.title) local x=M M={row={},side={},shown=x}
-  elseif k=='X' then M.shown=nil elseif k=='K' then assert(M.shown) elseif k=='T' then assert(table.getn(cells(rest))==(UI.TABS==PHONE.TABS and 8 or 7)) elseif k=='C' then assert(sfind(rest,'^ %d+ %d+ %d+$')) else error('M'..k) end return end
+  elseif k=='H' then local _,_,a,b,c=sfind(rest,'^ (%d) (%d) (%d+)$') assert(a,'H '..rest) M.hand,M.wall,M.who=a+0,b+0,c+0 M.talk={}
+  elseif k=='F' then local _,_,a,b,c=sfind(rest,'^ (%d+) (%d+)|([^|]*)$') assert(a,'F '..rest) local w=M.row[table.getn(M.row)] w.who,w.badge,w.sub=a+0,b+0,c
+  elseif k=='L' then local _,_,a,c=sfind(rest,'^ ?(%d+)|([^|]*)$') assert(a and slen(c)<124,'L '..rest) table.insert(M.talk,{a+0,c}) assert(table.getn(M.talk)<=8)
+  elseif k=='X' then M.shown=nil elseif k=='K' then assert(M.shown) elseif k=='T' then assert(table.getn(cells(rest))==(UI.TABS==PHONE.TABS and 8 or UI.TABS==PHONE.HOME and 1 or 7)) elseif k=='C' then assert(sfind(rest,'^ %d+ %d+ %d+$')) else error('M'..k) end return end
  if op=='N' then local c=cells(rest) assert(table.getn(c)==3 and slen(c[1])==1,rest) assert(slen(c[2])<64 and slen(c[3])<120,rest) table.insert(NOTES,{t=T,s=c[2]..(c[3]~='' and ': '..c[3] or '')}) return end
+ if op=='A' then assert(PHONEV,'an old plugin gets no calls this way') local _,_,a,b,c,d,n,l=sfind(rest,'^ ([1-4]) ([0-3]) (%d+) (%d+)|([^|]*)|([^|]*)$') assert(a or rest==' 0','A '..rest) if a then assert(slen(n)<32 and slen(l)<120) CALL={t=T,p=a+0,wall=b+0,who=c+0,name=n,line=l} else CALL=nil end return end
  if op=='K' then local _,_,a,b=sfind(rest,'^ (%d+) (%-?%d+)$') assert(a,'keep '..rest) assert(a+0<1024) KEPT[a+0]=b return end
  if op=='W' or op=='J' or op=='V' then assert(HUDV and HUDV~='-','an old plugin gets none of it') FIGHTS[op]={t=T,s=rest} return end
  if op=='C' or op=='I' or op=='Y' or op=='F' or op=='Z' then FIGHTS[op]={t=T,s=rest} assert(op=='I' or op=='Y' or op=='F' or sfind(rest,'^ %d+ %d+ %d+'),s) if op=='I' then assert(slen(rest)<205,slen(rest)..rest) end return end
@@ -71,7 +75,7 @@ local rfind, rformat = string.find, string.format
 -- exactly what the mobile game has: find is a plain strstr, format formats each number argument
 string = {
 	find = function(t, p) assert(type(t) == "string" and type(p) == "string", "find wants two strings") return rfind(t, p, 1, true) end,
-	format = function(f, ...) if ssub(f,1,3)=="BM?" then if NOPLUGIN then return f end if f=="BM?h" then return HUDV or "-" end return KEPT[arg[1]] or "-" end local o = "" for i = 1, arg.n do assert(type(arg[i]) == "number", "format only takes numbers") o = o .. rformat(f, arg[i]) end return o end,
+	format = function(f, ...) if ssub(f,1,3)=="BM?" then if NOPLUGIN then return f end if f=="BM?h" then return HUDV or "-" end if f=="BM?p" then return PHONEV or "-" end return KEPT[arg[1]] or "-" end local o = "" for i = 1, arg.n do assert(type(arg[i]) == "number", "format only takes numbers") o = o .. rformat(f, arg[i]) end return o end,
 }
 assert(loadstring(MENU_SRC, 'menu'))()
 local co=coroutine.create(main)
@@ -580,21 +584,21 @@ do quiet() shut() W.x,W.y=270,-110 LIFE.set(106,0) LIFE.set(101,LIFE.get(101,1)+
  local function line(w) return FIGHTS.I and T-FIGHTS.I.t<400 and sfind(FIGHTS.I.s,w,1,true) end
  local function need(w) assert(line(w),'no "'..w..'": '..(FIGHTS.I and FIGHTS.I.s or '-')) end
  local function phone(i) if UI.open then shut() end tapU() assert(UI.open and UI.TABS==PHONE.TABS and W.ctl==0,'phone') for k=1,9 do if M.shown.tab==i-1 then return end press(12) end error('tab') end
- local function msgs() local n=0 for i=620,631 do if LIFE.get(i,0)>0 then n=n+1 end end return n end
+ local function msgs() local n=0 for i=620,639 do if LIFE.get(i,0)>0 then n=n+1 end end return n end
  BM.S.calls='Off' tapU() assert(UI.open and UI.TABS==PHONE.TABS) shut() assert(W.ctl==1)
  PAD[U]=true run(500) PAD[U]=nil run(200) assert(not UI.open,'held: not the phone') W.mission=true tapU() assert(not UI.open,'mission') W.mission=false W.area=14 tapU() assert(not UI.open,'indoors') W.area=0
  PAD[10]=true tapU() PAD[10]=nil run(200) assert(not UI.open,'aiming') run(500)
  go('SETTINGS') assert(UI.TABS~=PHONE.TABS) for i=1,9 do if M.shown.tab==0 then break end press(12) end at('Contacts') press(X) assert(UI.open and UI.TABS==PHONE.TABS) shut() go('MAP') shut()
- for i=620,631 do LIFE.set(i,0) end phone(1) assert(sfind(SCREEN,'No messages',1,true)) phone(2) at('Zoe') press(X) at('Write a message') press(X) assert(note('Message sent')) press(X) assert(note("hasn't answered")) shut()
- run(8000) assert(msgs()==1 and math.floor(LIFE.get(620,0)/1000)==3 and LIFE.get(208,0)>=7,LIFE.get(620,0)) phone(1) assert(sfind(SCREEN,'Zoe: new',1,true),SCREEN) press(X) assert(math.mod(LIFE.get(620,0),10)==0) at('Delete') press(X) assert(msgs()==0 and sfind(SCREEN,'No messages',1,true),SCREEN) shut()
- for i=1,14 do PHONE.receive(i,1) end assert(msgs()==12 and LIFE.get(620,0)==14011 and LIFE.get(631,0)==3011) run(6000) assert(KEPT[620]=='14011','kept') phone(1) for i=1,12 do press(D) end at('Delete all') press(X) assert(msgs()==0) shut()
+ for i=620,639 do LIFE.set(i,0) end phone(1) assert(sfind(SCREEN,'No messages',1,true)) phone(2) at('Zoe') press(X) at('Write a message') press(X) assert(note('Message sent')) press(X) assert(note("hasn't answered")) shut()
+ run(8000) assert(msgs()==2 and math.mod(LIFE.get(621,0),10)==2 and math.floor(LIFE.get(620,0)/1000)==3 and LIFE.get(208,0)>=7,LIFE.get(620,0)) phone(1) assert(sfind(SCREEN,'Zoe: new',1,true),SCREEN) press(X) assert(math.mod(LIFE.get(620,0),10)==0) at('Delete') press(X) assert(msgs()==1 and sfind(SCREEN,'To Zoe',1,true),SCREEN) at('To Zoe') press(X) at('Delete') press(X) assert(msgs()==0 and sfind(SCREEN,'No messages',1,true),SCREEN) shut()
+ for i=1,14 do PHONE.receive(i,1) end assert(msgs()==14 and LIFE.get(620,0)==14011 and LIFE.get(633,0)==1011) run(6000) assert(KEPT[620]=='14011','kept') phone(1) for i=1,12 do press(D) end at('Delete all') press(X) assert(msgs()==0) shut()
  -- Jimmy calls: a stranger, then somebody who says yes to meeting, once a day
  LIFE.set(204,5) phone(2) at('Russell') press(X) at('Call') press(X) assert(not UI.open and PHONE.busy() and W.ctl==1) run(500) need('Calling') run(2600) need('Who gave you') run(9000) assert(not PHONE.busy())
  LIFE.set(200,50) phone(2) at('Petey') press(X) at('Call') press(X) run(3000) tapU() run(300) tapU() run(300) need('Meet at the Comic Shop') tapU() run(1500) assert(BM.goalName()=='Comic Shop with Petey',tostring(BM.goalName())) W.x,W.y=517,-56 COP.x,COP.y=516,-55 run(6000) assert(not BM.goalName())
  W.x,W.y=270,-110 phone(2) at('Petey') press(X) at('Call') press(X) run(3000) need('already today') run(5000) assert(not PHONE.busy())
  -- calls that come in, every kind, with every answer
  BM.S.calls='Often' local seen={} LIFE.set(103,0)
- for i=1,60 do W.mission=true run(1000) quiet() W.x,W.y=270,-110 for k=620,631 do LIFE.set(k,0) end run(16000) if not PHONE.busy() then phone(8) at('Ring me now') press(X) run(2000) end
+ for i=1,60 do W.mission=true run(1000) quiet() W.x,W.y=270,-110 for k=620,639 do LIFE.set(k,0) end run(16000) if not PHONE.busy() then phone(8) at('Ring me now') press(X) run(2000) end
   local how=math.mod(i,3) if PHONE.busy() then need('is calling') local _,_,who=sfind(FIGHTS.I.s,'^(.-) is calling') seen[who]=(seen[who] or 0)+1 assert(not UI.open)
    if how==0 then run(16000) assert(not PHONE.busy(),'rings for ever') if who~='Unknown number' then assert(msgs()>=1,'missed '..who..' '..msgs()..' '..LIFE.get(620,0)..' '..LIFE.get(621,0)) end
    elseif how==1 then tapD() assert(not PHONE.busy() and not UI.open)
@@ -607,6 +611,28 @@ do quiet() shut() W.x,W.y=270,-110 LIFE.set(106,0) LIFE.set(101,LIFE.get(101,1)+
  W.mission=true run(1000) W.mission=false local r=math.random math.random=function(a,b) if b then return b end return 1 end run(16000) phone(8) at('Ring me now') press(X) run(2000) assert(PHONE.busy()) W.mission=true run(200) assert(not PHONE.busy()) W.mission=false math.random=r
  BM.S.calls='Off' LIFE.set(101,LIFE.get(101,1)+1) run(1000) for i=1,60 do if SOCIAL.invitation() then break end run(30000) end local inv=SOCIAL.invitation() assert(inv) phone(1) press(X) at('Accept') press(X) run(1500) assert(sfind(BM.goalName() or '',' with ',1,true)) W.x=900 W.mission=true run(1500) W.mission=false quiet() W.x,W.y=270,-110 run(500)
  print('phone ok') end
+-- the same phone with a plugin that draws it: a home screen, conversations, calls on its own screen, and he walks meanwhile
+do quiet() shut() PHONEV='1' PHONE.can=nil CALL=nil BM.S.calls='Off' W.x,W.y=270,-110 for i=620,639 do LIFE.set(i,0) end EHP=50 run(16000) local lock,hp=nil,W.hp
+ PlayerLockButtonInputsExcept=function(on,...) lock=on and arg or nil end
+ local function tapU() PAD[U]=true run(100) PAD[U]=nil run(200) end local function tapD() PAD[D]=true run(100) PAD[D]=nil run(200) end
+ local function home() if UI.open then shut() end tapU() assert(UI.open and UI.hand and M.shown.hand==1 and W.ctl==1 and lock and lock.n==5,'home') end
+ local function msgs() local n=0 for i=620,639 do if LIFE.get(i,0)>0 then n=n+1 end end return n end
+ local function to(l) for i=1,9 do local w=M.shown.row[M.shown.cur+1] if w.l==l then press(X) return end press(R) end error('no app '..l) end
+ home() assert(table.getn(M.shown.row)==9 and M.shown.all==9) press(D) assert(M.shown.cur==3) press(D) press(D) assert(M.shown.cur==0) press(U) assert(M.shown.cur==6) press(LF) assert(M.shown.cur==5) press(D) press(R) assert(M.shown.cur==0,M.shown.cur) press(12) press(10) assert(M.shown.hand==1) press(O) assert(not UI.open and not lock and W.ctl==1)
+ -- every app, and every page below it, has the number of rows its screen has room for
+ local room={9,8,5,6,6} for _,l in ipairs({'Messages','Contacts','Map','Jobs','Garage','Fighting','Camera','Jimmy','Settings'}) do home() to(l) assert(M.shown.hand>1 and table.getn(M.shown.row)<=room[M.shown.hand],l) for i=1,14 do press(D) assert(M.shown.cur<room[M.shown.hand]) end shut() assert(not lock) end
+ for i=1,3 do PHONE.receive(i,10) end PHONE.receive(3,11) run(300) home() assert(M.shown.row[1].badge==4 and M.shown.talk[1][2]=='Zoe' and M.shown.talk[1][1]==3) to('Messages') assert(M.shown.hand==4 and table.getn(M.shown.row)==4) local z=M.shown.row[1] assert(z.k=='m' and z.who==3 and z.badge==1 and sfind(z.sub,'homework',1,true))
+ press(X) assert(M.shown.hand==3 and M.shown.who==4 and M.shown.title=='Zoe' and table.getn(M.shown.talk)==2 and table.getn(M.shown.row)<=5) assert(math.mod(LIFE.get(620,0),10)==0) LIFE.set(101,LIFE.get(101,1)+1) at('Write back') press(X) assert(table.getn(M.shown.talk)==3 and M.shown.talk[1][1]==1) run(8000) assert(table.getn(M.shown.talk)==4 and M.shown.talk[1][1]==0 and math.mod(LIFE.get(620,0),10)==0,'read at once')
+ at('More about') press(X) assert(M.shown.hand==5 and M.shown.who==4 and M.shown.title=='Zoe' and M.shown.side[1]) press(O) at('Delete') press(X) assert(M.shown.hand==4 and msgs()==2) shut()
+ -- hit: it goes away. In a car he can't drive with it
+ home() W.hp=W.hp-5 run(200) assert(not UI.open and not lock) W.hp=hp W.car=true run(300) tapU() assert(UI.open and W.ctl==0 and not lock) W.car=false run(200) assert(lock and W.ctl==1) shut() assert(W.ctl==1 and not lock)
+ -- calls, with the wallpaper that is set
+ home() to('Settings') at('Wallpaper') press(X) assert(M.shown.wall==1) shut() LIFE.set(200,50) LIFE.set(101,LIFE.get(101,1)+1) PHONE.call(SOCIAL.PEOPLE[1]) run(500) assert(CALL and CALL.p==2 and CALL.who==1 and CALL.wall==1 and CALL.name=='Petey' and T-CALL.t<300) run(2600) assert(CALL.p==3 and CALL.line~='') tapU() run(300) tapU() run(300) assert(CALL.p==4 and sfind(CALL.line,'Meet at',1,true)) tapD() assert(not CALL and not PHONE.busy())
+ BM.S.calls='Often' LIFE.set(103,0) local rang=0 for i=1,12 do run(16000) if not PHONE.busy() then home() to('Settings') at('Ring me now') press(X) run(2000) end if PHONE.busy() then assert(CALL.p==1) rang=rang+1 if i==3 then W.mission=true run(200) assert(not CALL and not PHONE.busy()) W.mission=false else tapD() assert(not CALL) end end if UI.open then shut() end end assert(rang>3)
+ -- from the menu's own list, and back to the menu
+ BM.S.calls='Off' go('SETTINGS') for i=1,9 do if M.shown.tab==0 then break end press(12) end at('Garage') press(X) assert(UI.hand and M.shown.hand==2 and M.shown.deep==1) shut() open() assert(not UI.hand and W.ctl==0 and not M.shown.hand and not lock) shut()
+ math.randomseed(9) for i=1,2500 do if not UI.open and not BM.busy then tapU() end press(math.random(0,9)>7 and O or ({U,D,LF,R,X,X,D,R})[math.random(1,8)]) end quiet() W.hp=hp run(30000) for k=1,20 do if not BM.busy then break end EHP=0 run(9000) end EHP=50 for i=1,9 do if not UI.open then break end press(O) end assert(not UI.open and not lock)
+ PHONEV=nil PHONE.can=nil BM.S.calls='Off' print('phone of its own ok',rang) end
 -- first person (test/fpv.lua tests the camera itself): R and D-pad Down, weapons with their own view, missions, photo mode, the menu
 do quiet() shut() W.wep=-1 W.mission=false run(3000) local cam,ret,faced=nil,0,0 local oldC,oldR,oldF,oldW,oldGS=CameraSetXYZ,CameraReturnToPlayer,PedFaceHeading,PedGetWeapon,GetStickValue
  CameraSetXYZ=function(x,y,z,a,b,c) cam={x,y,z,a,b,c} end CameraReturnToPlayer=function() ret=ret+1 end PedFaceHeading=function(p,d) assert(d>=0 and d<=360) faced=faced+1 end

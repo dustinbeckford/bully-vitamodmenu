@@ -141,13 +141,22 @@ static int hook_shader(void) {
 	return 1;
 }
 // the shaders are made while the game starts, before the first picture: this waits for the game to be linked
+static int hook_files(void);
+static int hook_memory(void);
 static int shader_thread(SceSize args, void *argp) {
-	for (int i = 0; i < 60000; i++) {                                // gives up after about four minutes
-		if (mapped(GOT_SHADER) && hook_shader()) break;
-		sceKernelDelayThread(4000);
+	int shader = 0, files = 0, memory = 0;
+	for (int i = 0; i < 60000 && !(shader && files && memory); i++) {  // gives up after about four minutes
+		if (mapped(GOT_SHADER)) {
+			if (!shader) shader = hook_shader();
+			if (!files) files = hook_files();
+			if (!memory) memory = hook_memory();
+		}
+		if (!(shader && files && memory)) sceKernelDelayThread(files ? 4000 : 500);
 	}
 	return sceKernelExitDeleteThread(0);
 }
+
+#include "io.h"
 
 static void load_nav(void);
 static void load_art(void);
@@ -193,6 +202,7 @@ static int modern(void);
 #include "ui.h"
 #include "map.h"
 #include "hud.h"
+#include "phone.h"
 
 static void draw_speedo(void) {                                   // bottom right: speed, unit, state of the vehicle
 	char v[8];
@@ -217,8 +227,10 @@ static void draw_speedo(void) {                                   // bottom righ
 //   X vehicle             tell the driver to get out
 //   M...                  the menu, N messages, C hits in a row, I what the buttons do, Y large text, F health bars, Z lock-on: see ui.h
 //   W..., J..., V...      the modern HUD and the weapon wheel: see hud.h
+//   A...                  a call on the phone: see phone.h
 //   K place number        keep a number for good (string.format("BM?k", place) gives it back)
 //   S speed unit state    speedometer (unit 0 = km/h, 1 = mph; state of the vehicle in percent), stays for 40 frames
+//   Q aim                 pictures a second the game's own limiter aims at (0 = as the game has it), see io.h
 //   H row a b c d e       tune a kind of vehicle: top speed, engine, grip, brakes, steering in percent (see tune.h)
 // P has to come every frame: it also moves the doors that are swinging.
 #define GOT_STRNCPY (BASE + 0xb46914u)
@@ -317,8 +329,10 @@ static void bridge(const char *s, int game_thread) {
 	if (op == 'C' || op == 'I' || op == 'Y' || op == 'F' || op == 'Z') { fight_command(op, p); return; }
 	if (op == 'W' || op == 'J') { hud_command(op, p); return; }
 	if (op == 'V') { wheel_command(p); return; }
+	if (op == 'A') { call_command(p); return; }
 	while (n < 6) { int v = num(&p); if (!p) break; a[n++] = v; }
 	if (op == 'K' && n == 2) { keep_set(a[0], a[1]); return; }
+	if (op == 'Q' && n == 1) { fps_aim = a[0] < 30 || a[0] > 60 ? 0 : a[0]; fps_set(); return; }
 	if (op == 'P' && n == 5 && a[4] >= 0 && a[4] < 2000) {
 		if (M.x != a[0] || M.y != a[1] || M.s != a[2] || M.c != a[3] || M.range != a[4]) news = 1;
 		M.x = a[0]; M.y = a[1]; M.s = a[2]; M.c = a[3]; M.range = a[4];
@@ -367,7 +381,7 @@ __attribute__((used)) int my_query(char *d, const char *f, uint32_t lo, uint32_t
 		digits(d + n, v);
 		return n + len(d + n);
 	}
-	d[0] = f[3] == 'h' ? '0' + HUD_VERSION : '-'; d[1] = 0;        // BM?h: is the modern HUD here?
+	d[0] = f[3] == 'h' ? '0' + HUD_VERSION : f[3] == 'p' && glass ? '1' : '-'; d[1] = 0;   // BM?h: is the modern HUD here? BM?p: the phone?
 	return 1;
 }
 __attribute__((naked)) static void my_sprintf(void) {
@@ -377,7 +391,7 @@ __attribute__((naked)) static void my_sprintf(void) {
 		"1: movw r12, #:lower16:real_sprintf\n movt r12, #:upper16:real_sprintf\n ldr r12, [r12]\n bx r12\n");
 }
 
-static uint32_t outside(uint32_t got) {                            // 0: not linked yet
+static uint32_t outside(uint32_t got) {
 	uint32_t v = rd(got);
 	return v >= BASE && v < BASE + 0x1000000u ? 0 : v;
 }
@@ -404,6 +418,7 @@ static void load_nav(void) {
 }
 
 static void load_art(void) {
+	glass = more_memory("bm_phone", PHONE_BLOCK);
 	void *m = 0;
 	SceUID b = sceKernelAllocMemBlock("bm_map", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW, ART_BLOCK + BOX_BLOCK, 0);
 	if (b < 0 || sceKernelGetMemBlockBase(b, &m) < 0 || !m) return;
@@ -451,6 +466,8 @@ static void weights(void) {
 
 static int display_hook(const SceDisplayFrameBuf *p, int sync) {
 	if (p && p->base && p->pixelformat == SCE_DISPLAY_PIXELFORMAT_A8B8G8R8 && check_game()) {
+		frame_time();
+		const uint32_t began = clock_us();
 		fb = (uint32_t *)p->base;
 		fbw = p->width;
 		fbh = p->height;
@@ -460,14 +477,15 @@ static int display_hook(const SceDisplayFrameBuf *p, int sync) {
 		poi_room();
 		weights();
 		collect();
-		int menu = menu_alive > 0;
-		if (menu) menu_alive--;
+		int menu = menu_alive > 0 && !(glass && page[live].hand);     // the pages of the phone are not the menu
+		if (menu_alive > 0) menu_alive--;
 		if (M.alive > 0) { M.alive--; if (!menu) { draw_map(); if (top.alive > 0 && M.goal && M.range > 0 && nav_ok) { next_turn(); draw_turn(fbh >= 544 ? 320 : 314); } } }
-		if (speedo.alive > 0) { speedo.alive--; if (!menu) draw_speedo(); }
+		if (speedo.alive > 0) { speedo.alive--; if (!menu && !hand_shown()) draw_speedo(); }
 		if (top.alive > 0) { top.alive--; if (!menu && bars.alive <= 0) draw_top(hello <= 0); }
 		if (wheel.alive > 0) { wheel.alive--; if (!menu) draw_wheel(); }
-		if (skill.alive > 0) { skill.alive--; if (!menu && wheel.alive <= 0) draw_skills(); }
+		if (skill.alive > 0) { skill.alive--; if (!menu && wheel.alive <= 0 && !hand_shown()) draw_skills(); }
 		if (menu) draw_menu(); else draw_fight();
+		if (glass) draw_hand();
 		if (menu || wheel.alive <= 0) draw_cards(menu);                 // messages wait while the wheel is open
 		if (hello > 0) {
 			hello--;
@@ -476,6 +494,7 @@ static int display_hook(const SceDisplayFrameBuf *p, int sync) {
 			rect(24, 14, 4, 30, accent);
 			say(&F_SMALL, 40, 22, m, 300, TEXT, PANEL);
 		}
+		draw_us += clock_us() - began;
 	}
 	return TAI_CONTINUE(int, ref, p, sync);
 }

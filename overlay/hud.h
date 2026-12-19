@@ -137,6 +137,7 @@ static void draw_top(int corner) {                                 // corner: th
 		slim(37, BOLT, top.power, 300, 3, top.power >= 300 ? accent : RGB(84, 160, 246));
 	}
 	int y = 14;                                                    // the right column, from the top
+	if (hand_shown()) return;                                      // the phone is there
 	if (top.clock[0]) {
 		int w = width(&F_BODY, top.clock, 99) + 24;
 		rounded(936 - w, y, w, 26, 8, PANEL);
