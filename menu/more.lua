@@ -569,6 +569,79 @@ local function askSteady(p)
 	LIFE.earn(200)
 	UI.toast("You and " .. p[1] .. " are going steady", "Your other relationships remain intact. More to do together: Together, on the page", "gold")
 end
+-- ============================================================ dorm visits: boys' dorm (14) and girls' dorm (35)
+local DORMS = {
+	jimmy = {name = "Jimmy's dorm", area = 14, x = -502.2, y = 306.8, z = 31.5},
+	hers = {name = "the girls' dorm", area = 35, x = -439, y = 322.4, z = -7.9},
+}
+local GIRL_MODELS = {[48] = true, [3] = true, [25] = true, [38] = true, [14] = true}
+local function canVisitDorm(p) return p and p.may and GIRL_MODELS[p[2]] or false end
+function SOCIAL.canVisitDorm(p) return canVisitDorm(p) end
+function SOCIAL.visit() return O.visit end
+local function releaseVisit(v)
+	if not v then return end
+	if O.visit == v then O.visit = nil end
+	STREET.guest(nil)
+	if yes(PedIsValid, v.ped) then
+		try(PedDismissAlly, BM.me, v.ped)
+		try(PedClearObjectives, v.ped)
+		try(PedMakeAmbient, v.ped)
+	end
+end
+function SOCIAL.endVisit()
+	local v = O.visit
+	if not v then return end
+	O.visit = nil
+	BM.job(function()
+		releaseVisit(v)
+		if AreaGetVisible() == v.area then
+			try(CameraFade, 400, 0)
+			BM.pause(450)
+			AreaTransitionXYZ(0, v.back[1], v.back[2], v.back[3])
+			BM.pause(300)
+			try(CameraFade, 500, 1)
+		end
+		notify("Dorm visit ended")
+	end)
+end
+function SOCIAL.visitDorm(p, where)
+	if not canVisitDorm(p) then notify("Only a girlfriend can invite you into her dorm") return end
+	if not dating(p) then notify("You need to be dating first") return end
+	if O.visit or O.out then notify("Finish the current visit or outing first") return end
+	if not BM.free() or AreaGetVisible() ~= 0 or BM.busy or is(PlayerIsInAnyVehicle) then notify("Dorm visits are only available while free-roaming on foot") return end
+	local d = DORMS[where]
+	if not d then return end
+	local bx, by, bz = place()
+	UI.close()
+	BM.job(function()
+		try(CameraFade, 400, 0)
+		BM.pause(450)
+		AreaTransitionXYZ(d.area, d.x, d.y, d.z)
+		BM.pause(300)
+		if AreaGetVisible() ~= d.area then
+			try(CameraFade, 500, 1)
+			notify("Couldn't load " .. d.name)
+			return
+		end
+		local q = bring(p)
+		if not q then
+			AreaTransitionXYZ(0, bx, by, bz)
+			try(CameraFade, 500, 1)
+			notify(p[1] .. " couldn't make it")
+			return
+		end
+		try(PedSetPedToTypeAttitude, q, 13, 4)
+		try(PedRecruitAlly, BM.me, q)
+		O.visit = {p = p, ped = q, area = d.area, back = {bx, by, bz}}
+		STREET.guest(q)
+		try(CameraFade, 500, 1)
+		UI.toast(p[1], where == "jimmy" and "Welcome to my place!" or "Come on in, Jimmy.", "phone")
+	end)
+end
+local function runVisit()
+	local v = O.visit
+	if v and (AreaGetVisible() ~= v.area or is(MissionActive) or not yes(PedIsValid, v.ped)) then releaseVisit(v) end
+end
 SOCIAL.env = {apply = apply, partner = activePartner, name = function(p) return p[1] end, is = function(q, p) return yes(PedIsModel, q, p[2]) end,
 	once = today, did = did, out = function() return O.out end, places = places, favourite = favourite, pay = pay, give = give, close = function() UI.close() end,
 	go = function(p, l, mode) local spot = l and table.remove(l, 1) goOut(p, spot, true, mode, l) end,
@@ -592,6 +665,11 @@ UI.page("friend", "FRIEND", function()
 			else change(p, 4) UI.toast(p[1], "Oh, thanks. That's nice of you.", "phone") end
 		end, function() return dollars(e[2]) end})
 	end
+	if canVisitDorm(p) and dating(p) then
+		table.insert(items, {"Invite to Jimmy's dorm", function() SOCIAL.visitDorm(p, "jimmy") end, d = "Invite her to spend time in Jimmy's dorm."})
+		table.insert(items, {"Visit her dorm", function() SOCIAL.visitDorm(p, "hers") end, d = "Visit her in the girls' dorm."})
+	end
+	if O.visit then table.insert(items, 1, {"End dorm visit", SOCIAL.endVisit, d = "Say goodbye and return outside."}) end
 	if p.may then
 		if not dating(p) then
 			table.insert(items, {"Ask to start dating", function() askDating(p) end, d = "Needs 60% friendship. You can date more than one person."})
@@ -1123,6 +1201,7 @@ function LIFE.update(now)
 	if now >= O.t or O.t - now > 1000 then
 		O.t = now + 500
 		runOuting(now)
+		runVisit()
 		runRide(now)
 		if not BM.busy then invites(now) quarrels(now) end
 	end
