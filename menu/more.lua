@@ -311,12 +311,14 @@ local function activePartner()
 	for _, p in ipairs(PEOPLE) do if steady(p) then set(106, p.n) return p end end
 	set(106, 0)
 end
+local function isActivePartner(p) return activePartner() == p end
+local function selectPartner(p) if not steady(p) then return false end set(106, p.n) return true end
 local function change(p, n)
-	if steady(p) then return end
 	local before = status(p)
 	local state, jealousy = relation(p)
 	if n > 0 then n = n * (1 + 0.25 * perk("charm")) jealousy = math.max(0, jealousy - math.max(1, math.floor(n / 2))) end
 	setRelation(p, state, jealousy)
+	if steady(p) then return end
 	set(p.at, math.max(0, math.min(100, whole(like(p) + n))))
 	if n > 0 and status(p) ~= before then UI.toast(p[1] .. ": " .. status(p), "You get on better and better", "gold") end
 end
@@ -578,6 +580,8 @@ local GIRL_MODELS = {[48] = true, [3] = true, [25] = true, [38] = true, [14] = t
 local function canVisitDorm(p) return p and p.may and GIRL_MODELS[p[2]] or false end
 function SOCIAL.canVisitDorm(p) return canVisitDorm(p) end
 function SOCIAL.visit() return O.visit end
+function SOCIAL.isActivePartner(p) return isActivePartner(p) end
+function SOCIAL.selectPartner(p) return selectPartner(p) end
 local function releaseVisit(v)
 	if not v then return end
 	if O.visit == v then O.visit = nil end
@@ -592,6 +596,7 @@ function SOCIAL.endVisit()
 	local v = O.visit
 	if not v then return end
 	O.visit = nil
+	UI.close()
 	BM.job(function()
 		releaseVisit(v)
 		if AreaGetVisible() == v.area then
@@ -674,6 +679,7 @@ UI.page("friend", "FRIEND", function()
 		if not dating(p) then
 			table.insert(items, {"Ask to start dating", function() askDating(p) end, d = "Needs 60% friendship. You can date more than one person."})
 		elseif steady(p) then
+			if not isActivePartner(p) then table.insert(items, {"Make active companion", function() selectPartner(p) end, d = "Choose who accompanies Jimmy and supplies the Together perks."}) end
 			table.insert(items, {"Break up", function() askSteady(p) end, d = "End this relationship. Other relationships are unaffected."})
 			table.insert(items, 1, UI.link("Together", "together", "Things for the two of you: stay together, a day out, a race, homework, the fight club as a team."))
 		else
