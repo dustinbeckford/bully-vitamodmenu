@@ -541,13 +541,20 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
 -- replay, pins, races, drifting, photo mode, combo maker
 do local oldG,oldV,oldH=VehicleGetModelId,VehicleGetPosXYZ,PedGetHeading VehicleGetPosXYZ=function() return CAR.x,CAR.y,CAR.z end CARS_NEAR={50} VehicleGetModelId=function() return W.model or 295 end
  local oldMoney,oldMult=W.money,BM.S.money BM.S.money=1 W.money=100000 local function note(s) for _,n in ipairs(NOTES) do if sfind(n.s,s,1,true) then return n.s end end end
- -- going steady: as on the PC. Not before they are good friends, one at a time, and it can end
- local function who(n) go('FRIENDS',n) end LIFE.set(100,0) who('Zoe') LIFE.set(208,60) at('Ask to go steady') press(X) assert(note('get to know each other') and LIFE.get(106,0)==0)
- LIFE.set(208,80) local x0=LIFE.get(100,0) press(X) assert(LIFE.get(106,0)==3 and note('You and Zoe are going steady')) assert(LIFE.get(100,0)-x0==220,LIFE.get(100,0)-x0) run(2500) assert(KEPT[106]=='3')
- who('Lola') LIFE.set(216,75) at('Ask to go steady') press(X) assert(LIFE.get(106,0)==5 and LIFE.get(208,0)==50) who('Lola') at('Break up') press(X) assert(LIFE.get(106,0)==0 and LIFE.get(216,0)==85,'still friends') at('Ask to go steady')
+ -- multiple relationships: dating first, more than one steady partner, independent breakups and active companion selection
+ local function who(n) go('FRIENDS',n) end LIFE.set(100,0) who('Zoe') LIFE.set(208,60) at('Ask to start dating') press(X)
+ assert(LIFE.get(211,0)==1000 and note('You and Zoe are dating') and LIFE.get(106,0)==0)
+ at('Ask to go steady') press(X) assert(note('get to know each other') and LIFE.get(211,0)==1000)
+ LIFE.set(208,80) local x0=LIFE.get(100,0) at('Ask to go steady') press(X)
+ assert(LIFE.get(106,0)==3 and LIFE.get(211,0)==2000 and note('You and Zoe are going steady'))
+ assert(LIFE.get(100,0)-x0==220,LIFE.get(100,0)-x0) run(2500) assert(KEPT[106]=='3')
+ who('Lola') LIFE.set(216,75) at('Ask to start dating') press(X) assert(LIFE.get(219,0)==1000 and note('You and Lola are dating'))
+ at('Ask to go steady') press(X) assert(LIFE.get(106,0)==5 and LIFE.get(219,0)==2000 and LIFE.get(211,0)==2000 and LIFE.get(208,0)==100)
+ who('Zoe') at('Make active companion') press(X) assert(LIFE.get(106,0)==3,'active companion can be switched')
+ who('Lola') at('Break up') press(X) assert(LIFE.get(106,0)==3 and LIFE.get(216,0)==85 and LIFE.get(219,0)==0 and LIFE.get(211,0)==2000,'other relationship survives')
  -- together: what is in there, the club as a team, staying with him, a day out, the race
  do local oV,oM,oA,oH,oC=PedIsValid,PedIsModel,PedGetPedToTypeAttitude,PedGetHealth,PedIsInCombat PedIsModel=function(p,m) return p==5 and m==48 end PedIsValid=function(p) return p==5 or p==0 end PedGetHealth=function() return EHP end PedGetPedToTypeAttitude=function() return 4 end
-  who('Zoe') LIFE.set(208,80) at('Ask to go steady') press(X) assert(LIFE.get(208,0)==100 and SOCIAL.like(SOCIAL.PEOPLE[3])==100) SOCIAL.change(SOCIAL.PEOPLE[3],-50) assert(SOCIAL.like(SOCIAL.PEOPLE[3])==100,'nothing changes that') shut() FIGHTING=false EHP=100 W.hp=200
+  who('Zoe') at('Together') press(X) assert(LIFE.get(208,0)==100 and SOCIAL.like(SOCIAL.PEOPLE[3])==100) SOCIAL.change(SOCIAL.PEOPLE[3],-50) assert(SOCIAL.like(SOCIAL.PEOPLE[3])==100,'nothing changes that') shut() FIGHTING=false EHP=100 W.hp=200
   W.car=false W.x,W.y,W.z=270,-110,6.4 COP.x,COP.y,COP.z=W.x+1,W.y,W.z run(1500) assert(STREET.partner==5 and STREET.mine(5)) assert(note('') and LIFE.get(208+1,0)~=0)
   local function tog(l) who('Zoe') at('Together') press(X) assert(sfind(SCREEN,'TOGETHER',1,true),SCREEN) at(l) press(X) end
   tog('Stay with me') run(1200) assert(SOCIAL.outing() and SOCIAL.outing().mode=='stay' and SOCIAL.outing().ped==5) run(950000) assert(SOCIAL.outing(),'as long as he likes') who('Zoe') at('Together') press(X) at('Say goodbye') press(X) assert(not SOCIAL.outing() and SOCIAL.like(SOCIAL.PEOPLE[3])==100) shut()
