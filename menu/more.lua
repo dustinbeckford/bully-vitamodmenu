@@ -322,15 +322,21 @@ local function change(p, n)
 	set(p.at, math.max(0, math.min(100, whole(like(p) + n))))
 	if n > 0 and status(p) ~= before then UI.toast(p[1] .. ": " .. status(p), "You get on better and better", "gold") end
 end
+local partnerPed
 local function raiseJealousy(p)
+	local target = partnerPed and partnerPed(p)
+	if not target or not yes(PedIsValid, target) then return end
 	for _, q in ipairs(PEOPLE) do
 		if q ~= p and dating(q) then
-			local state, before = relation(q)
-			local after = math.min(100, before + 12)
-			setRelation(q, state, after)
-			if before < 40 and after >= 40 then
-				set(q.at, math.max(0, get(q.at, 5) - 3))
-				UI.toast(q[1], "I heard you were out with " .. p[1] .. "...", "phone")
+			local witness = partnerPed and partnerPed(q)
+			if witness and yes(PedCanSeeObject, witness, BM.me, 3) and yes(PedCanSeeObject, witness, target, 3) then
+				local state, before = relation(q)
+				local after = math.min(100, before + 20)
+				setRelation(q, state, after)
+				if before < 40 and after >= 40 then
+					set(q.at, math.max(0, get(q.at, 5) - 3))
+					UI.toast(q[1], "I saw you with " .. p[1] .. "...", "phone")
+				end
 			end
 		end
 	end
@@ -370,7 +376,7 @@ local function bring(p) -- in a job: the person comes up to him
 		if q and q ~= -1 and yes(PedIsValid, q) then return q end
 	end
 end
-local function partnerPed(p)
+partnerPed = function(p)
 	if O.visit and O.visit.p == p and yes(PedIsValid, O.visit.ped) then return O.visit.ped end
 	if O.out and O.out.p == p and yes(PedIsValid, O.out.ped) then return O.out.ped end
 	local x, y, z = place()
