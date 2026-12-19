@@ -1,6 +1,6 @@
 ## 1.6
 
-Install `BullyModMenu.vpk` with VitaShell, start it and press Cross. The same steps update an older version. This is the only release; it includes everything from the versions below.
+Install `BullyModMenu.vpk` with VitaShell, start it and press Cross. The same steps update an older version. It includes everything from the versions below.
 
 - **Enemy levels.** Opponents have a level now: yours, and more or less by the group they belong to. Nerds are weaker, bullies a bit stronger, greasers stronger, police the strongest. It decides how much they can take, how hard they hit and how often they see an attack coming, and it grows with your own level. You see it while you aim at them ("LV 14 GREASER"). "Enemy levels" in the fighting settings: Off, Normal, Hard. Not in missions and not in the fight club.
 - **Mokujin practice.** An opponent in the warehouse who fights like somebody else every round: Kazuya, King, Ryu, the boxers and the rest, with the strings and specials of that fighter. D-pad left or right brings the next one. 20 XP for every round you win.
