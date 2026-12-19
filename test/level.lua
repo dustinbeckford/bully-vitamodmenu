@@ -130,7 +130,7 @@ local big = {}
 MOKUJIN.start({ped = function() return 9 end, again = function() end, shout = function(a, b) table.insert(big, a .. "|" .. b) end})
 assert(count("load ") == 6 and P[9].hp == 260 and MOKUJIN.who() and big[1] == "ROUND 1|Fights like: " .. MOKUJIN.who()) assert(not MOKUJIN.fighting()) run(1000) assert(count("node 9") == 0, "not before the bell")
 local seen, styles = {}, 0
-local function moves(st) local t = {} for _, r in ipairs(MOKUJIN.rowsOf(COMBAT.find(st))) do for _, mv in ipairs(r) do t["node 9 /Global/" .. mv[1] .. (mv[4] or "/Offense/") .. mv[2]] = true end end return t end
+local function moves(st) local t = {} for _, r in ipairs(MOKUJIN.rowsOf(COMBAT.find(st))) do for _, mv in ipairs(r) do mv = mv.alt or mv t["node 9 /Global/" .. mv[1] .. (mv[4] or "/Offense/") .. mv[2]] = true end end return t end
 for round = 1, 12 do
 	local name, n = MOKUJIN.who(), 0 assert(not seen.last or seen.last ~= name, "somebody else every round") seen.last = name if not seen[name] then seen[name] = true styles = styles + 1 end
 	LOG = {} run(16000) local ok = moves(name) ok["node 9 /Global/G_Melee_A"] = true -- and back into his own

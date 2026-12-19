@@ -82,7 +82,7 @@ moveset in Smash Bros. Ultimate. The movements are the closest ones Bully's own 
 
 Extra damage below 30% health (rage). In missions nobody is launched or tripped, because some of them wait for certain hits.
 
-**Jin Kazama, Heihachi Mishima, Ryu and Captain Falcon** use the same inputs. Jin and Heihachi are modelled on Tekken 8, Ryu and Captain Falcon on Smash Bros. Ultimate.
+**Jin Kazama, Heihachi Mishima, Ryu and Captain Falcon** use the same inputs. Jin and Heihachi are modelled on Tekken 8, Ryu on Smash Bros. Ultimate, Captain Falcon on Smash Bros. Melee.
 As with Kazuya, the movements are the closest ones Bully's own fighters have.
 
 | Input | Jin Kazama | Heihachi Mishima | Ryu | Captain Falcon |
@@ -91,14 +91,14 @@ As with Kazuya, the movements are the closest ones Bully's own fighters have.
 | Flick, then Square | Wind Hook Fist | Wind God Fist | Hadouken | Raptor Boost |
 | Flick and Square together | Electric Wind Hook Fist | Electric Wind God Fist | Shakunetsu Hadouken | Raptor Boost |
 | Flick, then hold | Thrusting Uppercut | Thunder God Fist | Shoryuken | Falcon Kick |
-| Stick back + Square | Right Sweep | Eishomon | Low kick | Low kick |
+| Stick back + Square | Right Sweep | Eishomon | Low kick | Down Tilt: launches them |
 | Stick back + hold | Crouching Uppercut | Ascension Upper | Heavy hook | Falcon Dive |
-| Stick up + hold | Left Axe Kick | Left Splits Kick | Joudan Sokutou Geri | Knee Smash |
-| Stick sideways + hold | Spinning Sidekick | Otoko Geri | Tatsumaki Senpukyaku | Roundhouse |
+| Stick up + hold | Left Axe Kick | Left Splits Kick | Joudan Sokutou Geri | Up Smash |
+| Stick sideways + hold | Spinning Sidekick | Otoko Geri | Tatsumaki Senpukyaku | Forward Smash |
 
 The Hadouken hits from up to eleven metres.
 
-**Mario** is modelled on Smash Bros. Ultimate too ([frame data](https://ultimateframedata.com/mario)):
+**Mario** is modelled on Smash Bros. Melee too. With the fighter controls he has his tilts, up airs and a meteor punch in the air as well:
 
 | Move | Input | With advanced targeting |
 |---|---|---|
@@ -107,8 +107,27 @@ The Hadouken hits from up to eleven metres.
 | Cape: stuns | Stick sideways + hold | Sideways + Circle |
 | Forward Smash | Hold Square | Triangle, or right stick left/right |
 | Up Smash | Stick back + hold | Right stick up |
-| Down Smash | Stick up + hold | Back + Circle, or right stick down |
+| Down Smash | Stick up + hold | Right stick down |
+| Mario Tornado: launches them | | Back + Circle |
 | Down Tilt | Stick back + Square | Back + Square |
+
+**Rock Lee** is modelled on the young Lee of Naruto Storm Generations: the order of his punches and kicks, what each blow does, and the three ways his
+combo goes on. The movements are Bully's own here too, so the nunchaku are only fists.
+
+| Move | With the fighter controls |
+|---|---|
+| Strong Fist, nine hits | Square x9 |
+| After the fourth hit: launcher | Triangle, or stick up + Square, then Square x3 |
+| After the fourth hit: guard breaker | Stick down + Square, then Square x2 |
+| After the fourth hit: nunchaku rush, launches them | Stick sideways + Square, then Square x11 |
+| In the air: up to five hits, then down | Square, Triangle ends it |
+| Dash kicks | Dash, then Square x4 |
+| Leaf Whirlwind, two kicks | Circle |
+| Primary Lotus: up, and down again | Up + Circle |
+| Rising kick: launches them | Back + Circle |
+| The gates, ten hits | R + Triangle with full power |
+
+Without the fighter controls: tap for the nine hits, hold the fifth for the launcher, flick and tap for Leaf Whirlwind, flick and hold for Primary Lotus.
 
 Jimmy steps in when a locked-on opponent is just out of reach.
 
@@ -172,7 +191,9 @@ Every one of them has the 10-hit combo and the moves of his own game. **Only Kaz
 | Square, while they are in the air | Up air, up to four |
 | Triangle, right after a hit | Knee Smash, ends the combo. Too late it is a weak knee |
 | Up + Circle, while they are in the air | Falcon Dive, ends it as well |
-| Forward twice | The longest dash. Then Square Turbo Shoulder, Triangle Falcon Kick, Circle Raptor Boost |
+| Forward twice | The longest dash. Then Square Dash Attack, Triangle Falcon Kick, Circle Raptor Boost |
+| X, then Triangle with the stick forward or back | Knee Smash or Back Air |
+| Right stick | Smash attacks |
 
 With a quarter of his health left Jimmy is in **rage**: he hits harder, and one super is free.
 

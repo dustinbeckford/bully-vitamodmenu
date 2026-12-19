@@ -1,3 +1,12 @@
+## Next version (not released yet)
+
+- **New fighting style: Rock Lee**, after Naruto Storm Generations. A nine-hit combo with three ways on after the fourth blow, six hits in the air, dash kicks, Leaf Whirlwind, Primary Lotus, and the gates as his super.
+- **Captain Falcon and Mario rebuilt after Smash Bros. Melee:** its damage, its jabs, tilts and smash attacks, and their own attacks in a jump and in the air. New moves: Down Smash, Back Air and Up Smash for Falcon, Mario Tornado, Drill Kicks, Back Throw and up airs for Mario.
+- **New animations for these three:** Jimmy's own charged kicks, shoulder charge and knockout punch, Gary's punches, and Johnny's roundhouse and axe kick. They land sooner than the moves the other styles use. If the game refuses one, a move that is known to work comes instead.
+- **Fixed:** after a launcher, the next press sometimes ignored the stick and did the plain heavy move.
+
+Tested against a mock of the game only, not yet on a Vita.
+
 ## 1.6
 
 Install `BullyModMenu.vpk` with VitaShell, start it and press Cross. The same steps update an older version. It includes everything from the versions below.

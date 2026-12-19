@@ -340,7 +340,7 @@ do local kept PedLockTarget=function(a,b,c) kept=b end TARGET=-1 FIGHTING=true C
  PedSetActionNode=function(p,t) if p==0 then table.insert(n,t) busy=T+400 end end PedIsPlaying=function(p,t) return p==0 and T<busy and sfind(n[table.getn(n)] or '',t..'/',1,true)==1 end PedApplyDamage=function(p,d) hits=hits+d end
  local home=W.x local function go2(b) n,hits,big={},0,0 W.x=home run(1500) PAD[b]=true run(60) PAD[b]=nil run(1800) end
  tapL() assert(LOCK.kept()) go2(6) assert(table.getn(n)==1 and COP.x-W.x<1.3 and COP.x-W.x>1 and big<=0.31,'rush '..(COP.x-W.x)..' '..big)
- go2(9) assert(hits==15 and COP.x-W.x<1.3,'forward smash '..hits) go2(8) assert(hits==5 and W.x==home,'fireball '..hits)
+ go2(9) assert(hits==18 and COP.x-W.x<1.3,'forward smash '..hits) go2(8) assert(hits==5 and W.x==home,'fireball '..hits)
  wall=home+2 go2(6) assert(W.x<wall and big<=0.31,'wall') wall=nil
  BM.S.lk_dash=false go2(6) assert(W.x==home,'no rush') BM.S.lk_dash=true tapL() assert(kept==-1) go2(6) assert(W.x==home,'not locked on')
  PlayerSetPosSimple,PedSetActionNode,PedIsPlaying,PedApplyDamage,PedFaceObjectNow,EffectCreate=set,node,play,hurtF,face,fx run(2500) assert(KEPT[56]=='0' and KEPT[33]=='1')
@@ -382,7 +382,7 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
  fresh() tap(XX) step(1300) tap(XX) step(100) assert(COMBAT.jumping(),'and again, once he stands') step(1500)
  -- guard: a blow costs one point; just in time it is a parry and the next hit a counter; R alone hits nobody
  fresh() PAD[RB]=true step(600) assert(not mine[1] and sfind(FIGHTS.I.s,'GUARD',1,true)) atk=true step(80) W.hp=180 step(60) assert(W.hp>=199,'guarded '..W.hp) held=true step(60) assert(last()=='/Global/Player','stays on his feet') held=false atk=false step(400) assert(not has(theirs,'Breaker')) PAD[RB]=nil step(900)
- fresh() local p0=COMBAT.power() atk=true PAD[RB]=true step(100) assert(has(theirs,'Breaker') and COMBAT.power()>=p0+25,'parry '..COMBAT.power()-p0) assert(sfind(FIGHTS.Y.s,'PARRY',1,true)) PAD[RB]=nil atk=false step(100) tap(SQ) step(500) assert(has(theirs,'BODYSTUN') or has(mine,'KickThrust'),'counter '..last())
+ fresh() local p0=COMBAT.power() atk=true PAD[RB]=true step(166) assert(has(theirs,'Breaker') and COMBAT.power()>=p0+25,'parry '..COMBAT.power()-p0) assert(sfind(FIGHTS.Y.s,'PARRY',1,true)) PAD[RB]=nil atk=false step(100) tap(SQ) step(500) assert(has(theirs,'BODYSTUN') or has(mine,'KickThrust'),'counter '..last())
  -- without a guard it hurts, and that fills the meter
  fresh() p0=COMBAT.power() W.hp=170 step(100) assert(W.hp==170 and COMBAT.power()>p0)
  -- footwork
@@ -508,7 +508,7 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
   ready('Paul Phoenix') ST[17]=-1 step(60) tap(SQ,40) ST[17]=0 step(700) assert(ids[1]=='sweep',tostring(ids[1])) end
  -- enemies: repeating an opener gets it dodged, variety doesn't as much; an unblockable never; they answer, and that can be guarded and parried; their own moves come back
  -- what is Kazuya's stays Kazuya's
- do local rows={} for _,st in ipairs(COMBAT.STYLES) do local kz=st.name=='Mishima (Kazuya)' assert((st.step==200)==kz,st.name) local fc=st.name=='Captain Falcon' assert((st.air~=nil)==(kz or fc) and (st.run~=nil)==fc and (st.jumpkick~=nil)==fc,st.name) if st.special and not fc then for _,i in ipairs({'upair','fair','dive','throw','jumpkick','jumpin'}) do assert(not st.special[i],st.name..i) end end
+ do local rows={} for _,st in ipairs(COMBAT.STYLES) do local kz=st.name=='Mishima (Kazuya)' assert((st.step==200)==kz,st.name) local fc=st.name=='Captain Falcon' local own=fc or st.name=='Mario' or st.name=='Rock Lee' assert((st.air~=nil)==(kz or own) and (st.run~=nil)==own and (st.jumpkick~=nil)==own,st.name) if st.special and not own then for _,i in ipairs({'upair','fair','dive','throw','jumpkick','jumpin'}) do assert(not st.special[i],st.name..i) end end
    for _,d in pairs(st.dir or {}) do if d.glow or d.through or d.delay then assert(kz,st.name) end end
    if st.light then local l=false for _,t in ipairs(COMBAT.list(st)) do if t[1]=='Electric loop' then l=true end end assert(l==kz,'guide '..st.name) end
    if st.special and st.special.ten1 then local t='' for i=1,9 do t=t..st.special['ten'..i][2] end t=t..st.special.ten10[2] assert(not rows[t],'same 10-hit combo: '..st.name) rows[t]=true end end end
@@ -526,7 +526,7 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
  ready(F_) ST[16]=1 step(60) tap(CI,40) ST[16]=0 wait(1) for i=2,7 do tap(SQ,40) wait(i) end assert(ids[5]=='upair' and ids[6]~='upair','four at most '..table.concat(ids,' '))
  ready(F_) ST[17]=1 tap(XX,40) ST[17]=0 step(100) tap(SQ,40) wait(1) tap(SQ,40) wait(2) step(60) tap(TR,40) wait(3) assert(table.concat(ids,' ')=='jumpin upair fair',table.concat(ids,' ')) step(1500)
  for _,t in ipairs(COMBAT.list(COMBAT.find(F_))) do local a,b=COMBAT.explain(COMBAT.find(F_),t) assert(a and b) if t[1]=='Up air ladder' or t[1]=='Neutral air to knee' or t[1]=='Down throw to knee' or t[1]=='Stomp to knee' then ready(F_) local want={} for i=2,table.getn(t) do want[i-1]=t[i] end COMBAT.play(want) step(6000) assert(table.concat(ids,' ')==table.concat(want,' '),t[1]..': '..table.concat(ids,' ')) print(t[1],a,hurt) end end
- ready(F_) COP.x=W.x+6 dash() step(550) assert(COP.x-W.x<1.6,'farther '..COP.x-W.x) tap(SQ) step(500) assert(has(mine,'BackCharge') or false,last())
+ ready(F_) COP.x=W.x+6 dash() step(550) assert(COP.x-W.x<1.6,'farther '..COP.x-W.x) tap(SQ) step(500) assert(has(mine,'RunShoulder'),last())
  for _,n in ipairs({'Mario','Brawler','Ryu'}) do ready(n) PAD[RB]=true step(60) tap(SQ,40) PAD[RB]=nil step(900) assert(has(theirs,'KNOCKDOWN') and not has(theirs,'Float'),n..' throws as before') end
  TRAIN.landed=oldL PedGetFaction=function(p) return 5 end local oldR=math.random
  local function dodged(list,mode) BM.S.foes=mode ready('Brawler') local n=0 for i=1,40 do fresh() W.hp=200 for _,x in ipairs({list[math.mod(i,table.getn(list))+1]}) do ST[16],ST[17]=x[1],x[2] step(50) tap(x[3]) ST[16],ST[17]=0,0 step(500) end if has(theirs,'Evade/Back') then n=n+1 end end return n end

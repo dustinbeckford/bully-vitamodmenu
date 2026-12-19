@@ -1,10 +1,10 @@
 -- BULLY MODERN for PS Vita - what the fighting games add to the fighter controls: attacks that change with the stick, attacks out of a dash,
--- 10-hit combos, unblockable moves, and two more fighters. combat.lua asks COMBAT.input what a button does and plays it.
+-- 10-hit combos, unblockable moves, and three more fighters. combat.lua asks COMBAT.input what a button does and plays it.
 -- The order of the limbs in the 10-hit combos and the strings is the one of the games (1 left punch, 2 right punch, 3 left kick, 4 right kick).
 local m, SPARK, FIRE, BLAST = COMBAT.m, COMBAT.SPARK, COMBAT.FIRE, COMBAT.BLAST
 local LIGHT, CIRCLE, TRIANGLE = 6, 8, 9
 
--- ============================================================ two more fighters, behind "My style": the style is kept as its number
+-- ============================================================ three more fighters, behind "My style": the style is kept as its number
 local function fighter(name, third, heavy, ground, special)
 	special.air = {m("left", "launch", 2), m("right", "launch", 2), m("kick", "fall", 7)}
 	table.insert(COMBAT.STYLES, {name = name, groups = {"Boxing", "P_Striker", "Nemesis", "G_Striker"}, reach = 1.2,
@@ -16,6 +16,12 @@ fighter("Paul Phoenix", m("low"), m("straight", "fall", 18, "Phoenix Smasher", {
 fighter("King", m("knee"), m("thrust", "fall", 14, "Konvict Kick"), "stomp", {
 	wind = m("hook", "fall", 13, "Giant Swing", {through = true}), demon = m("knee", "fall", 15, "Shining Wizard", {through = true}), sweep = m("low", "trip", 6, "Low kick"),
 	tomb = m("upper", "launch", 7, "Snap Uppercut"), splits = m("thrust", "fall", 12, "Drop kick"), tornado = m("cross", "fall", 11, "Jaguar Lariat")})
+fighter("Rock Lee", m("right"), m("smash", "fall", 13, "Strong Fist"), "stomp", {
+	wind = m("legs", "crumple", 5, "Leaf Whirlwind", {follow = "whirl", stun = 0}), whirl = m("round", "fall", 10, "Second kick"),
+	demon = m("boot2", "launch", 7, "Primary Lotus", {follow = "lotus"}), lotus = m("axe", "fall", 18, "Lotus slam", {through = true, fx = BLAST}),
+	sweep = m("legs", "trip", 6, "Leg sweep"), tomb = m("snap", "launch", 8, "Rising kick"), splits = m("kick", "fall", 12, "Flying kick"), tornado = m("round", "fall", 10, "Roundhouse"),
+	throw = m("knee2", "fall", 10, "Throw", {through = true, throw = true})})
+for _, n in ipairs({"Rock Lee", "Captain Falcon", "Mario"}) do table.insert(COMBAT.find(n).groups, "G_Johnny") end
 
 -- ============================================================ 10-hit combos: every blow staggers them, the last one ends it
 -- Order, strength and low kicks as in Tekken 6. A kick that is low there is the low one here, the others are high.
@@ -60,6 +66,7 @@ KAZUYA.dir = {Tb = m("straight", "fall", 24, "Unblockable", {through = true, del
 -- are low, as in Tekken 6 (1 left punch, 2 right punch, 3 left kick, 4 right kick). A row is {name, {keys, animation, damage there}, ...}:
 -- keys = what was pressed: s f = Square with the stick sideways / forward, S F = the same with Triangle, then L = Square, H = Triangle.
 -- Steps that another row has already are only named. The last one knocks them down, all others stagger. up = the launcher after one light.
+local Q = {quick = 60} -- the next one comes at once
 local STRINGS = {
 	["Mishima (Kazuya)"] = {up = 20, {false, {"L", "left", 7}, {"LL", "right", 8}, {"LLL", "cross", 12}},
 		{"1,2,4,3", "L", "LL", {"LLH", "low", 10}, {"LLHH", "thrust", 25}, hidden = true}, -- that is his Finisher in the list
@@ -75,23 +82,40 @@ local STRINGS = {
 	["Paul Phoenix"] = {up = 13, {false, {"L", "left", 7}, {"LL", "right", 12}, {"LLL", "thrust", 7}}, {"1,2,3,1,2", "L", "LL", "LLL", {"LLLL", "left", 9}, {"LLLLL", "straight", 30}},
 		{"f+2,3,1", {"f", "right", 12}, {"fH", "kick", 16}, {"fHL", "hook", 22}}, {"df+1,1,2", {"s", "left", 13}, {"sL", "left", 9}, {"sLL", "straight", 22}},
 		{"df+3,4", {"F", "knee", 14}, {"FH", "thrust", 17}}, {"3,2", {"S", "kick", 16}, {"SL", "cross", 17}}},
+	-- Smash Bros. Melee: the jabs, tilts and smashes with their damage there
+	["Captain Falcon"] = {up = 20, part = 0.5, last = 1, does = "From Smash Bros. Melee.", {false, {"L", "left", 2}, {"LL", "right", 3}, {"LLL", "knee2", 8}},
+		{"Forward Tilt", {"f", "round", 11}}, {"Up Tilt", {"s", "axe", 13}}, {"Down Smash, both sides", {"S", "legs", 18}, {"SH", "boot2", 16}}},
+	["Mario"] = {up = 20, part = 0.5, last = 1, does = "From Smash Bros. Melee.", {false, {"L", "left", 3}, {"LL", "right", 2}, {"LLL", "boot", 5}},
+		{"Forward Tilt", {"f", "round", 9}}, {"Up Tilt", {"s", "upper", 8, "launch"}}, {"Down Smash, both sides", {"S", "legs", 16}, {"SH", "boot2", 12}}},
+	-- Naruto Storm Generations, the young Lee: nine blows, and after the fourth three ways on. LLLLH is up, d down, n sideways; r is out of a dash
+	["Rock Lee"] = {up = 20, part = 0.6, last = 1, does = "From Naruto Storm Generations.",
+		{"Strong Fist, 9 hits", {"L", "snap", 6.8}, {"LL", "left", 4}, {"LLL", "right", 3}, {"LLLL", "jab", 2.5}, {"LLLLL", "smash2", 1}, {"LLLLLL", "right", 5}, {"LLLLLLL", "round", 5},
+			{"LLLLLLLL", "push", 1, "crumple", {stun = 900}}, {"LLLLLLLLL", "smash", 6}},
+		{"Up: launcher", "L", "LL", "LLL", "LLLL", {"LLLLH", "boot", 2}, {"LLLLHL", "boot2", 1}, {"LLLLHLL", "snap", 1}, {"LLLLHLLL", "kick", 5, "launch"}},
+		{"Down: guard breaker", "L", "LL", "LLL", "LLLL", {"d", "snap", 1}, {"dL", "round", 1}, {"dLL", "smash", 8, "trip", {through = true}}, adv = true},
+		{"Side: nunchaku rush", "L", "LL", "LLL", "LLLL", {"n", "left", 1, nil, Q}, {"nL", "jab", 1, nil, Q}, {"nLL", "right", 1, nil, Q}, {"nLLL", "left", 1, nil, Q}, {"nLLLL", "right", 1, nil, Q},
+			{"nLLLLL", "jab", 1, nil, Q}, {"nLLLLLL", "right", 1, nil, Q}, {"nLLLLLLL", "left", 1, nil, Q}, {"nLLLLLLLL", "right", 1, nil, Q}, {"nLLLLLLLLL", "jab", 1, nil, Q},
+			{"nLLLLLLLLLL", "right", 1, nil, Q}, {"nLLLLLLLLLLL", "super", 5, "launch"}, adv = true},
+		{"Dash kicks", {"r", "kick", 3}, {"rL", "round", 3}, {"rLL", "boot2", 3}, {"rLLL", "axe", 6, "trip"}, adv = true}},
 	["King"] = {up = 12, {false, {"L", "left", 7}, {"LL", "right", 15}, {"LLL", "hook", 10}},
 		{"f+2,2,2", {"f", "right", 12}, {"fL", "right", 14}, {"fLL", "straight", 21}}, {"b+1,2", {"s", "left", 13}, {"sL", "cross", 18}}, {"b+1,4", "s", {"sH", "thrust", 25}},
 		{"df+3,4", {"F", "knee", 17}, {"FH", "kick", 17}}, {"df+4,3,4", {"S", "low", 10}, {"SH", "kick", 14}, {"SHH", "thrust", 23}}},
 }
 local STEP = {L = "L1", LL = "L2", LLL = "L3", LLH = "finisher"}
-local FIRST = {f = "Forward + Square", s = "Side + Square", F = "Forward + Triangle", S = "Side + Triangle"}
+local FIRST = {f = "Forward + Square", s = "Side + Square", F = "Forward + Triangle", S = "Side + Triangle", d = "Down + Square", n = "Side + Square", r = "Dash, then Square"}
 for name, rows in pairs(STRINGS) do
 	local st = COMBAT.find(name)
+	st.rows = st.rows or {}
 	local own = {LH = m("upper", "launch", rows.up * 0.3, "Launcher")}
 	for _, t in ipairs(rows) do
-		local row, last, n = {"String " .. (t[1] or "")}, "", table.getn(t)
+		local row, last, n = {(rows.does and "" or "String ") .. (t[1] or "")}, "", table.getn(t)
 		for i = 2, n do
 			local s = t[i]
 			if type(s) == "table" then
 				local key, ends = s[1], i == n and t[1]
-				local a = m(s[2], "crumple", s[3] * 0.3, nil, {stun = 0})
-				if ends then a = m(s[2], s[2] == "low" and "trip" or "fall", s[3] * 0.45, t[1], {finish = true}) end
+				local a = m(s[2], "crumple", s[3] * (rows.part or 0.3), nil, {stun = 0})
+				if ends then a = m(s[2], s[4] or s[2] == "low" and "trip" or "fall", s[3] * (rows.last or 0.45), t[1], {finish = s[4] ~= "launch"}) end
+				for k, v in pairs(s[5] or {}) do a[k] = v end
 				a.how, a.tap = "Square", "Tap"
 				if key == last .. "H" then a.how, a.tap = "Triangle", "Hold" end
 				a.how = FIRST[key] or a.how
@@ -101,8 +125,8 @@ for name, rows in pairs(STRINGS) do
 			table.insert(row, STEP[s] or s)
 		end
 		if t[1] and not t.hidden then
-			row.adv = FIRST[row[2]] ~= nil
-			row.does = "His own from Tekken 6: 1 and 2 are punches, 3 and 4 kicks."
+			row.adv = t.adv or FIRST[row[2]] ~= nil
+			row.does = rows.does or "His own from Tekken 6: 1 and 2 are punches, 3 and 4 kicks."
 			table.insert(st.rows, row)
 		end
 	end
@@ -113,19 +137,25 @@ local function explain(id, how, name) COMBAT.HOW[id], COMBAT.BUTTONS[id] = {how,
 explain("ten1", "Dash, then Triangle")
 for i = 2, 10 do explain("ten" .. i, "any button") end
 
--- ============================================================ Captain Falcon's alone: he juggles. His combos as in Smash Bros. Ultimate:
+-- ============================================================ Captain Falcon's alone: he juggles. His combos as in Smash Bros. Melee:
 -- a launcher (Raptor Boost, neutral air, down throw, stomp), up airs, and the knee at the end, which only hurts when it is in time
 local FALCON = COMBAT.find("Captain Falcon")
 local own = FALCON.special
-local WEAK = m("knee", "fall", 6, "Weak knee")
-own.upair, own.fair = m("upper", "launch", 4, "Up air"), m("knee", "fall", 17, "Knee Smash", {fx = SPARK})
-own.dive = m("upper", "fall", 10, "Falcon Dive", {fx = FIRE})
-own.throw = m("knee", "launch", 6, "Down throw", {through = true, throw = true})
-own.jumpkick = m("stomp", "launch", 8, "Stomp", {fx = FIRE})
-own.jumpin = m("kick", "launch", 5, "Neutral air")
+local WEAK = m("knee2", "fall", 6, "Weak knee")
+own.upair, own.fair = m("boot2", "launch", 5, "Up Air"), m("knee2", "fall", 18, "Knee Smash", {fx = SPARK}) -- up air: 13 there, but four in a row would end any fight
+own.dive = m("upper", "fall", 17, "Falcon Dive", {fx = FIRE})
+own.throw = m("knee2", "launch", 7, "Down Throw", {through = true, throw = true})
+own.jumpkick = m("stomp", "launch", 16, "Stomp", {fx = FIRE})
+own.jumpin = m("boot", "launch", 7, "Neutral Air")
+own.bair = m("smash2", "fall", 14, "Back Air")
 FALCON.jumpkick, FALCON.jumpin = own.jumpkick, own.jumpin
+FALCON.jumps = function(q) -- Triangle in a jump: the stick forward the knee, back the back air, else the stomp
+	if q.heavy and q.y > 0.6 then return own.fair, "fair" end
+	if q.heavy and q.y < -0.6 then return own.bair, "bair" end
+end
+FALCON.dir = {Lf = m("round", "fall", 11, "Forward Tilt"), Ls = m("axe", "fall", 13, "Up Tilt"), Tf = own.tornado, Ts = own.dsmash, Tb = own.splits}
 FALCON.step = 240 -- the fastest of them: dashes farther, and sooner again
-FALCON.run = {t = 640, L = m("hook", "launch", 7, "Turbo Shoulder"), T = own.demon, C = own.wind}
+FALCON.run = {t = 640, L = m("ram", "launch", 10, "Dash Attack"), T = own.demon, C = own.wind}
 FALCON.air = function(press, heavy, n, late) -- n = blows in the air so far, late = ms between the last hit and the press
 	if press.script and not press.id then return nil end
 	if press.id == "upair" or not press.id and not heavy and n < 4 then return own.upair, "upair" end
@@ -133,9 +163,63 @@ FALCON.air = function(press, heavy, n, late) -- n = blows in the air so far, lat
 	if press.script or late > -200 and late < 320 then return own.fair, "fair" end
 	return WEAK, "weak"
 end
-FALCON.rows = {{"Up air ladder", "wind", "upair", "upair", "upair", "fair", does = "Raptor Boost, up airs, knee. The knee has to come right after the last hit."},
-	{"Neutral air to knee", "jumpin", "upair", "upair", "fair", adv = true, does = "The way in: jump at them and keep them up."},
-	{"Down throw to knee", "throw", "upair", "fair", adv = true, does = "Goes through a guard."}, {"Stomp to knee", "jumpkick", "fair", adv = true, does = "Short, and it hurts."}}
+table.insert(FALCON.rows, {"Up air ladder", "wind", "upair", "upair", "upair", "fair", does = "Raptor Boost, up airs, knee. The knee has to come right after the last hit."})
+table.insert(FALCON.rows, {"Neutral air to knee", "jumpin", "upair", "upair", "fair", adv = true, does = "The way in: jump at them and keep them up."})
+table.insert(FALCON.rows, {"Down throw to knee", "throw", "upair", "fair", adv = true, does = "Goes through a guard."})
+table.insert(FALCON.rows, {"Stomp to knee", "jumpkick", "fair", adv = true, does = "Short, and it hurts."})
+
+-- ============================================================ Mario's alone, from Smash Bros. Melee too: up airs, and the meteor punch
+local MARIO = COMBAT.find("Mario")
+local his = MARIO.special
+his.mair, his.meteor = m("boot2", "launch", 5, "Up Air"), m("smash", "fall", 15, "Meteor Punch", {fx = FIRE})
+his.mback = m("kick", "fall", 11, "Back Air")
+his.throw = m("hook", "fall", 12, "Back Throw", {through = true, throw = true})
+his.rise = m("super", "fall", 13, "Super Jump Punch", {safe = true})
+MARIO.jumpkick, MARIO.jumpin = m("stomp", "crumple", 10, "Drill Kicks", {stun = 900}), m("boot", "fall", 12, "Neutral Air")
+MARIO.jumps = function(q)
+	if q.heavy and q.y > 0.6 then return his.meteor, "meteor" end
+	if q.heavy and q.y < -0.6 then return his.mback, "mback" end
+end
+MARIO.dir = {Lf = m("round", "fall", 9, "Forward Tilt"), Ls = m("upper", "launch", 8, "Up Tilt"), Tf = MARIO.heavy, Ts = his.splits, Tb = his.tomb}
+MARIO.run = {t = 480, L = m("legs", "launch", 9, "Dash Attack"), T = MARIO.heavy, C = his.twist}
+MARIO.air = function(press, heavy, n)
+	if press.script and not press.id then return nil end
+	if press.id == "mair" or not press.id and not heavy and n < 3 then return his.mair, "mair" end
+	if press.id == "demon" then return his.rise, "rise" end
+	return his.meteor, "meteor"
+end
+table.insert(MARIO.rows, {"Up tilt to meteor", "s", "mair", "mair", "meteor", adv = true, does = "Up tilt, up airs, and down with a punch."})
+table.insert(MARIO.rows, {"Tornado to meteor", "twist", "mair", "meteor", adv = true, does = "The tornado throws them up."})
+
+-- ============================================================ Rock Lee's alone, from Naruto Storm Generations: kicks in the air, the lotus,
+-- and the open gates as his super
+local LEE = COMBAT.find("Rock Lee")
+local lee = LEE.special
+for i, t in ipairs({{"boot", 2.5}, {"boot2", 2}, {"right", 2.5}, {"smash2", 2.2}, {"snap", 2.1}}) do lee["sky" .. i] = m(t[1], "launch", t[2], "Air hit") end
+lee.sky6 = m("axe", "fall", 9, "Smash down")
+for i, t in ipairs({{"snap", 5.5}, {"left", 6}, {"right", 6.5}, {"jab", 3}, {"smash2", 3}}) do lee["gate" .. i] = m(t[1], "crumple", t[2] * 0.6, "Gate " .. i, {stun = 0}) end
+lee.gate6 = m("super", "launch", 5, "Gate 6")
+lee.reverse = m("axe", "fall", 16, "Reverse Lotus", {through = true, fx = BLAST})
+LEE.super, LEE.shout = {"gate1", "gate2", "gate3", "gate4", "gate5", "gate6", "sky1", "sky2", "sky5", "reverse"}, "THE GATES OPEN"
+LEE.step, LEE.jumpkick = 240, lee.splits
+LEE.run = {t = 640, L = LEE.strings.r, T = lee.splits, C = lee.wind, keys = "r"}
+LEE.branch = function(c) -- the fifth blow with the stick
+	if c.y > 0.6 then return "LLLLH" end
+	if c.y < -0.6 then return "d" end
+	if math.abs(c.x) > 0.6 then return "n" end
+end
+LEE.air = function(press, heavy, n)
+	if press.script and not press.id then return nil end
+	if press.script and lee[press.id] then return lee[press.id], press.id end
+	if heavy or press.id or n > 4 then return lee.sky6, "sky6" end
+	return lee["sky" .. n + 1], "sky" .. n + 1
+end
+table.insert(LEE.rows, 1, {"Six in the air", "tomb", "sky1", "sky2", "sky3", "sky4", "sky5", "sky6", does = "Up with them, five blows, and back down. Triangle ends it sooner."})
+for i = 1, 6 do explain("sky" .. i, "Square", i == 6 and "Smash down" or "Air hit") end
+for id, name in pairs({whirl = "Second kick", lotus = "Lotus slam"}) do explain(id, "(by itself)", name) end
+explain("mair", "Square", "Up Air")
+explain("meteor", "Triangle", "Meteor Punch")
+explain("twist", "Back + Circle", "Mario Tornado")
 explain("upair", "Square", "Up air")
 explain("fair", "Triangle", "Knee Smash")
 explain("throw", "R + Square", "Down throw")
@@ -196,6 +280,7 @@ function COMBAT.input(now, b, c)
 			return {id = "wind"}
 		end
 		local run = st.run or RUN
+		if b == LIGHT and run.keys then return {id = run.keys, mv = run.L, keys = run.keys} end -- the first of a string
 		if b == LIGHT then return {id = "run", mv = run.L} end
 		if b == TRIANGLE then return {id = "run", mv = run.T} end
 		return run.C and {id = "run", mv = run.C} or nil
@@ -203,6 +288,10 @@ function COMBAT.input(now, b, c)
 	if b == CIRCLE then return nil end
 	local p = other(c)
 	if p then return {id = "side", mv = OTHER, p = p} end
+	if st.branch and c.chain and (c.keys == "LLLL" and not c.more or c.keys == "LLL" and c.more) and not c.full then
+		local key = st.branch(c)
+		if key then return {id = key, mv = st.strings[key], keys = key} end
+	end
 	if b == LIGHT and c.chain and (c.keys == "LL" and not c.more or c.keys == "L" and c.more) and not c.full then
 		if c.y > 0.6 then return {id = "ender", mv = ENDER.f} end
 		if c.y < -0.6 then return {id = "ender", mv = ENDER.b} end
@@ -213,7 +302,7 @@ function COMBAT.input(now, b, c)
 	if own and c.y > -0.6 then -- the start of one of his strings
 		local side, key = math.abs(c.x) > 0.6 and math.abs(c.x) > math.abs(c.y), nil
 		if side then key = b == LIGHT and "s" or "S" elseif c.y > 0.6 then key = b == LIGHT and "f" or "F" end
-		if key then return {id = key, mv = own[key], keys = key} end
+		if key and own[key] then return {id = key, mv = own[key], keys = key} end
 	end
 	if b == LIGHT then -- back + Square is the sweep already
 		if math.abs(c.x) > 0.6 and math.abs(c.x) > math.abs(c.y) then return {id = "dir", mv = dir.Ls, keys = "L"} end

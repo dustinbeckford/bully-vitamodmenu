@@ -104,6 +104,7 @@ function FOE.update(now)
 			W.nextT = now + math.random(l.from, l.to)
 			return
 		end
+		mv = mv.alt or mv -- Jimmy's own moves are for him alone
 		try(PedFaceObjectNow, a.p, BM.me, 2)
 		act(a.p, mv)
 		local at = mv[5] or math.floor(mv[3] * 0.45) -- when it lands; the moves of Bully's own fighters don't say

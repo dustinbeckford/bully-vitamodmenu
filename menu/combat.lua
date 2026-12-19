@@ -49,8 +49,8 @@ COMBAT.STYLES = {
 	{name = "Jimmy (original)"},
 }
 
--- Fighters from other games. The inputs (see special), strength and order of their moves follow their own games: Kazuya, Ryu,
--- Captain Falcon and Mario as in Smash Bros. Ultimate (ultimateframedata.com), Jin and Heihachi as in Tekken 8 (wavu.wiki). How hard the
+-- Fighters from other games. The inputs (see special), strength and order of their moves follow their own games: Kazuya and
+-- Ryu as in Smash Bros. Ultimate (ultimateframedata.com), Captain Falcon and Mario as in Smash Bros. Melee, Jin and Heihachi as in Tekken 8 (wavu.wiki). How hard the
 -- moves of the Tekken fighters hit that Tekken 6 has too: its damage x 0.55. Their movements
 -- are the closest ones Bully's own fighters have. m(animation, act, hurt, name, more): act = what it does to the opponent.
 -- wind = flick the stick, then tap; electric = flick and tap in the same instant; demon = flick, then hold;
@@ -70,10 +70,27 @@ local ANIM = {
 	thrust = {"G_Striker_A", "Medium/Strikes/HeavyAttack/KickThrust", 1100, nil, 420},
 	punch = {"G_Striker_A", "GroundAttack/GroundPunch", 1150, nil, 500},
 	stomp = {"Nemesis", "GroundAttacks/GroundAttacks/LightAttacks/GroundStomp", 880, nil, 400},
+	-- Jimmy's own charged moves, Gary's punches and Johnny's kicks: quicker than the ones above, the blow is there after 100 to 300 ms.
+	-- file and tree = where they are, if that is not the usual place; alt = the move above that comes instead when the game refuses one.
+	-- Some names in their paths are unknown; AAVVWZPK and the like have the same checksum.
+	snap = {"Player", "Attacks/Strikes/LightAttacks/Left1/Right2/Release/Unblockable/LegKickReleaseMax", 650, "/", 200, alt = "low"},
+	legs = {"Player", "Attacks/Strikes/LightAttacks/Left1/Right2/Left3/Right4/Release/Unblockable/AAVVWZPK", 900, "/", 270, alt = "low"},
+	super = {"Player", "Attacks/Strikes/LightAttacks/Left1/Right2/Left3/Right4/Left5/Release/Unblockable/AAA2YS48", 800, "/", 260, alt = "upper"},
+	push = {"Player", "Attacks/Strikes/LightAttacks/Left1/Release/Unblockable/ABVS6HVN", 700, "/", 150, alt = "cross"},
+	ram = {"Player", "Attacks/Strikes/RunningAttacks/HeavyAttacks/RunShoulder", 800, "/", 330, alt = "hook"},
+	ko = {"BoxingPlayer", "Attacks/Specials/KOPunch/HeavyAttacks/KnockOutCharge/Release/HeavyAttacks/Knockout", 1000, "/", 130, alt = "straight"},
+	smash = {"Nemesis", "Short/Strikes/HeavyAttacks/HeavyPunch1/Release", 700, nil, 170, alt = "straight"},
+	smash2 = {"Nemesis", "Short/Strikes/HeavyAttacks/HeavyPunch2/Release", 700, nil, 170, alt = "cross"},
+	knee2 = {"Nemesis", "Medium/Strikes/LightAttacks/OverHandR/HeavyAttacks/Knee/Release", 700, nil, 320, alt = "knee"},
+	boot = {"G_Striker_A", "Short/Strikes/HeavyAttacks/HeavyKick/HeavyKickLAND", 550, nil, 110, alt = "low"},
+	boot2 = {"G_Melee_A", "Medium/Strikes/HeavyAttacks/HeavyKick/HeavyKickLAND", 600, nil, 180, alt = "kick"},
+	jab = {"G_Johnny", "Cinematic/AAA9WW2B/AAD3O3RI", 400, "/", 210, alt = "left"},
+	round = {"G_Johnny", "Cinematic/AAA9WW2B/AAD3O3RI/HeavyAttacks/RoundHouseKick_L", 620, "/", 290, alt = "kick"},
+	axe = {"G_Johnny", "Cinematic/AAA9WW2B/AAD3O3RI/HeavyAttacks/RoundHouseKick_L/AxeKicks/AASQPXOP", 1100, "/", 600, alt = "thrust"},
 }
 local function m(anim, act, hurt, name, more)
 	local a = ANIM[anim]
-	local t = {a[1], a[2], a[3], a[4], a[5], act = act, hurt = hurt, name = name}
+	local t = {a[1], a[2], a[3], a[4], a[5], act = act, hurt = hurt, name = name, alt = a.alt and ANIM[a.alt]}
 	for k, v in pairs(more or {}) do t[k] = v end
 	return t
 end
@@ -100,24 +117,23 @@ guest("Ryu", m("cross"), m("straight", "crumple", 9, "Focus Attack", {stun = 220
 	demon = m("upper", "launch", 13, "Shoryuken", {safe = true}), sweep = m("low", "trip", 5, "Low kick"), tomb = m("hook", "fall", 10, "Heavy hook"),
 	splits = m("thrust", "fall", 13, "Joudan Sokutou Geri"), tornado = m("kick", "fall", 10, "Tatsumaki Senpukyaku"),
 	air = {m("left", "launch", 2), m("right", "launch", 2), m("upper", "fall", 10, "Shoryuken")}})
-guest("Captain Falcon", m("knee"), m("straight", "fall", 22, "Falcon Punch", {delay = 450, fx = BLAST, say = "FALCON PUNCH!"}), "stomp", {
-	wind = m("hook", "launch", 8, "Raptor Boost", {fx = FIRE}), demon = m("thrust", "fall", 12, "Falcon Kick", {fx = FIRE}), sweep = m("low", "trip", 8, "Low kick"),
-	tomb = m("upper", "launch", 11, "Falcon Dive", {fx = FIRE}), splits = m("knee", "fall", 15, "Knee Smash", {fx = SPARK}),
-	tornado = m("kick", "fall", 10, "Roundhouse"), air = {m("left", "launch", 2), m("right", "launch", 2), m("knee", "fall", 14, "Knee Smash", {fx = SPARK})}})
--- Mario: the strength of each move is the damage on ultimateframedata.com/mario, the frames they can't hit him in are `safe`
-guest("Mario", m("thrust"), m("straight", "fall", 15, "Forward Smash", {fx = FIRE}), "stomp", {
-	wind = m("cross", "crumple", 5, "Fireball", {shot = FIRE, fx = FIRE}), demon = m("upper", "launch", 11, "Super Jump Punch", {safe = true}),
-	sweep = m("low", "trip", 7, "Down Tilt"), tomb = m("upper", "launch", 14, "Up Smash"), splits = m("low", "trip", 12, "Down Smash"),
-	tornado = m("hook", "crumple", 7, "Cape", {stun = 0}), air = {m("left", "launch", 2), m("right", "launch", 2), m("cross", "fall", 14, "Meteor Punch", {fx = FIRE})}})
+guest("Captain Falcon", m("knee2"), m("ko", "fall", 27, "Falcon Punch", {delay = 500, glow = FIRE, fx = BLAST, say = "FALCON PUNCH!"}), "stomp", {
+	wind = m("super", "launch", 7, "Raptor Boost", {fx = FIRE}), demon = m("kick", "fall", 15, "Falcon Kick", {fx = FIRE}), sweep = m("legs", "launch", 12, "Down Tilt"),
+	tomb = m("upper", "fall", 17, "Falcon Dive", {fx = FIRE, through = true}), splits = m("boot2", "launch", 14, "Up Smash"), dsmash = m("legs", "trip", 18, "Down Smash"),
+	tornado = m("smash", "fall", 20, "Forward Smash", {fx = FIRE}), air = {m("boot2", "launch", 6, "Up Air"), m("boot2", "launch", 6, "Up Air"), m("knee2", "fall", 18, "Knee Smash", {fx = SPARK})}})
+guest("Mario", m("boot"), m("smash", "fall", 18, "Forward Smash", {fx = FIRE}), "stomp", {
+	wind = m("push", "crumple", 5, "Fireball", {shot = FIRE, fx = FIRE}), demon = m("super", "launch", 13, "Super Jump Punch", {safe = true}),
+	sweep = m("low", "launch", 9, "Down Tilt"), tomb = m("upper", "launch", 15, "Up Smash"), splits = m("legs", "trip", 16, "Down Smash"), twist = m("hook", "launch", 12, "Mario Tornado"),
+	tornado = m("round", "crumple", 10, "Cape", {stun = 0}), air = {m("boot2", "launch", 5, "Up Air"), m("boot2", "launch", 5, "Up Air"), m("smash", "fall", 15, "Meteor Punch", {fx = FIRE})}})
 
 -- Advanced targeting: while locked on, Square is light, Triangle heavy, Circle special and Cross a jump; the stick, or a flick
 -- of the right stick, chooses the special. D-pad left/right goes back to the game's own controls and forth.
 -- pad = which move is where: n (no direction), up, side, back with Circle; ru rd rl rr = right stick up, down, left, right.
 local PAD = {n = "wind", up = "demon", side = "tornado", back = "tomb", ru = "demon", rd = "tomb", rl = "tornado", rr = "splits"}
 COMBAT.find_ = function(name) for _, st in ipairs(COMBAT.STYLES) do if st.name == name then return st end end end
-COMBAT.find_("Captain Falcon").pad = {n = "heavy", up = "tomb", side = "wind", back = "demon", ru = "tomb", rd = "demon", rl = "tornado", rr = "splits"}
+COMBAT.find_("Captain Falcon").pad = {n = "heavy", up = "tomb", side = "wind", back = "demon", ru = "splits", rd = "dsmash", rl = "tornado", rr = "tornado"} -- the right stick: smashes
 COMBAT.find_("Ryu").dizzy = true -- Street Fighter's stun meter: enough blows in a row and they stand there dizzy
-COMBAT.find_("Mario").pad = {n = "wind", up = "demon", side = "tornado", back = "splits", ru = "tomb", rd = "splits", rl = "heavy", rr = "heavy"} -- the right stick: smashes
+COMBAT.find_("Mario").pad = {n = "wind", up = "demon", side = "tornado", back = "twist", ru = "tomb", rd = "splits", rl = "heavy", rr = "heavy"} -- the right stick: smashes
 -- the styles of Bully's own fighters have no special moves; with advanced targeting they get these, each with one of its own
 local function own(tree, path, ms, at, act, hurt, name) return {tree, path, ms, nil, at, act = act, hurt = hurt, name = name} end
 local SIGNATURE = {
@@ -318,7 +334,7 @@ local function special(sp, press, heavy)
 	end
 end
 local function like(mv, act, hurt, label, stun)
-	return {mv[1], mv[2], mv[3], mv[4], mv[5] or 420, act = act, hurt = hurt, label = label, finish = true, stun = stun}
+	return {mv[1], mv[2], mv[3], mv[4], mv[5] or 420, alt = mv.alt, act = act, hurt = hurt, label = label, finish = true, stun = stun}
 end
 local ID = {L = "L1", LL = "L2", LLL = "L3", H = "heavy", LH = "launcher", LLH = "finisher", LLLH = "stunner"}
 local KEYS = {}
@@ -392,7 +408,20 @@ local function choose(st, p, now, heavy, press)
 	F.step = F.step + 1
 	return st.light[F.step]
 end
-local function node(mv) try(PedSetActionNode, E.me(), "/Global/" .. mv[1] .. (mv[4] or "/Offense/") .. mv[2], "Act/Anim/" .. mv[1] .. ".act") end
+-- Moves with an `alt` the game would not start twice: from then on it is the alt.
+local BAD = {}
+local function real(mv)
+	if mv.alt and (BAD[mv[2]] or 0) >= 2 then return mv.alt end
+	return mv
+end
+local function node(mv) -- returns the tree to ask for, whether he is in it
+	local file = "Act/Anim/" .. mv[1] .. ".act"
+	F.own = nil
+	if mv[1] == "Player" then file, F.own = "Act/Player.act", GetTimer() + mv[3] end -- one of his own, so nobody stops it
+	try(PedSetActionNode, E.me(), "/Global/" .. mv[1] .. (mv[4] or "/Offense/") .. mv[2], file)
+	if mv[1] == "Player" then return "Player/Attacks" end
+	return mv[1]
+end
 local function shield(now, ms) -- what hits Jimmy until then does not count
 	if not F.hp then F.hp, F.hpT = num(PlayerGetHealth), 0 end
 	F.hpT = math.max(F.hpT, now + ms)
@@ -400,14 +429,15 @@ end
 local function go(now)
 	local s = F.start
 	local mv = s.mv
-	node(mv)
+	local a = real(mv) -- how it looks, and how long it takes
+	F.tree = node(a)
 	F.start = nil
-	F.last, F.next, F.tree, F.stuck = now, now + mv[3], mv[1], now + mv[3] + 1500
-	F.check = {mv = mv, t = now + 70, n = 0}
+	F.last, F.next, F.stuck = now, now + a[3], now + a[3] + 1500
+	F.check = {mv = a, t = now + 70, n = 0}
 	F.blow = nil
 	if s.p and (mv.act or flow()) then
-		F.blow = {mv = mv, id = s.id, follow = s.follow, p = s.p, air = s.air, from = now + 80, t = now + (mv.act and mv[5] or mv[3] - 30), was = plays(s.p, HIT), hp = num(PedGetHealth, s.p)}
-		if mv.spark or mv.safe then shield(now, mv[5]) end
+		F.blow = {mv = mv, id = s.id, follow = s.follow, p = s.p, air = s.air, from = now + 80, t = now + (mv.act and a[5] or a[3] - 30), was = plays(s.p, HIT), hp = num(PedGetHealth, s.p)}
+		if mv.spark or mv.safe then shield(now, a[5]) end
 		if mv.shot then F.blow.from = F.blow.t end
 		if COMBAT.dodge and A.on and not s.air and not (F.combo and now - F.combo.t < 800) and COMBAT.dodge(now, s.p, mv, s.id) then F.blow = nil end -- he got away
 	end
@@ -537,7 +567,7 @@ local function count(now, b)
 	if b.hp then c.dmg = c.dmg + math.max(0, b.hp - (num(PedGetHealth, b.p) or b.hp)) end
 	if b.mv.label or b.mv.name then c.label, c.labelT = b.mv.label or b.mv.name, now end
 	if F.super then hurt(b.p, 3) elseif not b.mv.ex then charge(9) end
-	F.next = math.min(F.next, now + CANCEL_MS)
+	F.next = math.min(F.next, now + (b.mv.quick or CANCEL_MS))
 	if E.landed and b.id then E.landed(b.id) end
 	local s = F.script
 	if s and b.follow and s.ids[s.k] == b.id then s.k = s.k + 1 end
@@ -723,12 +753,13 @@ local function airKick(now, mv, id)
 	j.hit = true
 	local p = opponent()
 	if p then try(PedFaceObjectNow, E.me(), p, 2) end
-	node(mv)
-	F.next = now + mv[3] -- sooner when it lands
-	F.last, F.tree, F.stuck, F.step, F.keys = now, mv[1], now + mv[3] + 1500, 0, ""
-	if p then F.blow = {mv = mv, id = id, p = p, from = now + 80, t = now + mv[5], was = plays(p, HIT), hp = num(PedGetHealth, p)} end
+	local a = real(mv)
+	F.tree = node(a)
+	F.next = now + a[3] -- sooner when it lands
+	F.last, F.stuck, F.step, F.keys = now, now + a[3] + 1500, 0, ""
+	if p then F.blow = {mv = mv, id = id, p = p, from = now + 80, t = now + a[5], was = plays(p, HIT), hp = num(PedGetHealth, p)} end
 	-- he stays up until the blow is there
-	local h, need = math.max(j.z - j.floor, 0.1), (mv[5] + 60) / 1000
+	local h, need = math.max(j.z - j.floor, 0.1), (a[5] + 60) / 1000
 	if h + j.v * need - j.g * need * need / 2 < 0 then
 		j.v = math.max(j.v, 1.2 - h / need)
 		j.g = 2 * (h + j.v * need) / (need * need)
@@ -743,7 +774,10 @@ local function inAir(now)
 	if q then
 		if q.jump and not q.id and not j.hit and now - j.t >= 90 then
 			F.queued, F.queued2 = F.queued2, nil
-			if q.heavy then airKick(now, F.style.jumpkick or JUMPKICK, "jumpkick") else airKick(now, F.style.jumpin or JUMPIN, "jumpin") end
+			local mv, id
+			if F.style.jumps then mv, id = F.style.jumps(q) end -- his own, by the stick: tekken.lua
+			if mv then airKick(now, mv, id)
+			elseif q.heavy then airKick(now, F.style.jumpkick or JUMPKICK, "jumpkick") else airKick(now, F.style.jumpin or JUMPIN, "jumpin") end
 		else q.at = now end -- comes out on landing
 	end
 	if j.row and not j.hit and now - j.t >= 200 then
@@ -842,13 +876,14 @@ local function super(now) -- all three bars, or one to finish somebody who can h
 	if rage and free then need, F.raged = 0, true end
 	if not pay(need, "The super") then return end
 	local ids = {"L1", "L2", "L3", "launcher", "air1", "air2", "air3"}
+	if F.style.super then ids = F.style.super end
 	if E.missions() then ids = {"L1", "L2", "L3", "finisher"} end
 	F.queued2, F.start, F.blow = nil, nil, nil
 	F.script = {ids = ids, k = 1, full = true, demo = true}
 	F.super, F.next = now + 6000, math.min(F.next, now + 60)
 	shield(now, 2600)
 	F.queued = {script = true, at = now, t = now, x = 0, y = 0}
-	if E.shout then E.shout(need == 0 and "RAGE ART" or "SUPER", F.style.name) end
+	if E.shout then E.shout(need == 0 and "RAGE ART" or F.style.shout or "SUPER", F.style.name) end
 end
 -- R held: guard. With a button it is one of the strong moves. True while R has the buttons.
 local function guarding(now)
@@ -900,7 +935,7 @@ end
 local function pressed(now, b, q)
 	local r = COMBAT.input and COMBAT.input(now, b, {x = F.sx, y = F.sy, style = F.style, p = opponent(7), last = F.last, dash = A.dashT and now - A.dashT,
 		chain = F.keys and F.keys ~= "" and now - F.last < 1300, keys = F.keys, more = F.queued ~= nil, full = F.queued2 ~= nil, busy = F.queued ~= nil or F.start ~= nil,
-		up = F.air ~= nil or F.jump ~= nil, hurt = plays(E.me(), HIT), jump = F.jump ~= nil, counter = F.counter and now < F.counter})
+		up = F.air ~= nil and now <= F.air.till or F.jump ~= nil, hurt = plays(E.me(), HIT), jump = F.jump ~= nil, counter = F.counter and now < F.counter})
 	if r == false then return end
 	if r then A.dashT = nil end
 	push(now, r or q)
@@ -989,7 +1024,15 @@ function COMBAT.update(now, off)
 	end
 	if F.check and now >= F.check.t then -- locked on, the game's own punch may push the move aside: do it again
 		local c = F.check
-		if c.n >= 2 or plays(E.me(), "/Global/" .. c.mv[1]) or plays(E.me(), HIT) then F.check = nil
+		if plays(E.me(), "/Global/" .. F.tree) then BAD[c.mv[2]], F.check = nil, nil
+		elseif c.n >= 2 or plays(E.me(), HIT) then F.check = nil
+		elseif c.n == 1 and c.mv.alt then -- the game does not want this one
+			BAD[c.mv[2]] = (BAD[c.mv[2]] or 0) + 1
+			if E.refused and BAD[c.mv[2]] == 2 then E.refused(c.mv[2]) end
+			c.mv, c.n, c.t = c.mv.alt, 1, now + 70
+			F.tree = node(c.mv)
+			F.next, F.stuck = now + c.mv[3], now + c.mv[3] + 1500
+			if F.blow then F.blow.t = now + c.mv[5] end
 		else
 			c.n, c.t = c.n + 1, now + 70
 			node(c.mv)
@@ -1017,7 +1060,7 @@ function COMBAT.update(now, off)
 	end
 	-- with a style on, Jimmy's own punches and kicks are stopped the moment they start. Grabs and everything else stay his own,
 	-- except with advanced targeting.
-	if (plays(E.me(), VANILLA .. "Strikes") or plays(E.me(), VANILLA .. "GroundAttacks")
+	if (not (F.own and now < F.own) and plays(E.me(), VANILLA .. "Strikes") or plays(E.me(), VANILLA .. "GroundAttacks")
 		or A.on and (plays(E.me(), VANILLA .. "Grapples") or plays(E.me(), "/Global/Player/Social_Actions"))) and E.can() then E.normal() end
 	if F.start then
 		if F.start.wait and now < F.start.wait then
