@@ -48,7 +48,7 @@ local function give(cents) BM.gift(whole(cents)) end
 LIFE.get, LIFE.set, LIFE.dollars, LIFE.pay, LIFE.give = get, set, dollars, pay, give
 
 -- ============================================================ statistics, experience
-local STATS = {"ko", "wins", "losses", "couriers", "outings", "earned", "spent", "missions", "bribes", "gifts", "fast", "drive", "run", "topspeed", "combo", "streak", "waves", "time", "replays", "races", "drift"}
+local STATS = {"ko", "wins", "losses", "couriers", "outings", "earned", "spent", "missions", "bribes", "gifts", "fast", "drive", "run", "topspeed", "combo", "streak", "waves", "time", "replays", "races", "drift", "kisses"}
 local AT = {}
 for i, k in ipairs(STATS) do AT[k] = 119 + i end
 function LIFE.stat(k) return math.floor(get(AT[k], 0)) end
