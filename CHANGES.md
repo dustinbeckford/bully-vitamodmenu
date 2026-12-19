@@ -1,4 +1,6 @@
-## 1.6 (not released yet)
+## 1.6
+
+Install `BullyModMenu.vpk` with VitaShell, start it and press Cross. The same steps update an older version. This is the only release; it includes everything from the versions below.
 
 - **Enemy levels.** Opponents have a level now: yours, and more or less by the group they belong to. Nerds are weaker, bullies a bit stronger, greasers stronger, police the strongest. It decides how much they can take, how hard they hit and how often they see an attack coming, and it grows with your own level. You see it while you aim at them ("LV 14 GREASER"). "Enemy levels" in the fighting settings: Off, Normal, Hard. Not in missions and not in the fight club.
 - **Mokujin practice.** An opponent in the warehouse who fights like somebody else every round: Kazuya, King, Ryu, the boxers and the rest, with the strings and specials of that fighter. D-pad left or right brings the next one. 20 XP for every round you win.
@@ -19,7 +21,7 @@
 - **Tekken fighters hit as in Tekken 6:** the strong moves of Kazuya, Jin, Heihachi, Paul and King have its damage, scaled to Bully, where Tekken 6 has the same move. In the 10-hit combos every blow has its own strength, the kicks that are low there are low here, and Kazuya's last blow goes through a guard.
 - The menu is seven scripts now; the installer adds the new one.
 
-Needs both the new menu and the new overlay plugin. Tested against a mock of the game and in an emulator. How much faster it is on a real Vita has not been measured yet.
+The installer brings both the menu and the overlay plugin. On a real Vita the plugin starts and runs, and the first loading screen went from about 47 to 23 seconds in one short test. The memory reserve and the new fighting, practice and partner features were only tested against a mock of the game and in an emulator so far. Please report problems.
 
 ## 1.5.1
 
