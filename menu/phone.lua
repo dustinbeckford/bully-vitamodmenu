@@ -182,9 +182,16 @@ local function somebody(now) -- a call, or a message, out of the blue
 end
 
 -- ============================================================ every frame
-local function quietHere() -- the game uses the D-pad itself in classes, shops and games
-	return not is(MissionActive) and not is(MinigameIsActive) and AreaGetVisible() == 0 and not BM.busy and not BM.hasJob()
+-- trying on clothes, at the barber or at a shop's counter: the game uses the D-pad there. It sets these two itself
+local function browsing()
+	if AreaGetVisible() == 0 then return false end
+	if type(shared) == "table" and (shared.playerShopping or shared.PlayerInClothingManager) then return true end
+	return BM.yes(PedIsPlaying, BM.me, "/Global/Ambient/MissionSpec/Clothing", true)
 end
+local function mayUse() -- indoors too; not in missions, classes and games
+	return not is(MissionActive) and not is(MinigameIsActive) and not is(AreaIsLoading) and not BM.busy and not BM.hasJob() and not browsing()
+end
+local function quietHere() return AreaGetVisible() == 0 and mayUse() end -- others only call outdoors: what they ask for starts there
 function PHONE.calm(now)
 	return not C and not UI.open and quietHere() and not LOCK.kept() and now - (P.hurt or -99999) > 15000 and not RACE.on() and not SOCIAL.outing()
 end
@@ -201,7 +208,7 @@ local function plan(now)
 end
 function PHONE.open(app)
 	if FIGHT then FIGHT.release() end
-	if drawn() and quietHere() then UI.show({1, app and PHONE.APPS[app]}, PHONE.HOME) return end
+	if drawn() and mayUse() then UI.show({1, app and PHONE.APPS[app]}, PHONE.HOME) return end
 	UI.show(app and {app} or unread() > 0 and {1}, PHONE.TABS)
 end
 function PHONE.update(now)
@@ -220,11 +227,11 @@ function PHONE.update(now)
 	local off = UI.open or down(10) or down(11) or down(12) or down(13)
 	local u, d = tap(UP, now, off), tap(DOWN, now, off)
 	if C then
-		if UI.open or is(MissionActive) or BM.busy then lost() return end
+		if UI.open or is(MissionActive) or BM.busy or browsing() then lost() return end
 		runCall(now, u, d)
 		return
 	end
-	if u and BM.S.phone and quietHere() and not LOCK.kept() then PHONE.open() return end
+	if u and BM.S.phone and mayUse() and not LOCK.kept() then PHONE.open() return end
 	if BM.S.calls == "Off" then P.next = nil return end
 	if not P.next or P.every ~= BM.S.calls then P.every = BM.S.calls plan(now) end
 	if now < P.next then return end
@@ -313,7 +320,7 @@ UI.page("phonecam", "CAMERA", {
 	UI.pick("Field of view", "fp_fov", FPV.FOVS), UI.pick("Head movement", "fp_head", FPV.HEADS), UI.toggle("Show Jimmy's body", "fp_body"),
 	UI.toggle("Also in missions", "fp_mission"), {"Photo mode", PHOTO.start}})
 UI.page("phoneset", "PHONE OPTIONS", {
-	UI.toggle("Short D-pad Up opens it", "phone", nil, "Outdoors and outside of missions. Holding Up still recruits and bribes. Off: open it from the menu."),
+	UI.toggle("Short D-pad Up opens it", "phone", nil, "Anywhere outside of missions and classes. Holding Up still recruits and bribes. Off: open it from the menu."),
 	UI.pick("Calls", "calls", PHONE.CALLS), UI.pick("Wallpaper", "wall", PHONE.WALLS),
 	{"Ring me now", function()
 		UI.close()

@@ -453,6 +453,7 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
    HUDComponentGetLocked=function(i) return lock[i] or false end ToggleHUDComponentLocked=function(i,v) lock[i]=v end
    local on=BM.S.hud BM.S.hud='Classic' step(200) BM.S.hud='Modern' step(300) for _,i in ipairs({0,4,6,11,13,15,20}) do assert(not HUDComponentGetVisibility(i),'still there: '..i) end
    BM.S.hudtest='6' step(200) BM.S.hudtest='Off' step(200) assert(not HUDComponentGetVisibility(6),'after the part test') assert(not lock[20] and lock[6] and lock[15])
+   for i=0,47 do lock[i],vis[i]=false,false end lock[20]=false step(100) for _,i in ipairs({6,15}) do assert(not HUDComponentGetVisibility(i),'back after a knockout: '..i) end lock[20]=true -- what CHud::Reset does
    W.mission=true step(300) assert(not lock[6] and not lock[15] and lock[20] and HUDComponentGetVisibility(6) and HUDComponentGetVisibility(4),'as before') W.mission=false BM.S.hud=on
    HUDComponentGetVisibility,ToggleHUDComponentVisibility,ToggleHUDComponentLocked,HUDComponentGetLocked=oV,oT,oL,oG step(300) print('clock ok') end
   -- the weapon wheel: hold D-pad Left, right stick to a slot, Circle for the next, let go to take it; a tap goes back
@@ -626,7 +627,10 @@ do quiet() shut() W.x,W.y=270,-110 LIFE.set(106,0) LIFE.set(101,LIFE.get(101,1)+
  local function phone(i) if UI.open then shut() end tapU() assert(UI.open and UI.TABS==PHONE.TABS and W.ctl==0,'phone') for k=1,9 do if M.shown.tab==i-1 then return end press(12) end error('tab') end
  local function msgs() local n=0 for i=620,639 do if LIFE.get(i,0)>0 then n=n+1 end end return n end
  BM.S.calls='Off' tapU() assert(UI.open and UI.TABS==PHONE.TABS) shut() assert(W.ctl==1)
- PAD[U]=true run(500) PAD[U]=nil run(200) assert(not UI.open,'held: not the phone') W.mission=true tapU() assert(not UI.open,'mission') W.mission=false W.area=14 tapU() assert(not UI.open,'indoors') W.area=0
+ PAD[U]=true run(500) PAD[U]=nil run(200) assert(not UI.open,'held: not the phone') W.mission=true tapU() assert(not UI.open,'mission') W.mission=false W.area=14 tapU() assert(UI.open and UI.TABS==PHONE.TABS,'indoors') shut()
+ local sh=shared for _,k in ipairs({'playerShopping','PlayerInClothingManager'}) do shared={[k]=true} tapU() assert(not UI.open,k) W.area=0 tapU() assert(UI.open,'left over: '..k) shut() W.area=14 end shared=sh
+ local pl=PedIsPlaying PedIsPlaying=function(p,n) return p==0 and n=='/Global/Ambient/MissionSpec/Clothing' end tapU() assert(not UI.open,'clothes') PedIsPlaying=pl
+ local mg=MinigameIsActive MinigameIsActive=function() return true end tapU() assert(not UI.open,'class') MinigameIsActive=mg tapU() assert(UI.open) shut() W.area=0
  PAD[10]=true tapU() PAD[10]=nil run(200) assert(not UI.open,'aiming') run(500)
  go('SETTINGS') assert(UI.TABS~=PHONE.TABS) for i=1,9 do if M.shown.tab==0 then break end press(12) end at('Contacts') press(X) assert(UI.open and UI.TABS==PHONE.TABS) shut() go('MAP') shut()
  for i=620,639 do LIFE.set(i,0) end phone(1) assert(sfind(SCREEN,'No messages',1,true)) phone(2) at('Zoe') press(X) at('Write a message') press(X) assert(note('Message sent')) press(X) assert(note("hasn't answered")) shut()
@@ -658,7 +662,7 @@ do quiet() shut() PHONEV='1' PHONE.can=nil CALL=nil BM.S.calls='Off' W.x,W.y=270
  local function home() if UI.open then shut() end tapU() assert(UI.open and UI.hand and M.shown.hand==1 and W.ctl==1 and lock and lock.n==5,'home') end
  local function msgs() local n=0 for i=620,639 do if LIFE.get(i,0)>0 then n=n+1 end end return n end
  local function to(l) for i=1,9 do local w=M.shown.row[M.shown.cur+1] if w.l==l then press(X) return end press(R) end error('no app '..l) end
- home() assert(table.getn(M.shown.row)==9 and M.shown.all==9) press(D) assert(M.shown.cur==3) press(D) press(D) assert(M.shown.cur==0) press(U) assert(M.shown.cur==6) press(LF) assert(M.shown.cur==5) press(D) press(R) assert(M.shown.cur==0,M.shown.cur) press(12) press(10) assert(M.shown.hand==1) press(O) assert(not UI.open and not lock and W.ctl==1)
+ W.area=14 home() shut() W.area=0 home() assert(table.getn(M.shown.row)==9 and M.shown.all==9) press(D) assert(M.shown.cur==3) press(D) press(D) assert(M.shown.cur==0) press(U) assert(M.shown.cur==6) press(LF) assert(M.shown.cur==5) press(D) press(R) assert(M.shown.cur==0,M.shown.cur) press(12) press(10) assert(M.shown.hand==1) press(O) assert(not UI.open and not lock and W.ctl==1)
  -- every app, and every page below it, has the number of rows its screen has room for
  local room={9,8,5,6,6} for _,l in ipairs({'Messages','Contacts','Map','Jobs','Garage','Fighting','Camera','Jimmy','Settings'}) do home() to(l) assert(M.shown.hand>1 and table.getn(M.shown.row)<=room[M.shown.hand],l) for i=1,14 do press(D) assert(M.shown.cur<room[M.shown.hand]) end shut() assert(not lock) end
  for i=1,3 do PHONE.receive(i,10) end PHONE.receive(3,11) run(300) home() assert(M.shown.row[1].badge==4 and M.shown.talk[1][2]=='Zoe' and M.shown.talk[1][1]==3) to('Messages') assert(M.shown.hand==4 and table.getn(M.shown.row)==4) local z=M.shown.row[1] assert(z.k=='m' and z.who==3 and z.badge==1 and sfind(z.sub,'homework',1,true))

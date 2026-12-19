@@ -15,6 +15,7 @@ HUD.TEST = {"Off"}
 for i = 0, 47 do table.insert(HUD.TEST, "" .. i) end
 -- The two clocks (6 and 15) only listen to what a script shows or hides while they are locked; otherwise the game shows them whenever it
 -- likes. All other parts are unlocked. H.locked = how it was before, where that had to change
+-- The game takes that lock away again whenever a save is loaded and after every knockout, so it is looked at every frame.
 local CLOCK = {[6] = true, [15] = true}
 local function prepare(id)
 	local ok, v = pcall(HUDComponentGetLocked, id)
@@ -59,6 +60,7 @@ local function meters(now, hide)
 		H.was = {}
 		for _, id in ipairs(GAME) do local ok, v = pcall(HUDComponentGetVisibility, id) H.was[id] = not ok or v ~= false prepare(id) end
 	end
+	for id in pairs(CLOCK) do prepare(id) end
 	for _, id in ipairs(GAME) do BM.try(ToggleHUDComponentVisibility, id, false) end -- every frame: the game shows them again now and then
 end
 local function bit(v) if v then return 1 end return 0 end

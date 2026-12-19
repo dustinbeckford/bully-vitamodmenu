@@ -3,6 +3,8 @@
 - **New fighting style: Rock Lee**, after Naruto Storm Generations. A nine-hit combo with three ways on after the fourth blow, six hits in the air, dash kicks, Leaf Whirlwind, Primary Lotus, and the gates as his super.
 - **Captain Falcon and Mario rebuilt after Smash Bros. Melee:** its damage, its jabs, tilts and smash attacks, and their own attacks in a jump and in the air. New moves: Down Smash, Back Air and Up Smash for Falcon, Mario Tornado, Drill Kicks, Back Throw and up airs for Mario.
 - **New animations for these three:** Jimmy's own charged kicks, shoulder charge and knockout punch, Gary's punches, and Johnny's roundhouse and axe kick. They land sooner than the moves the other styles use. If the game refuses one, a move that is known to work comes instead.
+- **The phone works indoors too:** in the school, the dorm, the hideouts and the shops. Not in missions, classes and minigames, or while you shop or try on clothes, because the game needs the D-pad there. Others still only call you outdoors.
+- **Fixed, the game's round clock under the health and power bars:** it came back after loading a save and after every knockout, because the game then forgets that the clock is switched off. The mod checks it all the time now.
 - **Fixed:** after a launcher, the next press sometimes ignored the stick and did the plain heavy move.
 
 Tested against a mock of the game only, not yet on a Vita.
