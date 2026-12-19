@@ -802,6 +802,7 @@ UI.page("friend", "FRIEND", function()
 			table.insert(items, {"Break up", function() askSteady(p) end, d = "End this relationship. Other relationships are unaffected."})
 			table.insert(items, 1, UI.link("Together", "together", "Things for the two of you: stay together, a day out, a race, homework, the fight club as a team."))
 		else
+			table.insert(items, {"Break up", function() askDating(p) end, d = "End this dating relationship. Other relationships are unaffected."})
 			table.insert(items, {"Ask to go steady", function() askSteady(p) end, d = "Needs 70% friendship. Makes this girlfriend your active companion. " .. p[1] .. ": " .. TOGETHER.about(p)})
 		end
 	end
