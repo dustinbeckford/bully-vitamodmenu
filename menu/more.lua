@@ -396,6 +396,7 @@ function SOCIAL.kiss(p)
 	if not px or (px - x) * (px - x) + (py - y) * (py - y) > 9 then notify("Move closer first") return end
 	if BM.busy or is(MissionActive) or is(PlayerIsInAnyVehicle) then notify("Not right now") return end
 	if O.holding and O.holding.p == p then SOCIAL.stopHolding() end
+	if raiseJealousy then raiseJealousy(p) end
 	UI.close()
 	O.kiss = true
 	BM.job(function()
@@ -465,6 +466,7 @@ function SOCIAL.holdHands(p)
 	try(PedFaceObjectNow, BM.me, q, 2)
 	try(PedFaceObjectNow, q, BM.me, 2)
 	try(PedRecruitAlly, BM.me, q, true)
+	raiseJealousy(p)
 	O.holding = {p = p, ped = q}
 	STREET.guest(q)
 	UI.toast(p[1], "You take " .. p[1] .. "'s hand.", "phone")
