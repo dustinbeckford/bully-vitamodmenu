@@ -542,7 +542,7 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
 do local oldG,oldV,oldH=VehicleGetModelId,VehicleGetPosXYZ,PedGetHeading VehicleGetPosXYZ=function() return CAR.x,CAR.y,CAR.z end CARS_NEAR={50} VehicleGetModelId=function() return W.model or 295 end
  local oldMoney,oldMult=W.money,BM.S.money BM.S.money=1 W.money=100000 local function note(s) for _,n in ipairs(NOTES) do if sfind(n.s,s,1,true) then return n.s end end end
  -- multiple relationships: dating first, more than one steady partner, independent breakups and active companion selection
- local function who(n) go('FRIENDS',n) end LIFE.set(100,0) who('Zoe') LIFE.set(208,60) at('Ask to start dating') press(X)
+ local function who(n) go('FRIENDS',n) end LIFE.set(100,0) LIFE.set(106,0) LIFE.set(211,0) LIFE.set(219,0) who('Zoe') LIFE.set(208,60) at('Ask to start dating') press(X)
  assert(LIFE.get(211,0)==1000 and note('You and Zoe are dating') and LIFE.get(106,0)==0)
  at('Ask to go steady') press(X) assert(note('get to know each other') and LIFE.get(211,0)==1000)
  LIFE.set(208,80) local x0=LIFE.get(100,0) at('Ask to go steady') press(X)
