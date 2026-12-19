@@ -459,7 +459,7 @@ function SOCIAL.holdHands(p)
 	if not px or (px - x) * (px - x) + (py - y) * (py - y) > 16 then notify("Move closer first") return end
 	if BM.busy or is(MissionActive) or is(PlayerIsInAnyVehicle) then notify("Not right now") return end
 	if O.holding then SOCIAL.stopHolding() end
-	try(LoadActionTree, "Act/Conv/3_01.act")
+	if not O.loveTreeLoaded then O.loveTreeLoaded = try(LoadActionTree, "Act/Conv/3_01.act") end
 	local ok = try(LoadAnimationGroup, "NPC_Love")
 	O.loveLoaded = ok
 	try(PedStop, q)
