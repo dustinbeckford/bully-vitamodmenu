@@ -19,13 +19,17 @@ local function unlock(id) -- a part the game has locked keeps what it shows
 end
 local function test(hide)
 	local id = hide and tonumber(BM.S.hudtest or "") or nil
-	if H.test and H.test ~= id then -- the one tried before comes back
-		BM.try(ToggleHUDComponentVisibility, H.test, true)
+	if H.test and H.test ~= id then -- the one tried before comes back, if it was there: some parts are only shown at times (a newspaper, the fade to black)
+		if H.testWas then BM.try(ToggleHUDComponentVisibility, H.test, true) end
 		if H.locked[H.test] then BM.try(ToggleHUDComponentLocked, H.test, true) H.locked[H.test] = nil end
 		H.test = nil
 	end
 	if id then
-		if H.test ~= id then H.test = id unlock(id) end
+		if H.test ~= id then
+			local ok, v = pcall(HUDComponentGetVisibility, id)
+			H.test, H.testWas = id, ok and v and v ~= 0
+			unlock(id)
+		end
 		BM.try(ToggleHUDComponentVisibility, id, false)
 	end
 end

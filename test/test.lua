@@ -420,6 +420,15 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
   -- enders
   local function ender(x,y) EHP=100 fresh() tap(SQ,40) step(380) tap(SQ,40) step(60) ST[16],ST[17]=x,y step(40) tap(SQ,40) step(1200) ST[16],ST[17]=0,0 return table.concat(theirs,' ') end
   local a,b,c=ender(0,1),ender(0,-1),ender(1,0) assert(sfind(a,'KNOCKDOWN',1,true),'forward '..a) assert(sfind(b,'Front_Float',1,true),'back '..b) assert(sfind(c,'BODYSTUN',1,true),'side '..c)
+  -- stuns: held for as long as they should be, ended by 0, not in missions, off with the setting, and nobody asks about somebody who is gone
+  do local function dazes() local n=0 for _,v in ipairs(theirs) do if sfind(v,'BODYSTUN',1,true) then n=n+1 end end return n end
+   fresh() COMBAT.stun(T,5,2000) step(2000) local n=dazes() assert(n>=2,'held '..n) step(1500) assert(dazes()==n,'over')
+   fresh() COMBAT.stun(T,5,2000) step(300) COMBAT.stun(T,5,0) n=dazes() step(1700) assert(dazes()==n,'ended')
+   fresh() W.mission=true COMBAT.stun(T,5,2000) step(1200) W.mission=false assert(dazes()==0,'not in missions')
+   fresh() local oV,oP=PedIsValid,PedIsPlaying COMBAT.stun(T,5,2000) step(300) PedIsValid=function(p) return p~=5 end PedIsPlaying=function(p,x) assert(p~=5,'asked about somebody who is gone') return oP(p,x) end step(1200) PedIsValid,PedIsPlaying=oV,oP
+   local _,old=COMBAT.find(FIGHT.style().name) local _,ryu=COMBAT.find('Ryu') FIGHT.choose(ryu) step(1500)
+   fresh() EHP=1000 tap(TR) step(2600) assert(dazes()>=2,'Focus Attack '..dazes()) BM.S.stun=false fresh() EHP=1000 tap(TR) step(2600) assert(dazes()==1,'off '..dazes()) BM.S.stun=true
+   FIGHT.choose(old) step(1500) EHP=100 print('stuns ok') end
   FOE.near,PedSetPosXYZ=near,set0 print('ninja ok') end
  -- the modern HUD: nothing at all with an old plugin; with the new one the game's two meters are hidden, but never in missions
  do local shown={} local oldT=ToggleHUDComponentVisibility ToggleHUDComponentVisibility=function(i,v) assert(i<23 or i>37,'never the social prompts') shown[i]=v end
@@ -429,6 +438,11 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
   local i0=FIGHTS.I.t PAD[RB]=true step(500) PAD[RB]=nil assert(FIGHTS.I.t==i0,'the buttons are on the screen already')
   W.mission=true step(300) assert(shown[4]==true and shown[0]==true,'back in missions') local t0=FIGHTS.W.t step(500) assert(FIGHTS.W.t==t0) W.mission=false step(300) assert(shown[4]==false)
   assert(shown[11]==false and shown[13]==false and shown[20]==false and shown[6]==false and shown[15]==false,'the whole game HUD, the class clock too')
+  -- the HUD part test gives back what was there, and only that
+  do local oV,oT=HUDComponentGetVisibility,ToggleHUDComponentVisibility local vis={[7]=false,[43]=false,[9]=true}
+   HUDComponentGetVisibility=function(i) return vis[i] or false end ToggleHUDComponentVisibility=function(i,v) vis[i]=v end
+   BM.S.hudtest='9' step(200) assert(vis[9]==false,'hidden') for _,id in ipairs({'7','43','Off'}) do BM.S.hudtest=id step(200) end
+   assert(vis[9]==true,'back') assert(vis[7]==false and vis[43]==false,'was not there before') HUDComponentGetVisibility,ToggleHUDComponentVisibility=oV,oT end
   -- the weapon wheel: hold D-pad Left, right stick to a slot, Circle for the next, let go to take it; a tap goes back
   do local has,set,wp={[303]=true,[306]=true,[300]=true},{},-1 local oPH,oSW,oGW,oGS,oCtl=PlayerHasWeapon,PedSetWeapon,PedGetWeapon,GetStickValue,PlayerSetControl
    local RS,ctl={0,0},1 PlayerHasWeapon=function(id) return has[id] or false end PedGetWeapon=function() return wp end PedSetWeapon=function(p,id,n) wp=id table.insert(set,id) end
