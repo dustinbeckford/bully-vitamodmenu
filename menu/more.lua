@@ -370,6 +370,115 @@ local function bring(p) -- in a job: the person comes up to him
 		if q and q ~= -1 and yes(PedIsValid, q) then return q end
 	end
 end
+local function partnerPed(p)
+	if O.visit and O.visit.p == p and yes(PedIsValid, O.visit.ped) then return O.visit.ped end
+	if O.out and O.out.p == p and yes(PedIsValid, O.out.ped) then return O.out.ped end
+	local x, y = place()
+	local t = {PedFindInAreaXYZ(x, y, place(), 60)}
+	table.remove(t, 1)
+	for _, q in ipairs(t) do if q ~= BM.me and yes(PedIsValid, q) and not yes(PedIsDead, q) and yes(PedIsModel, q, p[2]) then return q end end
+end
+function SOCIAL.canKiss(p)
+	if not dating(p) then return false end
+	local q = partnerPed(p)
+	if not q then return false end
+	local x, y = place()
+	local px, py = PedGetPosXYZ(q)
+	return px and (px - x) * (px - x) + (py - y) * (py - y) <= 9
+end
+function SOCIAL.kiss(p)
+	if not dating(p) then notify("You need to be dating first") return end
+	if O.kiss then notify("Give it a moment") return end
+	local q = partnerPed(p)
+	if not q then notify(p[1] .. " needs to be nearby") return end
+	local x, y = place()
+	local px, py = PedGetPosXYZ(q)
+	if not px or (px - x) * (px - x) + (py - y) * (py - y) > 9 then notify("Move closer first") return end
+	if BM.busy or is(MissionActive) or is(PlayerIsInAnyVehicle) then notify("Not right now") return end
+	UI.close()
+	O.kiss = true
+	BM.job(function()
+		try(PedSetStationary, q, false)
+		try(PedStop, q)
+		try(PedClearObjectives, q)
+		try(PedFaceObject, BM.me, q, 2, 1)
+		try(PedFaceObject, q, BM.me, 3, 1)
+		try(PedLockTarget, q, BM.me, 3)
+		try(PedLockTarget, BM.me, q, 3)
+		try(PedSetEmotionTowardsPed, q, BM.me, 8)
+		BM.pause(500)
+		local node = "/Global/Player/Social_Actions/MakeOut/Makeout/GrappleAttempt"
+		local kiss = node .. "/Kisses"
+		try(PedSetActionNode, BM.me, node, "Act/Player.act")
+		local started = false
+		for i = 1, 150 do
+			if yes(PedIsPlaying, BM.me, kiss, true) then started = true break end
+			BM.pause(20)
+		end
+		if started then
+			for i = 1, 500 do
+				if not yes(PedIsPlaying, BM.me, kiss, true) and not yes(PedIsPlaying, q, kiss, true) then break end
+				BM.pause(20)
+			end
+			change(p, 5)
+			LIFE.count("kisses")
+			LIFE.earn(25)
+			UI.toast(p[1], "That was nice.", "gold")
+		else notify(p[1] .. " isn't ready for that right now") end
+		try(PedLockTarget, BM.me, -1, 3)
+		try(PedLockTarget, q, -1, 3)
+		if not O.out and not O.visit and yes(PedIsValid, q) then try(PedMakeAmbient, q) try(PedWander, q, 0) end
+		O.kiss = nil
+	end)
+end
+function SOCIAL.holding() return O.holding end
+function SOCIAL.stopHolding()
+	local h = O.holding
+	if not h then return end
+	O.holding = nil
+	if yes(PedIsValid, h.ped) then
+		if O.out or O.visit then try(PedRecruitAlly, BM.me, h.ped)
+		else
+			try(PedDismissAlly, BM.me, h.ped)
+			try(PedClearObjectives, h.ped)
+			try(PedMakeAmbient, h.ped)
+		end
+	end
+	STREET.guest(O.out and O.out.ped or O.visit and O.visit.ped or nil)
+	if O.loveLoaded then try(UnLoadAnimationGroup, "NPC_Love") O.loveLoaded = nil end
+end
+function SOCIAL.holdHands(p)
+	if O.holding and O.holding.p == p then SOCIAL.stopHolding() return end
+	if not dating(p) then notify("You need to be dating first") return end
+	local q = partnerPed(p)
+	if not q then notify(p[1] .. " needs to be nearby") return end
+	local x, y = place()
+	local px, py = PedGetPosXYZ(q)
+	if not px or (px - x) * (px - x) + (py - y) * (py - y) > 16 then notify("Move closer first") return end
+	if BM.busy or is(MissionActive) or is(PlayerIsInAnyVehicle) then notify("Not right now") return end
+	if O.holding then SOCIAL.stopHolding() end
+	local ok = try(LoadAnimationGroup, "NPC_Love")
+	O.loveLoaded = ok
+	try(PedStop, q)
+	try(PedClearObjectives, q)
+	try(PedFaceObjectNow, BM.me, q, 2)
+	try(PedFaceObjectNow, q, BM.me, 2)
+	try(PedRecruitAlly, BM.me, q, true)
+	O.holding = {p = p, ped = q}
+	STREET.guest(q)
+	UI.toast(p[1], "You take " .. p[1] .. "'s hand.", "phone")
+end
+local function runHolding()
+	local h = O.holding
+	if not h then return end
+	if not yes(PedIsValid, h.ped) or yes(PedIsDead, h.ped) or is(MissionActive) or is(PlayerIsInAnyVehicle) then SOCIAL.stopHolding() return end
+	local x, y = place()
+	local px, py = PedGetPosXYZ(h.ped)
+	if px and (px - x) * (px - x) + (py - y) * (py - y) > 36 and GetTimer() > (h.push or 0) then
+		h.push = GetTimer() + 2500
+		try(PedMoveToObject, h.ped, BM.me, 1, 1)
+	end
+end
 local function canMeet()
 	if not BM.free() then return false end
 	if AreaGetVisible() ~= 0 then notify("Only outdoors") return false end
@@ -669,6 +778,11 @@ UI.page("friend", "FRIEND", function()
 			if e[1] == p[3] then change(p, 9) UI.toast(p[1], "My favourite! Thank you, Jimmy!", "phone")
 			else change(p, 4) UI.toast(p[1], "Oh, thanks. That's nice of you.", "phone") end
 		end, function() return dollars(e[2]) end})
+	end
+	if dating(p) then
+		table.insert(items, {"Kiss", function() SOCIAL.kiss(p) end, d = "Share a kiss when you're close enough."})
+		local held = SOCIAL.holding()
+		table.insert(items, {held and held.p == p and "Let go" or "Hold hands", function() if held and held.p == p then SOCIAL.stopHolding() else SOCIAL.holdHands(p) end end, d = "Walk together hand-in-hand."})
 	end
 	if canVisitDorm(p) and dating(p) then
 		table.insert(items, {"Invite to Jimmy's dorm", function() SOCIAL.visitDorm(p, "jimmy") end, d = "Invite her to spend time in Jimmy's dorm."})
@@ -1208,6 +1322,7 @@ function LIFE.update(now)
 		O.t = now + 500
 		runOuting(now)
 		runVisit()
+		runHolding()
 		runRide(now)
 		if not BM.busy then invites(now) quarrels(now) end
 	end
