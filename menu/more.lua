@@ -373,8 +373,8 @@ end
 local function partnerPed(p)
 	if O.visit and O.visit.p == p and yes(PedIsValid, O.visit.ped) then return O.visit.ped end
 	if O.out and O.out.p == p and yes(PedIsValid, O.out.ped) then return O.out.ped end
-	local x, y = place()
-	local t = {PedFindInAreaXYZ(x, y, place(), 60)}
+	local x, y, z = place()
+	local t = {PedFindInAreaXYZ(x, y, z, 60)}
 	table.remove(t, 1)
 	for _, q in ipairs(t) do if q ~= BM.me and yes(PedIsValid, q) and not yes(PedIsDead, q) and yes(PedIsModel, q, p[2]) then return q end end
 end
@@ -395,6 +395,7 @@ function SOCIAL.kiss(p)
 	local px, py = PedGetPosXYZ(q)
 	if not px or (px - x) * (px - x) + (py - y) * (py - y) > 9 then notify("Move closer first") return end
 	if BM.busy or is(MissionActive) or is(PlayerIsInAnyVehicle) then notify("Not right now") return end
+	if O.holding and O.holding.p == p then SOCIAL.stopHolding() end
 	UI.close()
 	O.kiss = true
 	BM.job(function()
@@ -499,6 +500,7 @@ local function help(p)
 end
 local function endOuting(text, good)
 	local o = O.out
+	if o and O.holding and O.holding.ped == o.ped and SOCIAL.stopHolding then SOCIAL.stopHolding() end
 	O.out = nil
 	if not o then return end
 	STREET.guest(nil)
@@ -693,6 +695,7 @@ function SOCIAL.isActivePartner(p) return isActivePartner(p) end
 function SOCIAL.selectPartner(p) return selectPartner(p) end
 local function releaseVisit(v)
 	if not v then return end
+	if O.holding and O.holding.ped == v.ped and SOCIAL.stopHolding then SOCIAL.stopHolding() end
 	if O.visit == v then O.visit = nil end
 	STREET.guest(nil)
 	if yes(PedIsValid, v.ped) then
