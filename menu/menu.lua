@@ -5,16 +5,16 @@
 ImportScript("BModFgt.lua") -- combat.lua
 ImportScript("BModStr.lua") -- data.lua, street.lua, race.lua and ninja.lua (which needs combat.lua)
 ImportScript("BModUi.lua") -- ui.lua, text.lua, lock.lua, fight.lua and maker.lua
-ImportScript("BModMor.lua") -- more.lua and fpv.lua
+ImportScript("BModMor.lua") -- more.lua
 ImportScript("BModCar.lua") -- garage.lua, extra.lua, tekken.lua, hud.lua and wheel.lua
-ImportScript("BModPho.lua") -- phone.lua
+ImportScript("BModPho.lua") -- fpv.lua, phone.lua, level.lua and together.lua
 --@foe.lua
 local LANDMARKS, CLOTHES = BMDATA[1], BMDATA[2]
 local UP, DOWN, TRIANGLE = 2, 3, 9
 local OPEN_MS = 600
 local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
 	map = false, info = false, anim = true, drag = true, power = 1, fightM = true, flow = true, auto = "Off", hits = true,
-	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, lk_auto = "When I attack", camera = "Fight club", bars = true, foes = "Normal", knock = true, stun = true, hudtest = "Off", hud = "Modern", fp = false, fp_fov = 75, fp_speed = 1, fp_invert = false, fp_head = "Steady", fp_body = true, fp_mission = false, style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then", wall = "Sunset", limit = "Smoother"}
+	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, lk_auto = "When I attack", camera = "Fight club", bars = true, foes = "Normal", levels = "Normal", knock = true, stun = true, hudtest = "Off", hud = "Modern", fp = false, fp_fov = 75, fp_speed = 1, fp_invert = false, fp_head = "Steady", fp_body = true, fp_mission = false, style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then", wall = "Sunset", limit = "Smoother"}
 for k, v in pairs(STREET.DEFAULTS) do S[k] = v end
 BM.S = S
 local try, yes, is, down, send, notify, whole, hit = BM.try, BM.yes, BM.is, BM.down, BM.send, BM.notify, BM.whole, BM.hit
@@ -801,6 +801,7 @@ function BM.sit()
 	local veh = driving()
 	return veh, veh and isCar(veh)
 end
+TOGETHER.start(SOCIAL.env)
 STREET.start({S = S, notify = notify, me = function() return me end, lesson = FIGHT.lesson,
 	cross = function() return not UI.open and down(7) end,
 	free = function() return not is(MissionActive) and not job and not BM.busy end,
@@ -828,6 +829,8 @@ local function everyFrame(now)
 	street(now)
 	LIFE.update(now)
 	PHONE.update(now)
+	LEVELS.update(now)
+	TOGETHER.update(now)
 	FOE.update(now)
 	COMBAT.more(now)
 	HUD.update(now, UI.open or job ~= nil or BM.busy)
@@ -960,6 +963,7 @@ UI.keep(59, "lk_auto", LOCK.AUTO)
 UI.keep(60, "camera", FIGHT.CAMERAS)
 UI.keep(61, "bars")
 UI.keep(62, "foes", FOE.LEVELS)
+UI.keep(75, "levels", LEVELS.MODES)
 UI.keep(63, "knock")
 UI.keep(72, "stun")
 UI.keep(64, "hud", HUD.STYLES)
@@ -1012,7 +1016,7 @@ FPV.start({S = S, me = function() return me end, look = function() return raw(18
 		return is(MinigameIsActive) or FIGHT.lesson() or is(MissionActive) and not S.fp_mission or GetTimer() < (H.aimT or 0) and H.aimT - GetTimer() < 1000
 	end})
 local function view(now)
-	local both = not UI.open and down(DOWN) and (down(12) or down(13)) and not aiming()
+	local both = not UI.open and not TOGETHER.held() and down(DOWN) and (down(12) or down(13)) and not aiming()
 	if both and not H.both then
 		S.fp = not S.fp
 		notify(S.fp and "First person: on" or "First person: off")

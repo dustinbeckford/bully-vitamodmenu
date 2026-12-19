@@ -19,7 +19,7 @@ local function owned(n) return get(base(n), 0) > 0 end
 local function mine() local t = {} for n = 1, MOST do if owned(n) then table.insert(t, n) end end return t end
 local function space() return get(105, 4) end
 local function nameOf(n) local m = model(get(base(n), 0)) return m and m[2] or "Vehicle" end
-local function fee(cents) return math.floor(cents * (1 - 0.5 * perk("wheels"))) end
+local function fee(cents) return math.floor(cents * (1 - 0.5 * perk("wheels")) * (1 - TOGETHER.perk("cars"))) end
 local function sitting()
 	if not is(PlayerIsInAnyVehicle) then return nil end
 	local v = num(VehicleFromDriver, BM.me)

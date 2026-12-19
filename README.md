@@ -188,10 +188,14 @@ the same file as on the PC; `test/fpv.lua` tests it.
 
 **Smarter enemies** (Off, Normal, Hard): they dodge an attack you keep opening with, hit back, and every clique has its own attacks. Not in missions.
 
+**Enemy levels** (Off, Normal, Hard): everybody has a level, yours and more or less by the group: nerds weaker, bullies a bit stronger, greasers stronger. It decides how much they take, how hard they hit and how often they dodge. You see it while you aim at them. Not in missions (`menu/level.lua`).
+
 The power meter fills with hits, parries, and the hits Jimmy takes. Both fighters' health is at the top of the screen. The **fight camera** shows the fight from the side: never,
 in the fight club, or always. With it, forward on the stick is towards the opponent on the screen.
 
 **Combo practice:** in an empty warehouse, with somebody who can take anything. D-pad left and right choose the combo, up shows it, hold down for the menu.
+
+**Mokujin practice:** an opponent who fights back like another fighter every round, with that one's strings and specials. D-pad left and right bring the next one.
 
 **X to dodge:** with auto defence off, press X just as a punch or kick comes. It also dodges grabs. If you are already held, X in the first moment breaks you free. With "Reverse grabs of adults" on, prefects, police and teachers end up on the ground instead.
 
@@ -199,7 +203,7 @@ in the fight club, or always. With it, forward on the stick is towards the oppon
 - **Bribes:** hold **D-pad Up** next to a prefect or police officer while you are in trouble, or use the menu. The price rises with the trouble and with every bribe. They may refuse, which makes it worse. Once paid, they overlook small things for 45 seconds.
 - **Your own crew:** hold **D-pad Up** next to a student to recruit them, up to three at a time. Friends join for free, others want money, and those who can't stand you refuse. They follow you and fight whoever you fight. They go home when a mission starts. They and friends take the free seats of your car.
 - **Phone:** outdoors, press **D-pad Up** briefly. A handset comes up at the right, and Jimmy can walk on while you look at it (not in a car). The D-pad moves, Cross opens, Circle goes back or puts it away; it also goes away when somebody hits him. Apps: messages, contacts, map, jobs, garage, fighting, camera, Jimmy and settings (calls, wallpaper). When it rings, D-pad Up answers and D-pad Down ignores; the same buttons say yes and no. Calls come now and then, often or never, and "Ring me now" in its settings brings one at once. It is off indoors, in missions and while you hold L or R. With an older overlay plugin it looks like the menu.
-- **Going steady:** ten of the friends can be asked, as in the PC version, once the friendship is at 70%. It brings 10% more XP and more invitations. One person at a time.
+- **Going steady:** ten of the friends can be asked, as in the PC version, once the friendship is at 70%. It brings 10% more XP and more invitations, and from then on they are always on your side: full friendship whatever the story does, and they step in when somebody attacks you (story missions keep their own roles). The page "Together" has things for the two of you: stay with me, a day out, a race, something to eat, homework, the fight club as a team. One person at a time.
 - **Friends:** write to people, bring presents, hang out somewhere, or ask for help in a fight. The better they know you, the more they do for you.
 - **Fight club:** ten ranks, survival and bets in the warehouse at the docks. Fists only, and nobody gets expelled.
 - **Smarter prefects and police** (Off / Smart / Hard): they see a bit further, block and dodge more, and tell each other where you were last seen. They are not told where you go next, so hiding and turning corners still works.

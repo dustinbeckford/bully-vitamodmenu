@@ -16,7 +16,7 @@ end
 RACE.start({me = function() return BM.me end, sit = function() return BM.sit() end, places = places,
 	goal = function(name, x, y) BM.goal(name, x, y) end, show = function(head, line) send("I" .. head .. "|" .. line) end,
 	toast = UI.toast, notify = notify, get = function(i) return get(559 + i, 0) end, set = function(i, v) set(559 + i, v) end,
-	give = LIFE.give, earn = LIFE.earn, count = LIFE.count, best = LIFE.best, sound = function(s) try(SoundPlay2D, s) end,
+	give = LIFE.give, earn = function(n) LIFE.earn(n * (1 + TOGETHER.perk("race"))) end, count = LIFE.count, best = LIFE.best, sound = function(s) try(SoundPlay2D, s) end,
 	on = function() return BM.S.drift end, close = UI.close,
 	busy = function()
 		if not BM.free() then return true end

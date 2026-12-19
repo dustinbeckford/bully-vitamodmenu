@@ -130,6 +130,9 @@ static void home_screen(const Page *g) {
 		if (on) soft(x - 37, y - 34, 74, 88, 16, WHITE, 80);
 		soft(x - 27, y - 27, 54, 54, 14, on ? mix(C[i], WHITE, 2) : C[i], 256);
 		picture(i, x, y, 0, WHITE);
+		int w = width(&F_SMALL, g->row[i].label, 99);                   // on a plate of its own: the sun in the picture is as light as the letters
+		if (w > 68) w = 68;
+		soft(x - w / 2 - 3, y + 30, w + 6, 20, 7, RGB(16, 18, 26), 150);
 		middle(&F_SMALL, x, y + 33, g->row[i].label, 74, WHITE, OVER);
 		if (g->row[i].badge > 0) {
 			char b[12]; digits(b, g->row[i].badge > 99 ? 99 : g->row[i].badge);

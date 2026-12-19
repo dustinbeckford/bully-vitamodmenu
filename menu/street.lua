@@ -93,7 +93,7 @@ function STREET.name(p) -- for the bar over his health
 	local k = kind(p)
 	return ALL_STUDENTS[k] or k == PREFECT and "Prefect" or k == COP and "Police" or "Opponent"
 end
-function STREET.mine(p) return inCrew(p) ~= nil or p == STREET.friend end -- nobody to fight
+function STREET.mine(p) return inCrew(p) ~= nil or p ~= nil and (p == STREET.friend or p == STREET.partner) end -- nobody to fight; partner: together.lua
 function STREET.crewSize() return table.getn(crew) end
 function STREET.dismiss(quiet)
 	local n = table.getn(crew)
@@ -303,7 +303,7 @@ local function runPeople(now)
 	for _, p in ipairs(list) do
 		if not inCrew(p) and ALL_STUDENTS[info[p]] and busy(p) and target(p) == me then
 			local hp, max = num(PedGetHealth, p), num(PedGetMaxHealth, p)
-			if hp and max and max > 0 and max <= 250 and hp < max * 0.2 and not A.hurt[p] then
+			if hp and max and max > 0 and max <= 250 * (LEVELS and LEVELS.size(p) or 1) and hp < max * 0.2 and not A.hurt[p] then
 				A.hurt[p] = true
 				if math.random(100) <= 40 then try(PedFlee, p, me) end
 			end

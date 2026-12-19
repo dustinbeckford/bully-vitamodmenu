@@ -297,7 +297,7 @@ static struct { volatile int alive; int n, dmg, left; char word[32]; } hits;
 static struct { volatile int alive; char head[48], line[160]; } hint;
 static struct { volatile int alive; char head[40], line[64]; } shout;
 static struct { volatile int alive; int n, part[5]; char name[5][20]; } bars;        // health bars: Jimmy first
-static struct { volatile int alive; int m, hp, n; } lock;                            // whom he is locked on to
+static struct { volatile int alive; int m, hp, n; char name[24]; } lock;             // whom he is locked on to
 
 // ------------------------------------------------------------ messages: one at a time on foot, the last ones in the menu
 #define CARDS 4
@@ -395,7 +395,7 @@ static void draw_fight(void) {
 		t[k] = 0;
 		rect(406, 14, 148, 50, PANEL);
 		rect(406, 14, 148, 2, accent);
-		middle(&F_SMALL, 480, 20, "LOCKED ON", 140, accent, PANEL);
+		middle(&F_SMALL, 480, 20, lock.name[0] ? lock.name : "LOCKED ON", 140, accent, PANEL);
 		rect(414, 39, 132, 4, PANEL2);
 		rect(414, 39, 132 * lock.hp / 100, 4, lock.hp < 30 ? RED : accent);
 		middle(&F_SMALL, 480, 45, t, 140, TEXT, PANEL);
@@ -431,11 +431,13 @@ static void fight_command(char op, const char *s) {
 		s = copy(shout.head, sizeof(shout.head), s);
 		copy(shout.line, sizeof(shout.line), s);
 		shout.alive = 24;
-	} else if (op == 'Z') {                                         // Z metres health% opponents: locked on to somebody
+	} else if (op == 'Z') {                                         // Z metres health% opponents|name: locked on to somebody
 		int m = num(&s); if (!s) return;
 		int h = num(&s); if (!s) return;
 		int n = num(&s); if (!s) return;
 		lock.m = m; lock.hp = h < 0 ? 0 : h > 100 ? 100 : h; lock.n = n;
+		if (*s == '|') s++;
+		copy(lock.name, sizeof(lock.name), s);
 		lock.alive = 24;
 	} else if (op == 'F') {                                         // F percent|name|percent|name...
 		int n = 0;

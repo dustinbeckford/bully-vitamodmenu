@@ -65,7 +65,7 @@ end
 function LIFE.earn(points, why)
 	local before = LIFE.level()
 	if get(106, 0) > 0 then points = points * 1.1 end -- going steady
-	points = math.floor(points + 0.5)
+	points = math.floor(points * (1 + TOGETHER.boost()) + 0.5)
 	set(100, get(100, 0) + points)
 	local after = LIFE.level()
 	if after > before then
@@ -93,12 +93,12 @@ local function points()
 	return n
 end
 local function apply()
-	STREET.MAX = 3 + perk("leader")
-	STREET.discount = 1 - 0.2 * perk("tongue")
+	STREET.MAX = 3 + perk("leader") + TOGETHER.perk("crew")
+	STREET.discount = (1 - 0.2 * perk("tongue")) * (1 - TOGETHER.perk("bribe"))
 	if not BM.S.ko then try(PedSetDamageGivenMultiplier, BM.me, 2, LIFE.damage()) end
 end
-function LIFE.damage() return 1 + 0.15 * perk("fists") end
-local function reward(c) return c * (1 + 0.1 * perk("hustle")) end
+function LIFE.damage() return 1 + 0.15 * perk("fists") + TOGETHER.perk("hit") end
+local function reward(c) return c * (1 + 0.1 * perk("hustle") + TOGETHER.perk("money")) end
 UI.page("perks", "PERKS", function()
 	local items = {UI.info("Points to spend", points())}
 	for i, p in ipairs(PERKS) do
@@ -243,7 +243,7 @@ local function perksAtWork(now)
 		PlayerSetHealth(W.hp)
 	end
 	if perk("lungs") > 0 and now - (W.lungs or 0) > 4000 then W.lungs = now try(PedSetInfiniteSprint, BM.me, true) end
-	if perk("fists") > 0 and not BM.S.ko and now - (W.fists or 0) > 4000 then W.fists = now try(PedSetDamageGivenMultiplier, BM.me, 2, LIFE.damage()) end
+	if LIFE.damage() > 1 and not BM.S.ko and now - (W.fists or 0) > 4000 then W.fists = now try(PedSetDamageGivenMultiplier, BM.me, 2, LIFE.damage()) end
 end
 local function runLife(now)
 	if now < W.t then W = {t = now, hit = {}} return end -- another save
@@ -285,23 +285,21 @@ local PEOPLE = {
 }
 local GIFTS = {{"Sweets", 300}, {"Comic", 400}, {"Book", 400}, {"Soda", 150}}
 local STEPS = {{85, "Best friend"}, {60, "Close friend"}, {30, "Friend"}, {10, "Acquaintance"}, {0, "Stranger"}}
-local DID = {text = 1, gift = 2, help = 4, out = 8, ride = 16, call = 32}
+local DID = {text = 1, gift = 2, help = 4, out = 8, ride = 16, call = 32, day = 64, race = 128, meal = 256, study = 512, team = 1024, treat = 2048}
 local O = {t = 0}
 for i, p in ipairs(PEOPLE) do p.at, p.n = 196 + 4 * i, i end
 for _, n in ipairs({3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) do PEOPLE[n].may = true end -- the same ten as on the PC
-local function like(p) return get(p.at, 5) end
 local function steady(p) return get(106, 0) == p.n end
+local function like(p) return steady(p) and 100 or get(p.at, 5) end -- always, whatever happens in the story
 local function status(p)
 	if steady(p) then return "Going steady" end
 	for _, s in ipairs(STEPS) do if like(p) >= s[1] then return s[2] end end return "Stranger" end
 local function change(p, n)
+	if steady(p) then return end
 	local before = status(p)
 	if n > 0 then n = n * (1 + 0.25 * perk("charm")) end
 	set(p.at, math.max(0, math.min(100, whole(like(p) + n))))
-	if n < 0 and steady(p) and like(p) < 40 then
-		set(106, 0)
-		UI.toast(p[1] .. " broke up with you", "Make up for it", "bad")
-	elseif n > 0 and status(p) ~= before then UI.toast(p[1] .. ": " .. status(p), "You get on better and better", "gold") end
+	if n > 0 and status(p) ~= before then UI.toast(p[1] .. ": " .. status(p), "You get on better and better", "gold") end
 end
 local function did(p, what) -- today already?
 	if get(p.at + 1, 0) ~= get(101, 1) then return false end
@@ -329,7 +327,7 @@ local function bring(p) -- in a job: the person comes up to him
 	local x, y, z = place()
 	local t = {PedFindInAreaXYZ(x, y, z, 45)}
 	table.remove(t, 1)
-	for _, q in ipairs(t) do if q ~= BM.me and yes(PedIsValid, q) and not yes(PedIsDead, q) and yes(PedIsModel, q, p[2]) and not STREET.mine(q) then return q end end
+	for _, q in ipairs(t) do if q ~= BM.me and yes(PedIsValid, q) and not yes(PedIsDead, q) and yes(PedIsModel, q, p[2]) and (q == STREET.partner or not STREET.mine(q)) then return q end end
 	try(PedRequestModel, p[2])
 	local h = PedGetHeading(BM.me)
 	for i = 1, 30 do
@@ -367,33 +365,40 @@ local function endOuting(text, good)
 		try(PedMakeAmbient, o.ped)
 	end
 	if BM.goalName() == o.label then BM.goal() end
-	if not good then UI.toast(o.p[1], text, "bad") return end
+	if not good then UI.toast(o.p[1], text, o.mode and "phone" or "bad") return end
+	if o.mode == "race" then UI.toast(o.p[1], text, "gold") return end
 	local n = 12
 	if o.place[1] == o.p[4] then n = 17 end
 	change(o.p, n)
 	LIFE.count("outings")
-	LIFE.earn(100)
+	LIFE.earn(o.mode and 250 or 100)
 	PlayerSetHealth(maxHealth())
 	UI.toast("A good time with " .. o.p[1], text, "gold")
 	try(SoundPlayAmbientSpeechEvent, o.ped, "THANKS_JIMMY")
 end
-local function goOut(p, spot, invited)
+local function heading(o, l) -- the next place
+	if BM.goalName() == o.label then BM.goal() end
+	o.place, o.label, o.there, o.t = l, l[1] .. " with " .. o.p[1], nil, GetTimer()
+	BM.goal(o.label, l[2], l[3])
+end
+local function goOut(p, spot, invited, mode, more) -- mode: "stay", "day" with more places, "race" (together.lua)
 	if like(p) < 10 and not invited then UI.toast(p[1], "I hardly know you.", "phone") return end
 	if not canMeet() then return end
-	if did(p, "out") then notify("You already went out with " .. p[1] .. " today") return end
+	local once = mode or "out"
+	if mode ~= "stay" and did(p, once) then notify(mode and "Tomorrow again" or "You already went out with " .. p[1] .. " today") return end
 	UI.close()
 	BM.job(function()
 		STREET.dismiss(true)
 		local q = bring(p)
 		if not q then notify(p[1] .. " can't make it") return end
-		today(p, "out")
+		if mode ~= "stay" then today(p, once) end
 		try(PedSetPedToTypeAttitude, q, 13, 4)
 		try(PedRecruitAlly, BM.me, q)
-		local label = spot[1] .. " with " .. p[1]
-		O.out = {p = p, ped = q, place = spot, label = label, t = GetTimer()}
+		O.out = {p = p, ped = q, t = GetTimer(), mode = mode, more = more or {}}
 		STREET.guest(q)
-		BM.goal(label, spot[2], spot[3])
-		UI.toast(p[1], "Let's go to the " .. spot[1] .. "!", "phone")
+		if not spot then UI.toast(p[1], "I'm with you. Where are we going?", "phone") return end
+		heading(O.out, spot)
+		UI.toast(p[1], mode == "race" and "Race you to the " .. spot[1] .. "!" or "Let's go to the " .. spot[1] .. "!", "phone")
 	end)
 end
 local function follow(q, back, x, y, z)
@@ -406,17 +411,22 @@ local function runOuting(now)
 	if is(MissionActive) then endOuting("You're busy, I see. Another time!") return end
 	if not yes(PedIsValid, o.ped) then endOuting("I had to go. See you!") return end
 	if yes(PedIsDead, o.ped) then change(o.p, -10) endOuting("Ouch. That was NOT fun.") return end
-	if now - o.t > 900000 or now < o.t then endOuting("This is taking forever. I'm going home.") return end
+	if o.mode ~= "stay" and now - o.t > 900000 or now < o.t then endOuting("This is taking forever. I'm going home.") return end
 	if AreaGetVisible() ~= 0 then return end
+	if o.mode == "race" then TOGETHER.race(o, now) return end
 	local x, y, z = place()
-	local dx, dy = x - o.place[2], y - o.place[3]
+	local dx, dy = 1000, 0
+	if o.place then dx, dy = x - o.place[2], y - o.place[3] end
 	local px, py = PedGetPosXYZ(o.ped)
 	if not px then return end
 	local d, veh = (px - x) * (px - x) + (py - y) * (py - y), is(PlayerIsInAnyVehicle)
 	if dx * dx + dy * dy < 200 and not veh then
 		if d > 100 then follow(o.ped, 2, x, y, z) end
 		o.there = o.there or now
-		if now - o.there > 4000 then endOuting("You hung out at the " .. o.place[1] .. " and feel great", true) end
+		if now - o.there > 4000 and o.more[1] then
+			UI.toast(o.p[1], "That was fun. Now the " .. o.more[1][1] .. "!", "phone")
+			heading(o, table.remove(o.more, 1))
+		elseif now - o.there > 4000 then endOuting("You hung out at the " .. o.place[1] .. " and feel great", true) end
 		return
 	end
 	o.there = nil
@@ -490,7 +500,8 @@ local function quarrels(now) -- hitting a friend costs friendship
 			for i, p in ipairs(PEOPLE) do
 				if yes(PedIsModel, q, p[2]) and now > (O["hit" .. i] or 0) then
 					O["hit" .. i] = now + 60000
-					if like(p) > 5 then change(p, -12) UI.toast(p[1], "What was THAT for?!", "bad") end
+					if steady(p) then UI.toast(p[1], "Careful! It's me!", "phone")
+					elseif like(p) > 5 then change(p, -12) UI.toast(p[1], "What was THAT for?!", "bad") end
 				end
 			end
 		end
@@ -499,17 +510,23 @@ end
 local function askSteady(p)
 	if steady(p) then
 		set(106, 0)
-		change(p, -15)
+		set(p.at, 85)
 		notify("You and " .. p[1] .. " are just friends now")
 		return
 	end
 	if like(p) < 70 then UI.toast(p[1], "I like you, but let's get to know each other first.", "phone") return end
 	local old = PEOPLE[get(106, 0)]
-	if old then set(old.at, math.max(0, like(old) - 30)) end
+	if old then set(old.at, 50) end
 	set(106, p.n)
+	set(p.at, 100)
 	LIFE.earn(200)
-	UI.toast("You and " .. p[1] .. " are going steady", "10% more XP, and more messages", "gold")
+	UI.toast("You and " .. p[1] .. " are going steady", "From now on always on your side. More to do: Together, on the page", "gold")
 end
+SOCIAL.env = {apply = apply, partner = function() return PEOPLE[get(106, 0)] end, name = function(p) return p[1] end, is = function(q, p) return yes(PedIsModel, q, p[2]) end,
+	once = today, did = did, out = function() return O.out end, places = places, favourite = favourite, pay = pay, give = give, close = function() UI.close() end,
+	go = function(p, l, mode) local spot = l and table.remove(l, 1) goOut(p, spot, true, mode, l) end,
+	job = function(f) BM.job(function() f(BM.pause) end) end, finish = function(o, text, good) if O.out == o then endOuting(text, good) end end,
+	team = function(p) CLUB.team(p) end}
 UI.page("friend", "FRIEND", function()
 	local p = O.who or PEOPLE[1]
 	local items = {{"Write a message", function() SOCIAL.write(p) end, d = "Once a day. Keeps the friendship going. The answer comes a little later."},
@@ -529,15 +546,33 @@ UI.page("friend", "FRIEND", function()
 		end, function() return dollars(e[2]) end})
 	end
 	if p.may then
-		local e = {"Ask to go steady", function() askSteady(p) end, d = "Needs 70% friendship. 10% more XP and more invitations. One person at a time."}
-		if steady(p) then e[1], e.d = "Break up", "You stay friends, but it will hurt a bit." end
+		local e = {"Ask to go steady", function() askSteady(p) end, d = "Needs 70% friendship. Always on your side, more to do together, 10% more XP. " .. p[1] .. ": " .. TOGETHER.about(p)}
+		if steady(p) then
+			e[1], e.d = "Break up", "You stay friends, but it will hurt a bit."
+			table.insert(items, 1, UI.link("Together", "together", "Things for the two of you: stay together, a day out, a race, homework, the fight club as a team."))
+		end
 		table.insert(items, e)
 	end
 	return items
 end, function() local p = O.who or PEOPLE[1] return {{p[1], status(p), like(p)}, {"Favourite place", p[4]}, {"Likes", p[3]}} end)
+UI.page("together", "TOGETHER", function()
+	local p = SOCIAL.env.partner()
+	local items = {}
+	if not p then return {{"You aren't going steady with anybody", nil, nil}} end
+	if O.out then table.insert(items, {"Say goodbye to " .. O.out.p[1], SOCIAL.goodbye}) end
+	for _, t in ipairs(TOGETHER.items(p)) do table.insert(items, {t[1], t[2], t[3], d = t[4]}) end
+	return items
+end)
+function SOCIAL.goodbye()
+	local o = O.out
+	if not o then return end
+	if o.mode then endOuting("See you later, Jimmy!") return end
+	change(o.p, -3)
+	endOuting("Oh. Okay. Another time, then.")
+end
 UI.page("friends", "FRIENDS", function()
 	local items = {}
-	if O.out then table.insert(items, {"Say goodbye to " .. O.out.p[1], function() change(O.out.p, -3) endOuting("Oh. Okay. Another time, then.") end}) end
+	if O.out then table.insert(items, {"Say goodbye to " .. O.out.p[1], SOCIAL.goodbye}) end
 	if O.inv then
 		table.insert(items, {"Accept: " .. O.inv.p[1], SOCIAL.accept, d = "Wants to hang out at the " .. O.inv.place[1] .. "."})
 	end
@@ -654,11 +689,16 @@ local function opponents(foes)
 	end
 	return table.getn(C.foes) > 0
 end
-local function bout(title, foes) -- one fight; true when he wins, nil when nobody came
+local function bout(title, foes, mate) -- one fight; true when he wins, nil when nobody came. mate = who fights on his side
 	inRing()
 	local max = maxHealth()
 	PlayerSetHealth(max)
 	try(PedSetMinHealth, BM.me, 12)
+	if mate then
+		mate = pedAt(mate[2], RING.x - 0.5, RING.y + 1.8)
+		C.mate, STREET.partner = mate, mate
+		if mate then try(PedSetPedToTypeAttitude, mate, 13, 4) try(PedSetMinHealth, mate, 20) try(PedSetStationary, mate, true) end
+	end
 	if not opponents(foes) then shout("No opponent showed up", "", 2000) return nil end
 	C.hold = true
 	try(PlayerSetControl, 0)
@@ -668,6 +708,7 @@ local function bout(title, foes) -- one fight; true when he wins, nil when nobod
 	for n = 3, 1, -1 do shout(n, title, 800) end
 	C.hold = nil
 	try(PlayerSetControl, 1)
+	if mate then try(PedSetStationary, mate, false) end
 	for _, f in ipairs(C.foes) do try(PedSetStationary, f.ped, false) try(PedAttack, f.ped, BM.me, 3) end
 	local start, push, show, won = GetTimer(), 0, 0, nil
 	BM.pause(300000, function()
@@ -689,7 +730,12 @@ local function bout(title, foes) -- one fight; true when he wins, nil when nobod
 		if now > push then
 			push = now + 2500
 			if (num(PlayerGetPunishmentPoints) or 0) > 0 then PlayerSetPunishmentPoints(0) end
-			for _, f in ipairs(C.foes) do if f.hp > 0 and not yes(PedIsInCombat, f.ped) then try(PedAttack, f.ped, BM.me, 3) end end
+			for _, f in ipairs(C.foes) do
+				if f.hp > 0 then
+					if not yes(PedIsInCombat, f.ped) then try(PedAttack, f.ped, BM.me, 3) end
+					if mate and not yes(PedIsInCombat, mate) then try(PedAttack, mate, f.ped, 3) end
+				end
+			end
 		end
 	end)
 	C.time = math.floor((GetTimer() - start) / 1000)
@@ -718,6 +764,8 @@ local function run(f) -- the way in, what happens there, and the way out again
 		settle(function() return AreaGetVisible() == 54 end)
 		if AreaGetVisible() == 54 then f() else notify("The warehouse is closed") end
 		for _, e in ipairs(C.foes or {}) do remove(e.ped) end
+		remove(C.mate)
+		STREET.partner = nil
 		try(PedSetMinHealth, BM.me, 0)
 		local back = C.back
 		C = {}
@@ -761,6 +809,15 @@ local function ladder(i)
 		end
 	end)
 end
+function CLUB.team(p) -- together.lua: the two of them against three
+	run(function()
+		today(p, "team")
+		local foes, at = {}, math.random(table.getn(EXTRAS))
+		for i = 1, 3 do local e = EXTRAS[math.mod(at + i * 3, table.getn(EXTRAS)) + 1] table.insert(foes, {e[1], e[2], 1}) end
+		local won = bout("Jimmy and " .. p[1], foes, p)
+		if won ~= nil then result(won, 1500, 120) end
+	end)
+end
 local function survival()
 	run(function()
 		local wave, earned = 0, 0
@@ -800,7 +857,11 @@ function CLUB.next() -- who is next, and for how much; nothing when he is the ch
 end
 function CLUB.fight() ladder(math.min(get(103, 0) + 1, table.getn(LADDER))) end
 UI.page("club", "FIGHT CLUB", function()
-	if BM.busy then return {{"Leave", function() C.quit = true UI.close() end, d = "Out of the warehouse, back to where you came from."}} end
+	if BM.busy then
+		local t = {{"Leave", function() C.quit = true UI.close() end, d = "Out of the warehouse, back to where you came from."}}
+		if TRAIN.on() then table.insert(t, MOKUJIN.on() and {"Combo practice", function() TRAIN.start(0) end} or {"Mokujin practice", TRAIN.mokujin}) end
+		return t
+	end
 	local items = {{"Survival", survival, function() return "record " .. LIFE.stat("waves") end, d = "Wave after wave until you go down. The prize grows with every wave."},
 		{"Fight for money", bet, function() return dollars(STAKES[get(104, 2)] or 500) end, d = "One fight. Win and the stake doubles. Left and Right change it.",
 			adj = function(way) local n = table.getn(STAKES) set(104, math.mod(get(104, 2) - 1 + way + n, n) + 1) end}}
@@ -832,6 +893,8 @@ function TRAIN.count()
 end
 function TRAIN.on() return P.on end
 function TRAIN.partner() return P.on and P.ped or nil end
+local CAST = {99, 85, 146, 17} -- Mokujin: whose own moves foe.lua knows; the next one if it doesn't
+
 function TRAIN.free() return P.on and P.n == 0 end -- no combo chosen: the one-button combo may be used as well
 local function choose(n)
 	local l = TRAIN.list()
@@ -874,8 +937,8 @@ local function beside() -- both back to their places, face to face
 	try(PedFaceObjectNow, BM.me, P.ped, 2)
 	try(PedFaceObjectNow, P.ped, BM.me, 3)
 end
-local function partner()
-	P.ped = pedAt(99, RING.x + 1.3, RING.y)
+local function partner(m)
+	P.ped = pedAt(m or 99, RING.x + 1.3, RING.y)
 	if not P.ped then return false end
 	try(PedClearAllWeapons, P.ped)
 	try(PedSetMaxHealth, P.ped, 5000)
@@ -887,6 +950,13 @@ end
 local function drawPractice(now)
 	if UI.open or now < P.drawT and P.drawT - now < 1000 then return end
 	P.drawT = now + 180
+	if MOKUJIN.on() then
+		local won, lost, n = MOKUJIN.score()
+		send("IMOKUJIN: " .. MOKUJIN.who() .. "|Round " .. n .. "   You " .. won .. " : " .. lost .. "    D-pad left / right: another fighter    Hold D-pad Down: menu")
+		if BM.S.bars then send("F" .. math.max(0, math.floor(((PlayerGetHealth() or 0) - 12) * 100 / math.max(1, maxHealth() - 12))) .. "|" .. FIGHT.me() .. "|" .. MOKUJIN.health() .. "|MOKUJIN") end
+		if P.big and now < P.bigT then send("Y" .. P.big) end
+		return
+	end
 	if not P.trial then
 		send("IFREE PRACTICE|D-pad right: the first of " .. table.getn(TRAIN.list()) .. " combos    Hold D-pad Down: menu")
 		return
@@ -907,9 +977,14 @@ local function drawPractice(now)
 end
 local function look() -- a few times a second: is everything as it should be?
 	if not yes(PedIsValid, P.ped) or yes(PedIsDead, P.ped) then P.lost = true return false end
-	if COMBAT.combo() then return true end
-	try(PedSetHealth, P.ped, 5000)
-	PlayerSetHealth(maxHealth())
+	if MOKUJIN.on() then
+		if STREET.treeOf(P.ped, GetTimer()) then P.known = GetTimer()
+		elseif not P.known and GetTimer() - P.came > 6000 and CAST[P.cast + 1] then P.swap = true end
+	else
+		if COMBAT.combo() then return true end
+		try(PedSetHealth, P.ped, 5000)
+		PlayerSetHealth(maxHealth())
+	end
 	if (num(PlayerGetPunishmentPoints) or 0) > 0 then PlayerSetPunishmentPoints(0) end
 	local a, b = PedGetPosXYZ(P.ped)
 	local x, y = place()
@@ -923,6 +998,8 @@ local function practise() -- every frame; true = enough
 		P.slow = now + 400
 		if not look() then return true end
 	end
+	MOKUJIN.update(now)
+	if P.swap then return true end
 	if P.demo and now > P.demo and not UI.open then P.demo = nil COMBAT.play(P.steps) end
 	if P.ok and now - P.ok > 1700 then
 		if P.showing then P.showing = nil choose(P.n) else choose(P.n + 1) end
@@ -932,7 +1009,9 @@ local function practise() -- every frame; true = enough
 		if table.getn(TRAIN.list()) == 0 then return true end
 		if P.trial then choose(1) end
 	end
-	if not UI.open then
+	if not UI.open and MOKUJIN.on() then
+		if not COMBAT.aiming() and (BM.hit(0, now) or BM.hit(1, now)) then MOKUJIN.skip() end
+	elseif not UI.open then
 		local l, r, u = BM.hit(0, now), BM.hit(1, now), BM.hit(2, now)
 		if COMBAT.aiming() then l, r = nil, nil end -- there they change the targeting
 		if l then choose(P.n - 1) elseif r then choose(P.n + 1)
@@ -940,8 +1019,22 @@ local function practise() -- every frame; true = enough
 	end
 	drawPractice(now)
 end
-function TRAIN.start(n)
-	if P.on then choose(n or 0) UI.close() return end
+local function copycat() -- in the job: he comes in as Mokujin
+	P.came = GetTimer()
+	MOKUJIN.start({ped = function() return P.ped end, again = beside, shout = function(a, b, ms) P.big, P.bigT, P.drawT = a .. "|" .. b, GetTimer() + ms, 0 end})
+end
+function TRAIN.mokujin() TRAIN.start(0, true) end
+function TRAIN.start(n, moku)
+	if P.on then
+		if moku and not MOKUJIN.on() then P.cast = 1 copycat() elseif not moku and MOKUJIN.on() then
+			MOKUJIN.stop()
+			try(PedSetMinHealth, P.ped, 0) try(PedSetMaxHealth, P.ped, 5000) try(PedSetHealth, P.ped, 5000)
+			try(PedClearObjectives, P.ped) try(PedIgnoreStimuli, P.ped, true) try(PedSetStationary, P.ped, true)
+		end
+		choose(n or 0)
+		UI.close()
+		return
+	end
 	if table.getn(TRAIN.list()) == 0 then notify("Choose another fighting style first") return end
 	run(function()
 		inRing()
@@ -950,8 +1043,19 @@ function TRAIN.start(n)
 		choose(n or 0)
 		beside()
 		try(PedSetMinHealth, BM.me, 12)
-		BM.pause(7200000, practise)
+		P.cast = 1
+		if moku then copycat() end
+		repeat
+			P.swap = nil
+			BM.pause(7200000, practise)
+			if P.swap then -- nobody knows his moves: somebody else
+				remove(P.ped)
+				P.cast = P.cast + 1
+				if partner(CAST[P.cast]) then copycat() else P.swap = nil end
+			end
+		until not P.swap
 		if P.lost then notify("The practice is over") end
+		MOKUJIN.stop()
 		remove(P.ped)
 		COMBAT.stop()
 		P = {}

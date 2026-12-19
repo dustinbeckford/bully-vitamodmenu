@@ -102,11 +102,18 @@ local function draw(now)
 		send("C " .. c.n .. " " .. math.floor(c.dmg) .. " " .. left .. "|" .. word)
 	end
 	local m, hp, n, foe = LOCK.info()
-	if m then send("Z " .. m .. " " .. hp .. " " .. n) end
+	if not m and S.levels ~= "Off" and down(TARGET) then -- the game's own targeting shows it as well
+		local p = BM.num(PedGetTargetPed, BM.me)
+		if p and p >= 0 and p ~= BM.me and LEVELS.of(p) and not yes(PedIsDead, p) then
+			local d = FOE.distance(p)
+			if d < 100 then send("Z " .. math.floor(d + 0.5) .. " " .. math.max(0, math.min(100, math.floor((BM.num(PedGetHealth, p) or 0) * 100 / math.max(1, BM.num(PedGetMaxHealth, p) or 100)))) .. " 0|" .. LEVELS.name(p)) end
+		end
+	end
+	if m then send("Z " .. m .. " " .. hp .. " " .. n .. (LEVELS.of(foe) and "|" .. LEVELS.name(foe) or "")) end
 	local power = COMBAT.power()
 	if m and S.bars and m < 8 and COMBAT.aiming() and S.advanced and not CLUB.foes() then
 		local max = BM.num(PedGetMaxHealth, BM.me) or 100
-		send("F" .. math.max(0, math.min(100, math.floor((PlayerGetHealth() or 0) * 100 / math.max(1, max)))) .. "|" .. FIGHT.me() .. "|" .. hp .. "|" .. STREET.name(foe))
+		send("F" .. math.max(0, math.min(100, math.floor((PlayerGetHealth() or 0) * 100 / math.max(1, max)))) .. "|" .. FIGHT.me() .. "|" .. hp .. "|" .. LEVELS.name(foe))
 	end
 	local kept = LOCK.kept()
 	if kept and not F.kept then F.keptT = now end
@@ -327,6 +334,7 @@ UI.page("controls", "FIGHTER CONTROLS", {
 	row("Breaker", "R + X", "One bar, while somebody is hitting you: throws him off."),
 	row("Substitution", "R just too late", "Right after a blow lands Jimmy changes places with them and stands behind them, unhurt. Four times; one comes back every seven seconds. Not in missions."),
 	row("Charge power", "R + D-pad Up", "Hold both: the meter fills, but there is no guard."),
+	row("Team-up", "R + D-pad Down", "With whoever you go steady with next to you: both of you at once. Every 25 seconds."),
 	row("Three ways to end", "Stick + third Square", "Forward sends them flying, back launches them, sideways stuns them."),
 	row("Dash in", "Forward twice", "Runs up to them, also from farther away."),
 	row("Dodge back", "Back twice", "Nothing hits Jimmy at the start of it."),
@@ -352,8 +360,9 @@ function FIGHT.pages()
 		{"Which combo", function() pickCombo(1) end, function() return S.combo end, adj = pickCombo},
 		UI.link("Combo list", "guide"),
 		{"Combo practice", function() TRAIN.start(0) end, to = true},
+		{"Mokujin practice", TRAIN.mokujin, to = true, d = "An opponent who fights back, with the moves of another fighter every round."},
 		UI.link("Make your own style", "maker"), UI.link("Make your own combo", "mycombo"),
-		UI.toggle("Fighter controls", "advanced"), UI.link("Fighter controls: the list", "controls"), UI.pick("Fight camera", "camera", FIGHT.CAMERAS), UI.toggle("Health and power bars", "bars"), UI.pick("Smarter enemies", "foes", {"Off", "Normal", "Hard"}), UI.toggle("Knockback", "knock"), UI.toggle("Stuns", "stun"),
+		UI.toggle("Fighter controls", "advanced"), UI.link("Fighter controls: the list", "controls"), UI.pick("Fight camera", "camera", FIGHT.CAMERAS), UI.toggle("Health and power bars", "bars"), UI.pick("Smarter enemies", "foes", {"Off", "Normal", "Hard"}), UI.pick("Enemy levels", "levels", {"Off", "Normal", "Hard"}), UI.toggle("Knockback", "knock"), UI.toggle("Stuns", "stun"),
 		UI.toggle("Lock-on", "lk_on"), UI.pick("Lock-on button", "lk_mode", LOCK.MODES), UI.pick("Lock on by itself", "lk_auto", LOCK.AUTO), UI.toggle("Dash attacks", "lk_dash"), UI.toggle("Combo system", "flow"),
 		UI.toggle("Reverse grabs of adults", "st_reverse"), UI.toggle("X to dodge", "st_dodge"), UI.pick("Auto defence", "st_guard", STREET.GUARDS),
 		UI.toggle("Styles in missions too", "fightM"), UI.toggle("Hit counter", "hits"), UI.toggle("Always show the buttons", "hints"),

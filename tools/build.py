@@ -73,9 +73,9 @@ def main():
     write('BModStr.lua', part('data.lua') + 'BMDATA = {LANDMARKS, CLOTHES}\n' + part('street.lua') + scope('race.lua') + scope('ninja.lua'))
     write('BModFgt.lua', part('combat.lua'))
     write('BModUi.lua', part('ui.lua') + scope('text.lua') + scope('lock.lua') + scope('fight.lua') + scope('maker.lua'))
-    write('BModMor.lua', part('more.lua') + scope('fpv.lua'))
+    write('BModMor.lua', part('more.lua'))
     write('BModCar.lua', part('garage.lua') + scope('extra.lua') + scope('tekken.lua') + scope('hud.lua') + scope('wheel.lua'))
-    write('BModPho.lua', part('phone.lua'))
+    write('BModPho.lua', scope('fpv.lua') + part('phone.lua') + scope('level.lua') + scope('together.lua'))
 
     def comp(p):
         o = os.path.join(tmp, os.path.basename(p) + 'c')

@@ -6,6 +6,7 @@ add({
 	["One-button combo"] = "One press: a single press of Square does the whole combo. Tap: every press is the best next hit. Off: you do it all yourself.",
 	["Which combo"] = "The combo a single press does. Best picks the one that suits the moment.",
 	["Combo list"] = "Every combo of this style: the buttons, what it does, and Jimmy can show it to you.",
+	["Enemy levels"] = "Everybody has a level: yours, and more or less by the group. Nerds are weaker, bullies a bit stronger, greasers stronger. Not in missions. You see it while you aim at them.",
 	["Combo practice"] = "An empty warehouse, somebody who can take anything, and the combos one after the other.",
 	["Lock-on button"] = "Tap or hold: tap L to stay locked on and tap again to let go, or hold it for as long as you want. Hold: only while you hold it. Press: every press switches it.",
 	["Dash attacks"] = "Locked on, an attack from up to 7 metres away makes Jimmy rush at that opponent first.",

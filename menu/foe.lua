@@ -11,6 +11,7 @@ local JAB, STRAIGHT, HOOK, CROSS, UPPER = m("left"), m("right"), m("hook"), m("c
 local KICK, KNEE, LOW, THRUST, BIG = m("kick"), m("knee"), m("low"), m("thrust"), m("straight")
 local CLIQUE = {Nerd = {{LOW}, {JAB, LOW}}, Jock = {{THRUST}, {STRAIGHT, BIG}, {HOOK}}, Greaser = {{KNEE}, {STRAIGHT, KICK}, {JAB, THRUST}}, Preppy = {{JAB, STRAIGHT, CROSS}, {JAB, HOOK}, {STRAIGHT, UPPER}},
 	Bully = {{HOOK}, {STRAIGHT, THRUST}}, Dropout = {{LOW, CROSS}, {KNEE}}, Prefect = {{STRAIGHT, CROSS}, {UPPER}, {JAB, THRUST}}, Police = {{CROSS}, {STRAIGHT, HOOK}}}
+local COPY = {base = 10, more = 18, most = 50, from = 500, to = 1500, row = 10} -- Mokujin in the practice (level.lua)
 local ANY = {{STRAIGHT}, {JAB, CROSS}, {THRUST}}
 
 local W = {seen = {}, nextT = 0} -- act = somebody who does something now; back = who has to be put back into his own moves
@@ -33,6 +34,7 @@ function FOE.near(r) -- who is after Jimmy, on his feet, and that close
 	return out
 end
 local function level()
+	if MOKUJIN.on() then return MOKUJIN.fighting() and COPY or nil end
 	if not COMBAT.advanced() or TRAIN.on() or is(MissionActive) then return nil end
 	return LEVEL[BM.S.foes]
 end
@@ -51,7 +53,7 @@ end
 local function begin(p, now, wait)
 	local tree = STREET.treeOf(p, now)
 	if not tree then return end
-	local rows = CLIQUE[STREET.name(p)] or ANY
+	local rows = MOKUJIN.rows() or CLIQUE[STREET.name(p)] or ANY
 	W.act = {p = p, tree = tree, row = rows[math.random(table.getn(rows))], k = 1, t = now + (wait or 0)}
 	return true
 end
@@ -66,7 +68,7 @@ function COMBAT.dodge(now, p, mv, id)
 	table.insert(W.seen, key)
 	if table.getn(W.seen) > 4 then table.remove(W.seen, 1) end
 	if mv.spark or mv.through or mv.shot or now < (W.calm or 0) or plays(p, HIT) or BM.onGround(p) or COMBAT.jumping() then return false end
-	if math.random(100) > math.min(l.most, l.base + same * l.more) then return false end
+	if math.random(100) > math.min(l.most, l.base + same * l.more + LEVELS.edge(p)) then return false end
 	local tree = STREET.treeOf(p, now)
 	if not tree then return false end
 	W.calm = now + 1600
@@ -104,12 +106,16 @@ function FOE.update(now)
 		end
 		try(PedFaceObjectNow, a.p, BM.me, 2)
 		act(a.p, mv)
-		a.last, a.k, a.hitT, a.t = mv[1], a.k + 1, now + mv[5], now + math.min(mv[3], mv[5] + 330)
+		local at = mv[5] or math.floor(mv[3] * 0.45) -- when it lands; the moves of Bully's own fighters don't say
+		a.last, a.k, a.hitT, a.t = mv[1], a.k + 1, now + at, now + math.min(mv[3], at + 330)
 		return
+	end
+	if l == COPY and W.nextT > now + 120 then -- his own punches are not what he is here for
+		for _, p in ipairs(FOE.near(2.4)) do local t = STREET.treeOf(p, now) if t and plays(p, "/Global/" .. t .. "/Offense") then W.nextT = now end end
 	end
 	if not l or now < W.nextT then return end
 	W.nextT = now + 250
-	if STREET.threat(now) or plays(BM.me, HIT) or plays(BM.me, "/Global/Actions/Grapples") then return end
+	if STREET.threat(now) and l ~= COPY or plays(BM.me, HIT) or plays(BM.me, "/Global/Actions/Grapples") then return end
 	local list = FOE.near(2.1)
 	if not list[1] then return end
 	local p = list[math.random(table.getn(list))]
