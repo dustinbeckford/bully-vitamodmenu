@@ -13,22 +13,28 @@ local H = {}
 -- HUD part test (Settings): hides one more part of the game's HUD, by its number, to find which one a piece on the screen is
 HUD.TEST = {"Off"}
 for i = 0, 47 do table.insert(HUD.TEST, "" .. i) end
-local function unlock(id) -- a part the game has locked keeps what it shows
+-- The two clocks (6 and 15) only listen to what a script shows or hides while they are locked; otherwise the game shows them whenever it
+-- likes. All other parts are unlocked. H.locked = how it was before, where that had to change
+local CLOCK = {[6] = true, [15] = true}
+local function prepare(id)
 	local ok, v = pcall(HUDComponentGetLocked, id)
-	if ok and v then BM.try(ToggleHUDComponentLocked, id, false) H.locked[id] = true end
+	v = ok and v and v ~= 0 or false
+	local want = CLOCK[id] or false
+	if v ~= want then BM.try(ToggleHUDComponentLocked, id, want) H.locked[id] = v end
 end
+local function asBefore(id) if H.locked[id] ~= nil then BM.try(ToggleHUDComponentLocked, id, H.locked[id]) H.locked[id] = nil end end
 local function test(hide)
 	local id = hide and tonumber(BM.S.hudtest or "") or nil
 	if H.test and H.test ~= id then -- the one tried before comes back, if it was there: some parts are only shown at times (a newspaper, the fade to black)
 		if H.testWas then BM.try(ToggleHUDComponentVisibility, H.test, true) end
-		if H.locked[H.test] then BM.try(ToggleHUDComponentLocked, H.test, true) H.locked[H.test] = nil end
+		if not (H.was and H.was[H.test] ~= nil) then asBefore(H.test) end
 		H.test = nil
 	end
 	if id then
 		if H.test ~= id then
 			local ok, v = pcall(HUDComponentGetVisibility, id)
 			H.test, H.testWas = id, ok and v and v ~= 0
-			unlock(id)
+			prepare(id)
 		end
 		BM.try(ToggleHUDComponentVisibility, id, false)
 	end
@@ -45,13 +51,13 @@ local function meters(now, hide)
 	test(hide)
 	if not hide then
 		if H.was then for id, v in pairs(H.was) do if v then BM.try(ToggleHUDComponentVisibility, id, true) end end H.was = nil end
-		for id in pairs(H.locked) do BM.try(ToggleHUDComponentLocked, id, true) end
+		for id, v in pairs(H.locked) do BM.try(ToggleHUDComponentLocked, id, v) end
 		H.locked = {}
 		return
 	end
 	if not H.was then -- what the game showed, to give it back as it was
 		H.was = {}
-		for _, id in ipairs(GAME) do local ok, v = pcall(HUDComponentGetVisibility, id) H.was[id] = not ok or v ~= false unlock(id) end
+		for _, id in ipairs(GAME) do local ok, v = pcall(HUDComponentGetVisibility, id) H.was[id] = not ok or v ~= false prepare(id) end
 	end
 	for _, id in ipairs(GAME) do BM.try(ToggleHUDComponentVisibility, id, false) end -- every frame: the game shows them again now and then
 end

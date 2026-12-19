@@ -154,6 +154,7 @@ down, it moves on by itself.
 | Forward twice, Square | Wind God Fist, Deathfist or Giant Swing |
 | Forward twice, Circle | Spinning Demon, Falling Leaf and so on |
 | Flick forward and Circle at once (Kazuya, Jin, Heihachi) | Electric |
+| Stick forward or sideways + Square or Triangle | Starts one of his own strings from Tekken 6; the combo list shows how each goes on |
 
 Every one of them has the 10-hit combo and the moves of his own game. **Only Kazuya** has these:
 

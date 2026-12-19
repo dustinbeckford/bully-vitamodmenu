@@ -1,7 +1,7 @@
 -- BULLY MODERN for PS Vita - Jimmy's progress, friends, jobs, fight club and combo practice.
 -- The same things as on the PC, made smaller. Everything is kept as whole numbers by the plugin (UI.put), by place:
 -- 100 points, 101 day, 102 all of today done, 103 rank, 104 stake, 105 parking spaces, 106 whom he goes steady with (number in PEOPLE, 0 = nobody), 110-119 perks, 120-149 statistics,
--- 160-168 challenges, 200-263 friends, 300-395 vehicles (garage.lua), 400-499 combos learned (one per style, as bits), 500-619 see extra.lua
+-- 160-168 challenges, 200-263 friends, 300-395 vehicles (garage.lua), 400-499 combos learned (one per style, as bits; from 440 on the same for the combos after the 22nd), 500-619 see extra.lua
 LIFE, SOCIAL, CLUB, TRAIN, JOBS = {}, {}, {}, {}, {}
 local try, yes, num, is, whole, notify, send = BM.try, BM.yes, BM.num, BM.is, BM.whole, BM.notify, BM.send
 local V, OUT, gone = {}, {}, 0
@@ -820,7 +820,11 @@ local BITS = {}
 do local b = 1 for i = 1, 22 do BITS[i] = b b = b * 2 end end
 local function styleAt() for i, n in ipairs(FIGHT.names()) do if n == FIGHT.style().name then return 399 + i end end return 400 end
 function TRAIN.list() return COMBAT.list(FIGHT.style()) end
-function TRAIN.done(i) return BITS[i] and math.mod(math.floor(get(styleAt(), 0) / BITS[i]), 2) == 1 end
+local function bit(i) if i > 22 then return styleAt() + 40, BITS[i - 22] end return styleAt(), BITS[i] end -- 22 in a number, two numbers for a style
+function TRAIN.done(i)
+	local at, b = bit(i)
+	return b and math.mod(math.floor(get(at, 0) / b), 2) == 1
+end
 function TRAIN.count()
 	local n, all = 0, table.getn(TRAIN.list())
 	for i = 1, all do if TRAIN.done(i) then n = n + 1 end end
@@ -851,8 +855,9 @@ function TRAIN.landed(id)
 	P.ok = GetTimer()
 	if P.showing then return end
 	try(SoundPlay2D, "RightAnswer")
-	if BITS[P.n] and not TRAIN.done(P.n) then
-		set(styleAt(), get(styleAt(), 0) + BITS[P.n])
+	local at, b = bit(P.n)
+	if b and not TRAIN.done(P.n) then
+		set(at, get(at, 0) + b)
 		LIFE.earn(15)
 		local n, all = TRAIN.count()
 		if n == all then UI.toast("All combos learned", FIGHT.style().name, "gold") LIFE.earn(150) end

@@ -50,7 +50,8 @@ COMBAT.STYLES = {
 }
 
 -- Fighters from other games. The inputs (see special), strength and order of their moves follow their own games: Kazuya, Ryu,
--- Captain Falcon and Mario as in Smash Bros. Ultimate (ultimateframedata.com), Jin and Heihachi as in Tekken 8 (wavu.wiki). Their movements
+-- Captain Falcon and Mario as in Smash Bros. Ultimate (ultimateframedata.com), Jin and Heihachi as in Tekken 8 (wavu.wiki). How hard the
+-- moves of the Tekken fighters hit that Tekken 6 has too: its damage x 0.55. Their movements
 -- are the closest ones Bully's own fighters have. m(animation, act, hurt, name, more): act = what it does to the opponent.
 -- wind = flick the stick, then tap; electric = flick and tap in the same instant; demon = flick, then hold;
 -- sweep / tomb = stick back and tap / hold; splits / tornado = stick up / sideways and hold; air = three blows in the air.
@@ -83,16 +84,16 @@ local function guest(name, third, heavy, ground, special)
 		light = {m("left"), m("right"), third}, heavy = heavy, ground = m(ground), special = special})
 end
 guest("Mishima (Kazuya)", m("cross"), m("straight", "crumple", 8, "Demon God Fist", {stun = 2000}), "punch", {
-	wind = m("upper", "launch", 9, "Wind God Fist"), electric = m("upper", "launch", 13, "Electric Wind God Fist", {spark = true, fx = SPARK}),
-	demon = m("low", "trip", 5, "Spinning Demon", {follow = "hook"}), hook = m("cross", "fall", 10, "Left hook"), sweep = m("low", "trip", 6, "Sweep"),
-	tomb = m("upper", "launch", 11, "Tombstone Crusher"), splits = m("thrust", "fall", 11, "Splits kick"), tornado = m("kick", "fall", 9, "Flash Tornado")})
+	wind = m("upper", "launch", 13, "Wind God Fist"), electric = m("upper", "launch", 13, "Electric Wind God Fist", {spark = true, fx = SPARK}),
+	demon = m("low", "trip", 8, "Spinning Demon", {follow = "hook"}), hook = m("cross", "fall", 8, "Left hook"), sweep = m("low", "trip", 9, "Sweep"),
+	tomb = m("upper", "launch", 14, "Tombstone Crusher"), splits = m("thrust", "fall", 14, "Splits kick"), tornado = m("kick", "fall", 12, "Flash Tornado")})
 guest("Jin Kazama", m("thrust"), m("straight", "crumple", 10, "Suigetsu Strike", {stun = 1800}), "punch", {
-	wind = m("upper", "launch", 10, "Wind Hook Fist"), electric = m("upper", "launch", 13, "Electric Wind Hook Fist", {spark = true, fx = SPARK}),
-	demon = m("upper", "launch", 11, "Thrusting Uppercut"), sweep = m("low", "trip", 6, "Right Sweep"), tomb = m("upper", "launch", 7, "Crouching Uppercut"),
-	splits = m("thrust", "fall", 10, "Left Axe Kick"), tornado = m("kick", "fall", 11, "Spinning Sidekick")})
+	wind = m("upper", "launch", 11, "Wind Hook Fist"), electric = m("upper", "launch", 14, "Electric Wind Hook Fist", {spark = true, fx = SPARK}),
+	demon = m("upper", "launch", 12, "Thrusting Uppercut"), sweep = m("low", "trip", 8, "Right Sweep"), tomb = m("upper", "launch", 7, "Crouching Uppercut"),
+	splits = m("thrust", "fall", 12, "Left Axe Kick"), tornado = m("kick", "fall", 11, "Spinning Sidekick")})
 guest("Heihachi Mishima", m("cross"), m("straight", "fall", 13, "Demon Breath"), "stomp", {
-	wind = m("upper", "launch", 10, "Wind God Fist"), electric = m("upper", "launch", 13, "Electric Wind God Fist", {spark = true, fx = SPARK}),
-	demon = m("straight", "fall", 15, "Thunder God Fist", {fx = SPARK}), sweep = m("low", "trip", 10, "Eishomon"), tomb = m("upper", "launch", 9, "Ascension Upper"),
+	wind = m("upper", "launch", 13, "Wind God Fist"), electric = m("upper", "launch", 13, "Electric Wind God Fist", {spark = true, fx = SPARK}),
+	demon = m("straight", "fall", 17, "Thunder God Fist", {fx = SPARK}), sweep = m("low", "trip", 10, "Eishomon"), tomb = m("upper", "launch", 9, "Ascension Upper"),
 	splits = m("thrust", "launch", 11, "Left Splits Kick"), tornado = m("kick", "fall", 11, "Otoko Geri")})
 guest("Ryu", m("cross"), m("straight", "crumple", 9, "Focus Attack", {stun = 2200}), "punch", {
 	wind = m("straight", "fall", 7, "Hadouken", {shot = SPARK, fx = BLAST}), electric = m("straight", "fall", 10, "Shakunetsu Hadouken", {shot = FIRE, fx = BLAST}),
@@ -328,6 +329,7 @@ local function flowOf(st)
 		fl = {LH = UPPER, LLH = like(st.heavy, "fall", 6, "Finisher"), LLLH = like(st.heavy, "crumple", 6, "Stunner", 1500), H = st.heavy,
 			L = st.light[1], LL = st.light[2], LLL = st.light[3], counter = like(st.heavy, "crumple", 9, "Counter")}
 		st.flow = fl
+		for k, mv in pairs(st.strings or {}) do fl[k] = mv end -- a fighter's own strings, by what was pressed: tekken.lua
 		local air = st.special and st.special.air
 		if not air then
 			air = {like(st.light[1], "launch", 1), like(st.light[2], "launch", 1), like(st.heavy, "fall", 5, "Air finisher")}
@@ -348,8 +350,8 @@ local function route(st, now, heavy)
 	if now > F.last + 1300 or not F.keys then F.keys = "" end
 	if not fl[F.keys .. key] then F.keys = "" end
 	F.keys = F.keys .. key
-	local mv, id = fl[F.keys], ID[F.keys]
-	if heavy then F.keys = "" end
+	local mv, id = fl[F.keys], ID[F.keys] or F.keys
+	if not fl[F.keys .. "L"] and not fl[F.keys .. "H"] then F.keys = "" end -- nothing follows
 	return mv, id
 end
 local function choose(st, p, now, heavy, press)
@@ -428,8 +430,8 @@ function scripted(st, p, now)
 		return choose(st, p, now, false, {script = true, x = 0, y = 0, t = now, id = not AIR[id] and specials(st) and specials(st)[id] and id or nil})
 	end
 	F.keys = ""
-	if KEYS[id] then
-		F.keys = KEYS[id]
+	if KEYS[id] or st.strings and st.strings[id] then
+		F.keys = KEYS[id] or id
 		local mv = flowOf(st)[F.keys]
 		if id ~= "L1" and id ~= "L2" and id ~= "L3" then F.keys = "" end
 		return mv, nil, id
@@ -898,7 +900,7 @@ end
 local function pressed(now, b, q)
 	local r = COMBAT.input and COMBAT.input(now, b, {x = F.sx, y = F.sy, style = F.style, p = opponent(7), last = F.last, dash = A.dashT and now - A.dashT,
 		chain = F.keys and F.keys ~= "" and now - F.last < 1300, keys = F.keys, more = F.queued ~= nil, full = F.queued2 ~= nil, busy = F.queued ~= nil or F.start ~= nil,
-		up = F.air ~= nil or F.jump ~= nil, hurt = plays(E.me(), HIT), jump = F.jump ~= nil})
+		up = F.air ~= nil or F.jump ~= nil, hurt = plays(E.me(), HIT), jump = F.jump ~= nil, counter = F.counter and now < F.counter})
 	if r == false then return end
 	if r then A.dashT = nil end
 	push(now, r or q)
@@ -1056,8 +1058,10 @@ local function named(st, id) -- with advanced targeting
 end
 COMBAT.HOW, COMBAT.BUTTONS = HOW, ADVANCED
 function COMBAT.how(st, id) -- what to press, what it is called
-	local h = HOW[id]
 	local adv = E.named and E.named()
+	local s = st and st.strings and st.strings[id]
+	if s then return adv and s.how or s.tap, s.name or "Next hit" end
+	local h = HOW[id]
 	if adv then h = {named(st, id), h[2]} end
 	local sp = st and specials(st)
 	local name = h[2]
@@ -1087,7 +1091,10 @@ end
 local function combos(st)
 	local out = {}
 	if not st or not st.light then return out end
-	for _, t in ipairs(BASIC) do table.insert(out, t) end
+	for _, t in ipairs(BASIC) do
+		if t[1] == "Finisher" and st.strings and st.strings.LLHH then t = {"Finisher", "L1", "L2", "finisher", "LLHH"} end
+		table.insert(out, t)
+	end
 	local sp = specials(st)
 	if E.named and E.named() then table.insert(out, {"Jump-in combo", "jumpin", "L1", "launcher", "air1", "air2", "air3"}) table.insert(out, {"Jump kick", "jumpkick"}) end
 	if not sp then return out end

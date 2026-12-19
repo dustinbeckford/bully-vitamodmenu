@@ -1,6 +1,6 @@
 -- BULLY MODERN for PS Vita - what the fighting games add to the fighter controls: attacks that change with the stick, attacks out of a dash,
 -- 10-hit combos, unblockable moves, and two more fighters. combat.lua asks COMBAT.input what a button does and plays it.
--- The order of the limbs in the 10-hit combos is the one of the games (1 left punch, 2 right punch, 3 left kick, 4 right kick).
+-- The order of the limbs in the 10-hit combos and the strings is the one of the games (1 left punch, 2 right punch, 3 left kick, 4 right kick).
 local m, SPARK, FIRE, BLAST = COMBAT.m, COMBAT.SPARK, COMBAT.FIRE, COMBAT.BLAST
 local LIGHT, CIRCLE, TRIANGLE = 6, 8, 9
 
@@ -12,17 +12,23 @@ local function fighter(name, third, heavy, ground, special)
 end
 fighter("Paul Phoenix", m("low"), m("straight", "fall", 18, "Phoenix Smasher", {fx = BLAST}), "punch", {
 	wind = m("straight", "fall", 16, "Deathfist", {fx = BLAST}), demon = m("low", "trip", 7, "Falling Leaf", {follow = "hook"}), hook = m("cross", "fall", 9, "Leaf finisher"),
-	sweep = m("low", "trip", 6, "Low kick"), tomb = m("upper", "launch", 10, "Uppercut"), splits = m("thrust", "fall", 11, "Shredder"), tornado = m("knee", "crumple", 9, "Demolition Man")})
+	sweep = m("low", "trip", 6, "Low kick"), tomb = m("upper", "launch", 7, "Uppercut"), splits = m("thrust", "fall", 11, "Shredder"), tornado = m("knee", "crumple", 9, "Demolition Man")})
 fighter("King", m("knee"), m("thrust", "fall", 14, "Konvict Kick"), "stomp", {
 	wind = m("hook", "fall", 13, "Giant Swing", {through = true}), demon = m("knee", "fall", 15, "Shining Wizard", {through = true}), sweep = m("low", "trip", 6, "Low kick"),
-	tomb = m("upper", "launch", 10, "Snap Uppercut"), splits = m("thrust", "fall", 12, "Drop kick"), tornado = m("cross", "fall", 11, "Jaguar Lariat")})
+	tomb = m("upper", "launch", 7, "Snap Uppercut"), splits = m("thrust", "fall", 12, "Drop kick"), tornado = m("cross", "fall", 11, "Jaguar Lariat")})
 
 -- ============================================================ 10-hit combos: every blow staggers them, the last one ends it
-local LIMB = {m("left"), m("right"), m("low"), m("kick")}
+-- Order, strength and low kicks as in Tekken 6. A kick that is low there is the low one here, the others are high.
+local LIMB = {m("left"), m("right"), m("kick"), m("kick")}
+local LOW = m("low")
 local LAST = {"hook", "straight", "thrust", "kick"}
 local TENS = {
 	["Mishima (Kazuya)"] = {2, 1, 2, 2, 3, 4, 4, 3, 2, 1}, ["Heihachi Mishima"] = {2, 1, 2, 2, 3, 4, 4, 1, 2, 1}, ["Jin Kazama"] = {2, 3, 3, 3, 2, 1, 2, 3, 4, 2},
 	["Paul Phoenix"] = {1, 2, 3, 2, 1, 2, 1, 4, 2, 1}, ["King"] = {1, 2, 1, 1, 2, 4, 4, 4, 1, 3},
+}
+local PAIN = { -- the damage of each blow there, below 0 = low
+	["Mishima (Kazuya)"] = {10, 8, 6, 7, 6, 11, -5, -5, 25, 30}, ["Heihachi Mishima"] = {7, 8, 6, 7, 6, 11, -5, 5, 8, 30}, ["Jin Kazama"] = {12, -7, 7, 10, 8, 8, 8, 10, -18, 25},
+	["Paul Phoenix"] = {7, 12, 7, 5, 7, 4, 5, -7, 8, 30}, ["King"] = {7, 15, 10, 6, 6, -5, -5, -5, 7, 30},
 }
 -- dir: the stick with Square (L) or Triangle (T): f forward, s sideways, b back. run: the same buttons out of a dash
 local DIR = {Lf = m("cross", "crumple", 5, "Lunge punch"), Ls = m("hook", "crumple", 5, "Side hook"), Tf = m("thrust", "fall", 8, "Front kick"), Ts = m("kick", "fall", 8, "Side kick"),
@@ -32,10 +38,11 @@ local OTHER = m("hook", "fall", 7, "Side strike") -- somebody else who comes too
 for name, limbs in pairs(TENS) do
 	local st = COMBAT.find(name)
 	for i, l in ipairs(limbs) do
-		local a = LIMB[l]
-		st.special["ten" .. i] = {a[1], a[2], a[3], a[4], a[5], act = "crumple", hurt = 1.5, name = "Hit " .. i}
+		local n = PAIN[name][i]
+		local a = n < 0 and LOW or LIMB[l]
+		st.special["ten" .. i] = {a[1], a[2], a[3], a[4], a[5], act = "crumple", hurt = math.abs(n) * 0.22, name = "Hit " .. i}
 	end
-	st.special.ten10 = m(LAST[limbs[10]], "fall", 14, "10 hits!", {fx = SPARK})
+	st.special.ten10 = m(LAST[limbs[10]], "fall", PAIN[name][10] * 0.47, "10 hits!", {fx = SPARK, through = name == "Mishima (Kazuya)" or nil}) -- his last one is unblockable
 	st.rows = {{"10-hit combo", "ten1", "ten2", "ten3", "ten4", "ten5", "ten6", "ten7", "ten8", "ten9", "ten10", adv = true,
 		does = "Keep the rhythm: one press for every blow. The last one sends them flying."}}
 end
@@ -47,10 +54,60 @@ local again = {}
 for k, v in pairs(KAZUYA.special.electric) do again[k] = v end
 again.hurt = 5
 KAZUYA.air = function(press, heavy, n) if press.id == "electric" and n < 3 then return again, "electric" end end
-KAZUYA.dir = {Lf = m("cross", "crumple", 6, "Devil Fist"), Ls = DIR.Ls, Tf = m("thrust", "fall", 11, "Left Splits Kick"), Ts = m("kick", "fall", 10, "Roundhouse"),
-	Tb = m("straight", "fall", 24, "Unblockable", {through = true, delay = 750, glow = SPARK, fx = SPARK})}
-COMBAT.find("Paul Phoenix").dir = {Lf = m("cross", "crumple", 6, "Jab step"), Ls = DIR.Ls, Tf = m("thrust", "fall", 11, "Side kick"), Ts = DIR.Ts, Tb = DIR.Tb}
-COMBAT.find("King").dir = {Lf = m("cross", "crumple", 6, "Elbow"), Ls = DIR.Ls, Tf = m("thrust", "fall", 11, "Big boot"), Ts = DIR.Ts, Tb = DIR.Tb}
+KAZUYA.dir = {Tb = m("straight", "fall", 24, "Unblockable", {through = true, delay = 750, glow = SPARK, fx = SPARK})}
+
+-- ============================================================ their strings: the order of the blows, the strength of each one and which
+-- are low, as in Tekken 6 (1 left punch, 2 right punch, 3 left kick, 4 right kick). A row is {name, {keys, animation, damage there}, ...}:
+-- keys = what was pressed: s f = Square with the stick sideways / forward, S F = the same with Triangle, then L = Square, H = Triangle.
+-- Steps that another row has already are only named. The last one knocks them down, all others stagger. up = the launcher after one light.
+local STRINGS = {
+	["Mishima (Kazuya)"] = {up = 20, {false, {"L", "left", 7}, {"LL", "right", 8}, {"LLL", "cross", 12}},
+		{"1,2,4,3", "L", "LL", {"LLH", "low", 10}, {"LLHH", "thrust", 25}, hidden = true}, -- that is his Finisher in the list
+		{"df+1,f+2", {"f", "left", 11}, {"fL", "straight", 22}}, {"df+1,4", "f", {"fH", "kick", 15}},
+		{"b+2,4,1", {"s", "hook", 12}, {"sH", "kick", 12}, {"sHL", "straight", 22}},
+		{"df+3,2,1", {"F", "knee", 13}, {"FL", "right", 15}, {"FLL", "straight", 21}}, {"4,3", {"S", "kick", 21}, {"SH", "thrust", 18}}},
+	["Jin Kazama"] = {up = 15, {false, {"L", "left", 7}, {"LL", "right", 12}, {"LLL", "thrust", 20}}, {"1,2,4", "L", "LL", {"LLH", "kick", 25}, hidden = true},
+		{"df+1,4", {"f", "left", 12}, {"fH", "thrust", 18}}, {"2,1,4", {"s", "right", 9}, {"sL", "left", 9}, {"sLH", "kick", 18}}, {"2,4", "s", {"sH", "kick", 16}},
+		{"f+3,3,df+3", {"F", "thrust", 16}, {"FH", "kick", 20}, {"FHH", "knee", 13}}, {"3,1,4", {"S", "kick", 19}, {"SL", "left", 7}, {"SLH", "low", 18}}},
+	["Heihachi Mishima"] = {up = 14, {false, {"L", "left", 7}, {"LL", "right", 8}, {"LLL", "cross", 12}}, {"1,2,2,1", "L", "LL", "LLL", {"LLLL", "hook", 20}},
+		{"f+2,1", {"f", "cross", 21}, {"fL", "hook", 20}}, {"b+1,2", {"s", "left", 11}, {"sL", "right", 16}}, {"b+1,4", "s", {"sH", "low", 10}},
+		{"3,4", {"F", "knee", 15}, {"FH", "thrust", 20}}, {"b+4,3", {"S", "kick", 20}, {"SH", "thrust", 25}}},
+	["Paul Phoenix"] = {up = 13, {false, {"L", "left", 7}, {"LL", "right", 12}, {"LLL", "thrust", 7}}, {"1,2,3,1,2", "L", "LL", "LLL", {"LLLL", "left", 9}, {"LLLLL", "straight", 30}},
+		{"f+2,3,1", {"f", "right", 12}, {"fH", "kick", 16}, {"fHL", "hook", 22}}, {"df+1,1,2", {"s", "left", 13}, {"sL", "left", 9}, {"sLL", "straight", 22}},
+		{"df+3,4", {"F", "knee", 14}, {"FH", "thrust", 17}}, {"3,2", {"S", "kick", 16}, {"SL", "cross", 17}}},
+	["King"] = {up = 12, {false, {"L", "left", 7}, {"LL", "right", 15}, {"LLL", "hook", 10}},
+		{"f+2,2,2", {"f", "right", 12}, {"fL", "right", 14}, {"fLL", "straight", 21}}, {"b+1,2", {"s", "left", 13}, {"sL", "cross", 18}}, {"b+1,4", "s", {"sH", "thrust", 25}},
+		{"df+3,4", {"F", "knee", 17}, {"FH", "kick", 17}}, {"df+4,3,4", {"S", "low", 10}, {"SH", "kick", 14}, {"SHH", "thrust", 23}}},
+}
+local STEP = {L = "L1", LL = "L2", LLL = "L3", LLH = "finisher"}
+local FIRST = {f = "Forward + Square", s = "Side + Square", F = "Forward + Triangle", S = "Side + Triangle"}
+for name, rows in pairs(STRINGS) do
+	local st = COMBAT.find(name)
+	local own = {LH = m("upper", "launch", rows.up * 0.3, "Launcher")}
+	for _, t in ipairs(rows) do
+		local row, last, n = {"String " .. (t[1] or "")}, "", table.getn(t)
+		for i = 2, n do
+			local s = t[i]
+			if type(s) == "table" then
+				local key, ends = s[1], i == n and t[1]
+				local a = m(s[2], "crumple", s[3] * 0.3, nil, {stun = 0})
+				if ends then a = m(s[2], s[2] == "low" and "trip" or "fall", s[3] * 0.45, t[1], {finish = true}) end
+				a.how, a.tap = "Square", "Tap"
+				if key == last .. "H" then a.how, a.tap = "Triangle", "Hold" end
+				a.how = FIRST[key] or a.how
+				own[key], s = a, key
+			end
+			last = s
+			table.insert(row, STEP[s] or s)
+		end
+		if t[1] and not t.hidden then
+			row.adv = FIRST[row[2]] ~= nil
+			row.does = "His own from Tekken 6: 1 and 2 are punches, 3 and 4 kicks."
+			table.insert(st.rows, row)
+		end
+	end
+	st.strings, st.light, st.flow = own, {own.L, own.LL, own.LLL}, nil
+end
 
 local function explain(id, how, name) COMBAT.HOW[id], COMBAT.BUTTONS[id] = {how, name}, how end -- for the guide
 explain("ten1", "Dash, then Triangle")
@@ -152,7 +209,12 @@ function COMBAT.input(now, b, c)
 		if math.abs(c.x) > 0.6 then return {id = "ender", mv = ENDER.s} end
 	end
 	if c.chain or c.busy then return nil end -- in the middle of a combo the stick changes nothing
-	local dir = st.dir or DIR
+	local dir, own = st.dir or DIR, not c.counter and st.strings
+	if own and c.y > -0.6 then -- the start of one of his strings
+		local side, key = math.abs(c.x) > 0.6 and math.abs(c.x) > math.abs(c.y), nil
+		if side then key = b == LIGHT and "s" or "S" elseif c.y > 0.6 then key = b == LIGHT and "f" or "F" end
+		if key then return {id = key, mv = own[key], keys = key} end
+	end
 	if b == LIGHT then -- back + Square is the sweep already
 		if math.abs(c.x) > 0.6 and math.abs(c.x) > math.abs(c.y) then return {id = "dir", mv = dir.Ls, keys = "L"} end
 		if c.y > 0.6 and c.p and FOE.distance(c.p) > 1.7 then return {id = "dir", mv = dir.Lf, keys = "L"} end

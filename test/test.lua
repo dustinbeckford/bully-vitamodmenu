@@ -230,7 +230,7 @@ do local SQ=6 local drawn,oldTarget,oldMe,oldPos2=PedIsPlaying,PedGetTargetPed,P
    if s==8 then
     EHP=50 local function flick(wait,ms,y) reset() theirs,hurtN,hurt,SPARKS={},0,0,0 STK={0,y or 1} run(wait) PAD[SQ]=true run(ms) STK={0,0} PAD[SQ]=nil end
     local function theirsIs(what,n) assert(theirs[n or 1] and sfind(theirs[n or 1],what,1,true),what..' / '..tostring(theirs[n or 1])) end
-    flick(200,60) run(600) got('P_Striker_A') theirsIs('Front_Float') assert(hurt==9 and SPARKS==0,'wind god fist '..hurt)
+    flick(200,60) run(600) got('P_Striker_A') theirsIs('Front_Float') assert(hurt==13 and SPARKS==0,'wind god fist '..hurt)
     square(60) run(420) square(60) run(420) square(60) run(900) assert(table.getn(nodes)==4,'juggle '..table.getn(nodes)) got('LeftCharge',2) got('RightCharge',3) got('JackieKick',4) theirsIs('Front_Float',3) theirsIs('KNOCKDOWN',4)
     flick(34,60) run(600) got('P_Striker_A') assert(hurt==13 and SPARKS==2,'electric '..hurt)
     BLOCK=true flick(200,60) run(600) assert(hurt==0 and not theirs[1],'blocked') flick(34,60) run(600) assert(hurt==13,'electric goes through a guard') BLOCK=nil
@@ -238,7 +238,7 @@ do local SQ=6 local drawn,oldTarget,oldMe,oldPos2=PedIsPlaying,PedGetTargetPed,P
     flick(700,60,-1) run(900) got('MidKick') assert(not nodes[2]) flick(700,600,-1) run(900) got('UpperCut') theirsIs('Front_Float')
     flick(700,600) run(900) got('KickThrust') reset() theirs={} square(600) run(900) got('Right4') theirsIs('BODYSTUN')
     flick(700,60) run(900) got('LeftCharge') -- running at somebody is not a crouch dash
-    W.mission=true flick(200,60) run(600) assert(hurt==9 and not theirs[1],'missions: nobody is thrown around') W.mission=false
+    W.mission=true flick(200,60) run(600) assert(hurt==13 and not theirs[1],'missions: nobody is thrown around') W.mission=false
    end else assert(not nodes[1],'original') end end
  assert(LOADED.Nemesis==1,'groups are loaded once')
  -- the combo system: taps and holds in a row, counted on the screen
@@ -447,6 +447,14 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
    HUDComponentGetVisibility=function(i) return vis[i] or false end ToggleHUDComponentVisibility=function(i,v) vis[i]=v end
    BM.S.hudtest='9' step(200) assert(vis[9]==false,'hidden') for _,id in ipairs({'7','43','Off'}) do BM.S.hudtest=id step(200) end
    assert(vis[9]==true,'back') assert(vis[7]==false and vis[43]==false,'was not there before') HUDComponentGetVisibility,ToggleHUDComponentVisibility=oV,oT end
+  -- the two clocks as the real game has them: not locked, they show whatever was asked; hidden means hidden and locked, and all of it goes back
+  do local oV,oT,oL,oG=HUDComponentGetVisibility,ToggleHUDComponentVisibility,ToggleHUDComponentLocked,HUDComponentGetLocked local vis,lock={},{[20]=true}
+   HUDComponentGetVisibility=function(i) if (i==6 or i==15) and not lock[i] then return true end return vis[i]~=false end ToggleHUDComponentVisibility=function(i,v) vis[i]=v end
+   HUDComponentGetLocked=function(i) return lock[i] or false end ToggleHUDComponentLocked=function(i,v) lock[i]=v end
+   local on=BM.S.hud BM.S.hud='Classic' step(200) BM.S.hud='Modern' step(300) for _,i in ipairs({0,4,6,11,13,15,20}) do assert(not HUDComponentGetVisibility(i),'still there: '..i) end
+   BM.S.hudtest='6' step(200) BM.S.hudtest='Off' step(200) assert(not HUDComponentGetVisibility(6),'after the part test') assert(not lock[20] and lock[6] and lock[15])
+   W.mission=true step(300) assert(not lock[6] and not lock[15] and lock[20] and HUDComponentGetVisibility(6) and HUDComponentGetVisibility(4),'as before') W.mission=false BM.S.hud=on
+   HUDComponentGetVisibility,ToggleHUDComponentVisibility,ToggleHUDComponentLocked,HUDComponentGetLocked=oV,oT,oL,oG step(300) print('clock ok') end
   -- the weapon wheel: hold D-pad Left, right stick to a slot, Circle for the next, let go to take it; a tap goes back
   do local has,set,wp={[303]=true,[306]=true,[300]=true},{},-1 local oPH,oSW,oGW,oGS,oCtl=PlayerHasWeapon,PedSetWeapon,PedGetWeapon,GetStickValue,PlayerSetControl
    local RS,ctl={0,0},1 PlayerHasWeapon=function(id) return has[id] or false end PedGetWeapon=function() return wp end PedSetWeapon=function(p,id,n) wp=id table.insert(set,id) end
@@ -468,8 +476,9 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
  local function hits(w) for _,i in ipairs(ids) do if i==w then return true end end end
  local function dash() push(0,1) push(0,1) end
  local order={['Mishima (Kazuya)']={2,1,2,2,3,4,4,3,2,1},['Jin Kazama']={2,3,3,3,2,1,2,3,4,2},['King']={1,2,1,1,2,4,4,4,1,3},['Heihachi Mishima']={2,1,2,2,3,4,4,1,2,1},['Paul Phoenix']={1,2,3,2,1,2,1,4,2,1}}
- for _,n in ipairs({'Mishima (Kazuya)','Jin Kazama','Heihachi Mishima','Paul Phoenix','King'}) do local st=COMBAT.find(n) assert(st.special.ten10 and not st.special.ten11)
-  if order[n] then for i=1,9 do local want=({'LeftCharge','RightCharge','MidKick','JackieKick'})[order[n][i]] assert(sfind(st.special['ten'..i][2],want,1,true),n..i) end end
+ local lows={['Mishima (Kazuya)']={[7]=1,[8]=1},['Jin Kazama']={[2]=1,[9]=1},['Heihachi Mishima']={[7]=1},['Paul Phoenix']={[8]=1},['King']={[6]=1,[7]=1,[8]=1}}
+ for _,n in ipairs({'Mishima (Kazuya)','Jin Kazama','Heihachi Mishima','Paul Phoenix','King'}) do local st=COMBAT.find(n) assert(st.special.ten10 and not st.special.ten11) assert((st.special.ten10.through==true)==(n=='Mishima (Kazuya)'),n..' last blow') for i=1,9 do assert(not st.special['ten'..i].through) end
+  if order[n] then for i=1,9 do local want=({'LeftCharge','RightCharge','JackieKick','JackieKick'})[order[n][i]] if lows[n][i] then assert(order[n][i]>2) want='MidKick' end assert(sfind(st.special['ten'..i][2],want,1,true),n..i) end end
   ready(n) COP.x=W.x+3 dash() tap(TR) for i=1,60 do tap(math.mod(i,2)==0 and SQ or TR,50) step(60) if hits('ten10') then break end end step(900)
   for i=1,10 do assert(ids[i]=='ten'..i,n..' blow '..i..': '..tostring(ids[i])) end assert(has(theirs,'KNOCKDOWN') and hurt>25 and hurt<70,n..hurt) print('10 hits',n,hurt) end
  ready('Mishima (Kazuya)') dash() tap(TR) step(300) tap(SQ) step(2500) tap(SQ) step(700) assert(hits('ten2') and not hits('ten3') and sfind(last(),'LeftCharge',1,true),'out of rhythm: it starts over '..table.concat(ids,' '))
@@ -481,6 +490,22 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
  ready('Brawler') dash() tap(TR) step(1200) assert(sfind(last(),'HeavyKnee',1,true)) -- and out of a dash
  ready('Brawler') two=true O2.x,O2.y=W.x,W.y+1.3 ST[16]=1 step(60) tap(SQ) ST[16]=0 step(1200) assert(who[6] and not who[5] and kept==5,'somebody else') O2.y=W.y-1.3 who={} fresh() ST[16]=1 step(60) tap(SQ) ST[16]=0 step(1200) assert(who[5] and not who[6],'he is on the other side') two=false
  ready('Brawler') W.hp=40 step(200) assert(sfind(FIGHTS.F.s,'RAGE',1,true)) local pw=COMBAT.power() PAD[RB]=true step(60) tap(TR) PAD[RB]=nil assert(sfind(FIGHTS.Y.s,'RAGE ART',1,true)) step(6000) W.hp=40 COMBAT.use(COMBAT.STYLES[1]) step(300) while COMBAT.power()>=300 do break end mine={} PAD[RB]=true step(60) tap(TR) PAD[RB]=nil step(200) assert(not mine[1] or sfind(FIGHTS.Y.s,'SUPER',1,true),'free only once') W.hp=200 step(200)
+ -- the strings of the Tekken fighters: every one of them comes out with its own buttons, staggers until the last blow, and by itself as well
+ do local ST_={f={0,1},F={0,1},s={1,0},S={1,0}} local C_,n_={L1='L',L2='L',L3='L',finisher='H'},0
+  for _,n in ipairs({'Mishima (Kazuya)','Jin Kazama','Heihachi Mishima','Paul Phoenix','King'}) do local st=COMBAT.find(n) local seen={}
+   for _,k in ipairs({'L','LL','LLL','LH','f','s','F','S'}) do assert(st.strings[k],n..' '..k) end
+   for k,mv in pairs(st.strings) do assert(mv.hurt>0 and mv.hurt<14.5,n..k..mv.hurt) assert(not mv.through and not mv.spark) end
+   for _,t in ipairs(COMBAT.list(st)) do assert(not seen[t[1]],n..' twice '..t[1]) seen[t[1]]=true
+    if sfind(t[1],'String ',1,true) or t[1]=='Finisher' then n_=n_+1 local want=table.concat(t,' ',2)
+     ready(n) for i=2,table.getn(t) do local id=t[i] local how=COMBAT.how(st,id) local d=ST_[id] if d then ST[16],ST[17]=d[1],d[2] step(60) end
+       tap(sfind(how,'Triangle',1,true) and TR or SQ,40) ST[16],ST[17]=0,0 for j=1,50 do if table.getn(ids)>=i-1 then break end step(33) end
+       if i<table.getn(t) then assert(not has(theirs,'KNOCKDOWN') and not has(theirs,'LEG_FRONT'),n..' '..t[1]..' down too early at '..i) end end
+     step(500) assert(table.concat(ids,' ')==want,n..' '..t[1]..': '..table.concat(ids,' ')..' / '..want) assert(has(theirs,'KNOCKDOWN') or has(theirs,'LEG_FRONT'),n..' '..t[1]..' ends it') assert(hurt>5 and hurt<32,n..t[1]..hurt)
+     ready(n) local ids2={} for i=2,table.getn(t) do table.insert(ids2,t[i]) end COMBAT.play(ids2) step(6000) assert(table.concat(ids,' ')==want,'by itself: '..n..' '..t[1]..': '..table.concat(ids,' '))
+     local a,b=COMBAT.explain(st,t) assert(a and b and a~='') end end end
+  assert(n_>=25,'strings '..n_) print('strings',n_)
+  ready('King') tap(SQ,40) step(250) tap(TR,40) step(700) assert(ids[2]=='launcher' and has(theirs,'Front_Float'),'the launcher stays '..table.concat(ids,' '))
+  ready('Paul Phoenix') ST[17]=-1 step(60) tap(SQ,40) ST[17]=0 step(700) assert(ids[1]=='sweep',tostring(ids[1])) end
  -- enemies: repeating an opener gets it dodged, variety doesn't as much; an unblockable never; they answer, and that can be guarded and parried; their own moves come back
  -- what is Kazuya's stays Kazuya's
  do local rows={} for _,st in ipairs(COMBAT.STYLES) do local kz=st.name=='Mishima (Kazuya)' assert((st.step==200)==kz,st.name) local fc=st.name=='Captain Falcon' assert((st.air~=nil)==(kz or fc) and (st.run~=nil)==fc and (st.jumpkick~=nil)==fc,st.name) if st.special and not fc then for _,i in ipairs({'upair','fair','dive','throw','jumpkick','jumpin'}) do assert(not st.special[i],st.name..i) end end

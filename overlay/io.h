@@ -402,10 +402,35 @@ static void *more_memory(const char *name, int size) {
 	return u >= 0 && sceKernelGetMemBlockBase(u, &b) >= 0 ? b : 0;
 }
 static int fast_io, has_spare;
+// The port fills the library's slots one after the other while this thread is already watching. Only when the last one has its address are
+// all of them final: anything put in earlier is overwritten again, or calls a function that is not there yet (the crashes at 0x2d87e8).
+#define GOT_LAST (BASE + 0xb46970u)                                // the last entry of .rel.plt, glGenFramebuffers
+__attribute__((noinline)) static int linked(void) {
+	if (!outside(GOT_LAST)) return 0;
+	__sync_synchronize();
+	return 1;
+}
+// Starts that never got as far as the game: after two in a row the fast files and the reserve stay off, until bmstart.txt is deleted.
+#define START_FILE DATA "bmstart.txt"
+static int bad_starts;
+__attribute__((noinline)) static int start_allowed(void) {
+	char c = '0';
+	SceUID f = sceIoOpen(START_FILE, SCE_O_RDONLY, 0);
+	if (f >= 0) { if (sceIoRead(f, &c, 1) != 1) c = '0'; sceIoClose(f); }
+	bad_starts = c >= '1' && c <= '9' ? c - '0' : 0;
+	if (bad_starts >= 2) return 0;
+	c = (char)('1' + bad_starts);
+	f = sceIoOpen(START_FILE, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0666);
+	if (f < 0) return 1;
+	sceIoWrite(f, &c, 1);
+	sceIoClose(f);
+	return 1;
+}
+static void start_worked(void) { if (bad_starts < 2) sceIoRemove(START_FILE); }   // some time after the first picture
 static void swap(uint32_t at, void *to) { *(volatile uint32_t *)at = (uint32_t)to; }
 #define TAKE(p, at) ((p) = (__typeof__(p))outside(at))
 __attribute__((noinline)) static int hook_files(void) {                                      // 0: not linked yet, try again
-	if (!TAKE(r_fopen, G_FOPEN) || !TAKE(r_fclose, G_FCLOSE) || !TAKE(r_fread, G_FREAD) || !TAKE(r_fseek, G_FSEEK) || !TAKE(r_ftell, G_FTELL)) return 0;
+	if (!linked() || !TAKE(r_fopen, G_FOPEN) || !TAKE(r_fclose, G_FCLOSE) || !TAKE(r_fread, G_FREAD) || !TAKE(r_fseek, G_FSEEK) || !TAKE(r_ftell, G_FTELL)) return 0;
 	if (there(DATA "no_fastio")) return 1;
 	io_lock = sceKernelCreateMutex("bm_io", 0, 0, 0);
 	char *m = more_memory("bm_io", 0x60000);                         // 320 KB of lines, 48 KB of names
@@ -428,7 +453,7 @@ __attribute__((noinline)) static int hook_files(void) {                         
 	return 1;
 }
 __attribute__((noinline)) static int hook_memory(void) {
-	if (!TAKE(r_malloc, G_MALLOC) || !TAKE(r_calloc, G_CALLOC) || !TAKE(r_realloc, G_REALLOC) || !TAKE(r_memalign, G_MEMALIGN) || !TAKE(r_free, G_FREE)) return 0;
+	if (!linked() || !TAKE(r_malloc, G_MALLOC) || !TAKE(r_calloc, G_CALLOC) || !TAKE(r_realloc, G_REALLOC) || !TAKE(r_memalign, G_MEMALIGN) || !TAKE(r_free, G_FREE) || !outside(G_MALLOC2) || !outside(G_FREE2)) return 0;
 	if (there(DATA "no_spare")) return 1;
 	spare_lock = sceKernelCreateMutex("bm_spare", 0, 0, 0);
 	char *m = spare_lock < 0 ? 0 : more_memory("bm_spare", SPARE_SIZE);
@@ -478,7 +503,7 @@ static void perf_write(int first) {
 	char b[700]; int n = 0;
 	if (first) {
 		sceIoRemove(DATA "bmperf_old.txt"); sceIoRename(DATA "bmperf.txt", DATA "bmperf_old.txt");
-		put_num(b, &n, 700, "Bully Modern 1.6: fast files ", (uint32_t)fast_io); put_num(b, &n, 700, ", reserve ", (uint32_t)has_spare); put_text(b, &n, 700, "\n");
+		put_num(b, &n, 700, "Bully Modern 1.6: fast files ", (uint32_t)fast_io); put_num(b, &n, 700, ", reserve ", (uint32_t)has_spare); put_num(b, &n, 700, ", failed starts before ", (uint32_t)bad_starts); put_text(b, &n, 700, "\n");
 	} else {
 		uint32_t f = IO.frames - frames, u = IO.slow_us - us;
 		SceKernelFreeMemorySizeInfo fm; fm.size = sizeof(fm);

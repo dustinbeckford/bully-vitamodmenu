@@ -479,6 +479,7 @@ static int keep_thread(SceSize args, void *argp) {                  // writes at
 	perf_write(1);
 	for (int round = 1;; round++) {
 		sceKernelDelayThread(3000 * 1000);
+		if (round == 5) start_worked();
 		if (round % 10 == 0) perf_write(0);
 		if (!keep_dirty) continue;
 		keep_dirty = 0;

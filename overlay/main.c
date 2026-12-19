@@ -143,11 +143,14 @@ static int hook_shader(void) {
 // the shaders are made while the game starts, before the first picture: this waits for the game to be linked
 static int hook_files(void);
 static int hook_memory(void);
+static int linked(void);
+static int start_allowed(void);
 static int shader_thread(SceSize args, void *argp) {
-	int shader = 0, files = 0, memory = 0;
+	int shader = 0, files = 0, memory = 0, allowed = -1;
 	for (int i = 0; i < 60000 && !(shader && files && memory); i++) {  // gives up after about four minutes
-		if (mapped(GOT_SHADER)) {
+		if (mapped(GOT_SHADER) && linked()) {
 			if (!shader) shader = hook_shader();
+			if (allowed < 0 && !(allowed = start_allowed())) files = memory = 1;
 			if (!files) files = hook_files();
 			if (!memory) memory = hook_memory();
 		}
@@ -391,9 +394,10 @@ __attribute__((naked)) static void my_sprintf(void) {
 		"1: movw r12, #:lower16:real_sprintf\n movt r12, #:upper16:real_sprintf\n ldr r12, [r12]\n bx r12\n");
 }
 
+// Before the port has linked the library a slot holds a place inside it, with or without BASE added. Neither is a function yet.
 static uint32_t outside(uint32_t got) {
 	uint32_t v = rd(got);
-	return v >= BASE && v < BASE + 0x1000000u ? 0 : v;
+	return v < 0x80000000u || (v >= BASE && v < BASE + 0x1000000u) ? 0 : v;
 }
 static void hook_text(void) {
 	uint32_t v = outside(GOT_STRNCPY);

@@ -4,7 +4,12 @@
 - **Faster file access.** The port opened and closed its archives for every file and asked the memory card thousands of times for loose files that don't exist. The plugin keeps the archives open, remembers which folders are empty and reads ahead. An empty file `ux0:data/Bully/no_fastio` turns this off.
 - **Picture rate:** the game's own limiter holds it at about 28 pictures a second even when it has time to spare. "Picture rate" in the settings: Smoother (the new default) or As the game.
 - **Memory reserve:** when the game runs out of memory, the plugin has 12 MB left to help out with, where the game used to crash. An empty file `ux0:data/Bully/no_spare` turns it off.
+- **If the game fails to start twice in a row,** fast file access and the memory reserve switch themselves off. Delete `ux0:data/Bully/bmstart.txt` to try them again.
 - **Log for tuning:** `ux0:data/Bully/bmperf.txt` gets a line every 30 seconds with picture rate, free memory and file times, and one for every long wait. It stays on the Vita.
+- **The Tekken fighters have their own movesets**, rebuilt after Tekken 6: 28 strings with its order of blows, its low kicks and its damage, scaled to Bully. Kazuya 1,2,4,3 and df+1,f+2, Jin 2,1,4 and f+3,3,df+3, Heihachi 1,2,2,1, Paul 1,2,3,1,2 and f+2,3,1, King f+2,2,2 and df+4,3,4, and so on. With the fighter controls, the stick forward or sideways with Square or Triangle starts a string, and the buttons after it choose how it goes on. All of them are in the combo list, can be practised, and can be picked for the auto combo. The movements are still the closest ones Bully has.
+- **Fixed, the game's round clock under the health and power bars** (the fix in 1.5.1 did nothing): the game only listens to a script that hides its clocks while they are locked, and the menu unlocked them.
+- **Combo practice** keeps what you have learned for every combo of a style, not only the first 22.
+- **Tekken fighters hit as in Tekken 6:** the strong moves of Kazuya, Jin, Heihachi, Paul and King have its damage, scaled to Bully, where Tekken 6 has the same move. In the 10-hit combos every blow has its own strength, the kicks that are low there are low here, and Kazuya's last blow goes through a guard.
 - The menu is seven scripts now; the installer adds the new one.
 
 Needs both the new menu and the new overlay plugin. Tested against a mock of the game and in an emulator. How much faster it is on a real Vita has not been measured yet.
