@@ -289,17 +289,49 @@ local DID = {text = 1, gift = 2, help = 4, out = 8, ride = 16, call = 32, day = 
 local O = {t = 0}
 for i, p in ipairs(PEOPLE) do p.at, p.n = 196 + 4 * i, i end
 for _, n in ipairs({3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) do PEOPLE[n].may = true end -- the same ten as on the PC
-local function steady(p) return get(106, 0) == p.n end
-local function like(p) return steady(p) and 100 or get(p.at, 5) end -- always, whatever happens in the story
+-- p.at + 3 stores relationship status (0 friend, 1 dating, 2 steady) * 1000 + jealousy.
+-- This uses the fourth existing friend slot, so no new native persistence range is required.
+local function relation(p)
+	local code = get(p.at + 3, 0)
+	local state, jealousy = math.floor(code / 1000), math.mod(code, 1000)
+	if state == 0 and get(106, 0) == p.n then state = 2 end -- migrate the old single-steady save
+	return state, jealousy
+end
+local function setRelation(p, state, jealousy) set(p.at + 3, state * 1000 + math.max(0, math.min(100, jealousy or 0))) end
+local function dating(p) local state = relation(p) return state >= 1 end
+local function steady(p) local state = relation(p) return state == 2 end
+local function like(p) return steady(p) and 100 or get(p.at, 5) end
 local function status(p)
 	if steady(p) then return "Going steady" end
+	if dating(p) then return "Dating" end
 	for _, s in ipairs(STEPS) do if like(p) >= s[1] then return s[2] end end return "Stranger" end
+local function activePartner()
+	local current = PEOPLE[get(106, 0)]
+	if current and steady(current) then return current end
+	for _, p in ipairs(PEOPLE) do if steady(p) then set(106, p.n) return p end end
+	set(106, 0)
+end
 local function change(p, n)
 	if steady(p) then return end
 	local before = status(p)
-	if n > 0 then n = n * (1 + 0.25 * perk("charm")) end
+	local state, jealousy = relation(p)
+	if n > 0 then n = n * (1 + 0.25 * perk("charm")) jealousy = math.max(0, jealousy - math.max(1, math.floor(n / 2))) end
+	setRelation(p, state, jealousy)
 	set(p.at, math.max(0, math.min(100, whole(like(p) + n))))
 	if n > 0 and status(p) ~= before then UI.toast(p[1] .. ": " .. status(p), "You get on better and better", "gold") end
+end
+local function raiseJealousy(p)
+	for _, q in ipairs(PEOPLE) do
+		if q ~= p and dating(q) then
+			local state, before = relation(q)
+			local after = math.min(100, before + 12)
+			setRelation(q, state, after)
+			if before < 40 and after >= 40 then
+				set(q.at, math.max(0, get(q.at, 5) - 3))
+				UI.toast(q[1], "I heard you were out with " .. p[1] .. "...", "phone")
+			end
+		end
+	end
 end
 local function did(p, what) -- today already?
 	if get(p.at + 1, 0) ~= get(101, 1) then return false end
@@ -395,6 +427,7 @@ local function goOut(p, spot, invited, mode, more) -- mode: "stay", "day" with m
 		try(PedSetPedToTypeAttitude, q, 13, 4)
 		try(PedRecruitAlly, BM.me, q)
 		O.out = {p = p, ped = q, t = GetTimer(), mode = mode, more = more or {}}
+		if dating(p) and mode ~= "race" then raiseJealousy(p) end
 		STREET.guest(q)
 		if not spot then UI.toast(p[1], "I'm with you. Where are we going?", "phone") return end
 		heading(O.out, spot)
@@ -507,22 +540,36 @@ local function quarrels(now) -- hitting a friend costs friendship
 		end
 	end
 end
+local function askDating(p)
+	if steady(p) then UI.toast(p[1], "We're going steady. End that relationship first.", "phone") return end
+	if dating(p) then
+		setRelation(p, 0, 0)
+		set(p.at, math.max(0, get(p.at, 5) - 8))
+		notify("You and " .. p[1] .. " have broken up")
+		return
+	end
+	if like(p) < 60 then UI.toast(p[1], "Let's get to know each other a little better first.", "phone") return end
+	setRelation(p, 1, 0)
+	UI.toast("You and " .. p[1] .. " are dating", "You can build this relationship while getting to know other people too.", "gold")
+end
 local function askSteady(p)
 	if steady(p) then
-		set(106, 0)
+		setRelation(p, 0, 0)
 		set(p.at, 85)
+		if get(106, 0) == p.n then set(106, 0) end
+		activePartner()
 		notify("You and " .. p[1] .. " are just friends now")
 		return
 	end
+	if not dating(p) then UI.toast(p[1], "Let's start dating first.", "phone") return end
 	if like(p) < 70 then UI.toast(p[1], "I like you, but let's get to know each other first.", "phone") return end
-	local old = PEOPLE[get(106, 0)]
-	if old then set(old.at, 50) end
-	set(106, p.n)
+	setRelation(p, 2, 0)
+	set(106, p.n) -- the latest steady partner is the active companion; others remain steady
 	set(p.at, 100)
 	LIFE.earn(200)
-	UI.toast("You and " .. p[1] .. " are going steady", "From now on always on your side. More to do: Together, on the page", "gold")
+	UI.toast("You and " .. p[1] .. " are going steady", "Your other relationships remain intact. More to do together: Together, on the page", "gold")
 end
-SOCIAL.env = {apply = apply, partner = function() return PEOPLE[get(106, 0)] end, name = function(p) return p[1] end, is = function(q, p) return yes(PedIsModel, q, p[2]) end,
+SOCIAL.env = {apply = apply, partner = activePartner, name = function(p) return p[1] end, is = function(q, p) return yes(PedIsModel, q, p[2]) end,
 	once = today, did = did, out = function() return O.out end, places = places, favourite = favourite, pay = pay, give = give, close = function() UI.close() end,
 	go = function(p, l, mode) local spot = l and table.remove(l, 1) goOut(p, spot, true, mode, l) end,
 	job = function(f) BM.job(function() f(BM.pause) end) end, finish = function(o, text, good) if O.out == o then endOuting(text, good) end end,
@@ -546,12 +593,14 @@ UI.page("friend", "FRIEND", function()
 		end, function() return dollars(e[2]) end})
 	end
 	if p.may then
-		local e = {"Ask to go steady", function() askSteady(p) end, d = "Needs 70% friendship. Always on your side, more to do together, 10% more XP. " .. p[1] .. ": " .. TOGETHER.about(p)}
-		if steady(p) then
-			e[1], e.d = "Break up", "You stay friends, but it will hurt a bit."
+		if not dating(p) then
+			table.insert(items, {"Ask to start dating", function() askDating(p) end, d = "Needs 60% friendship. You can date more than one person."})
+		elseif steady(p) then
+			table.insert(items, {"Break up", function() askSteady(p) end, d = "End this relationship. Other relationships are unaffected."})
 			table.insert(items, 1, UI.link("Together", "together", "Things for the two of you: stay together, a day out, a race, homework, the fight club as a team."))
+		else
+			table.insert(items, {"Ask to go steady", function() askSteady(p) end, d = "Needs 70% friendship. Makes this girlfriend your active companion. " .. p[1] .. ": " .. TOGETHER.about(p)})
 		end
-		table.insert(items, e)
 	end
 	return items
 end, function() local p = O.who or PEOPLE[1] return {{p[1], status(p), like(p)}, {"Favourite place", p[4]}, {"Likes", p[3]}} end)
