@@ -10,6 +10,25 @@ local function prompts() -- is one of the social prompts on the screen?
 	return false
 end
 local H = {}
+-- HUD part test (Settings): hides one more part of the game's HUD, by its number, to find which one a piece on the screen is
+HUD.TEST = {"Off"}
+for i = 0, 47 do table.insert(HUD.TEST, "" .. i) end
+local function unlock(id) -- a part the game has locked keeps what it shows
+	local ok, v = pcall(HUDComponentGetLocked, id)
+	if ok and v then BM.try(ToggleHUDComponentLocked, id, false) H.locked[id] = true end
+end
+local function test(hide)
+	local id = hide and tonumber(BM.S.hudtest or "") or nil
+	if H.test and H.test ~= id then -- the one tried before comes back
+		BM.try(ToggleHUDComponentVisibility, H.test, true)
+		if H.locked[H.test] then BM.try(ToggleHUDComponentLocked, H.test, true) H.locked[H.test] = nil end
+		H.test = nil
+	end
+	if id then
+		if H.test ~= id then H.test = id unlock(id) end
+		BM.try(ToggleHUDComponentVisibility, id, false)
+	end
+end
 function HUD.there() -- does the plugin know the modern HUD?
 	if H.there == nil and UI.online() then
 		local ok, s = pcall(string.format, "BM?h", 0)
@@ -18,13 +37,17 @@ function HUD.there() -- does the plugin know the modern HUD?
 	return H.there
 end
 local function meters(now, hide)
+	H.locked = H.locked or {}
+	test(hide)
 	if not hide then
 		if H.was then for id, v in pairs(H.was) do if v then BM.try(ToggleHUDComponentVisibility, id, true) end end H.was = nil end
+		for id in pairs(H.locked) do BM.try(ToggleHUDComponentLocked, id, true) end
+		H.locked = {}
 		return
 	end
 	if not H.was then -- what the game showed, to give it back as it was
 		H.was = {}
-		for _, id in ipairs(GAME) do local ok, v = pcall(HUDComponentGetVisibility, id) H.was[id] = not ok or v ~= false end
+		for _, id in ipairs(GAME) do local ok, v = pcall(HUDComponentGetVisibility, id) H.was[id] = not ok or v ~= false unlock(id) end
 	end
 	for _, id in ipairs(GAME) do BM.try(ToggleHUDComponentVisibility, id, false) end -- every frame: the game shows them again now and then
 end

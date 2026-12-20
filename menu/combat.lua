@@ -82,11 +82,11 @@ local function guest(name, third, heavy, ground, special)
 	table.insert(COMBAT.STYLES, table.getn(COMBAT.STYLES), {name = name, groups = {"Boxing", "P_Striker", "Nemesis", "G_Striker"}, reach = 1.2,
 		light = {m("left"), m("right"), third}, heavy = heavy, ground = m(ground), special = special})
 end
-guest("Mishima (Kazuya)", m("cross"), m("straight", "crumple", 8, "Demon God Fist"), "punch", {
+guest("Mishima (Kazuya)", m("cross"), m("straight", "crumple", 8, "Demon God Fist", {stun = 2000}), "punch", {
 	wind = m("upper", "launch", 9, "Wind God Fist"), electric = m("upper", "launch", 13, "Electric Wind God Fist", {spark = true, fx = SPARK}),
 	demon = m("low", "trip", 5, "Spinning Demon", {follow = "hook"}), hook = m("cross", "fall", 10, "Left hook"), sweep = m("low", "trip", 6, "Sweep"),
 	tomb = m("upper", "launch", 11, "Tombstone Crusher"), splits = m("thrust", "fall", 11, "Splits kick"), tornado = m("kick", "fall", 9, "Flash Tornado")})
-guest("Jin Kazama", m("thrust"), m("straight", "crumple", 10, "Suigetsu Strike"), "punch", {
+guest("Jin Kazama", m("thrust"), m("straight", "crumple", 10, "Suigetsu Strike", {stun = 1800}), "punch", {
 	wind = m("upper", "launch", 10, "Wind Hook Fist"), electric = m("upper", "launch", 13, "Electric Wind Hook Fist", {spark = true, fx = SPARK}),
 	demon = m("upper", "launch", 11, "Thrusting Uppercut"), sweep = m("low", "trip", 6, "Right Sweep"), tomb = m("upper", "launch", 7, "Crouching Uppercut"),
 	splits = m("thrust", "fall", 10, "Left Axe Kick"), tornado = m("kick", "fall", 11, "Spinning Sidekick")})
@@ -94,7 +94,7 @@ guest("Heihachi Mishima", m("cross"), m("straight", "fall", 13, "Demon Breath"),
 	wind = m("upper", "launch", 10, "Wind God Fist"), electric = m("upper", "launch", 13, "Electric Wind God Fist", {spark = true, fx = SPARK}),
 	demon = m("straight", "fall", 15, "Thunder God Fist", {fx = SPARK}), sweep = m("low", "trip", 10, "Eishomon"), tomb = m("upper", "launch", 9, "Ascension Upper"),
 	splits = m("thrust", "launch", 11, "Left Splits Kick"), tornado = m("kick", "fall", 11, "Otoko Geri")})
-guest("Ryu", m("cross"), m("straight", "crumple", 9, "Focus Attack"), "punch", {
+guest("Ryu", m("cross"), m("straight", "crumple", 9, "Focus Attack", {stun = 2200}), "punch", {
 	wind = m("straight", "fall", 7, "Hadouken", {shot = SPARK, fx = BLAST}), electric = m("straight", "fall", 10, "Shakunetsu Hadouken", {shot = FIRE, fx = BLAST}),
 	demon = m("upper", "launch", 13, "Shoryuken", {safe = true}), sweep = m("low", "trip", 5, "Low kick"), tomb = m("hook", "fall", 10, "Heavy hook"),
 	splits = m("thrust", "fall", 13, "Joudan Sokutou Geri"), tornado = m("kick", "fall", 10, "Tatsumaki Senpukyaku"),
@@ -107,7 +107,7 @@ guest("Captain Falcon", m("knee"), m("straight", "fall", 22, "Falcon Punch", {de
 guest("Mario", m("thrust"), m("straight", "fall", 15, "Forward Smash", {fx = FIRE}), "stomp", {
 	wind = m("cross", "crumple", 5, "Fireball", {shot = FIRE, fx = FIRE}), demon = m("upper", "launch", 11, "Super Jump Punch", {safe = true}),
 	sweep = m("low", "trip", 7, "Down Tilt"), tomb = m("upper", "launch", 14, "Up Smash"), splits = m("low", "trip", 12, "Down Smash"),
-	tornado = m("hook", "crumple", 7, "Cape"), air = {m("left", "launch", 2), m("right", "launch", 2), m("cross", "fall", 14, "Meteor Punch", {fx = FIRE})}})
+	tornado = m("hook", "crumple", 7, "Cape", {stun = 0}), air = {m("left", "launch", 2), m("right", "launch", 2), m("cross", "fall", 14, "Meteor Punch", {fx = FIRE})}})
 
 -- Advanced targeting: while locked on, Square is light, Triangle heavy, Circle special and Cross a jump; the stick, or a flick
 -- of the right stick, chooses the special. D-pad left/right goes back to the game's own controls and forth.
@@ -115,6 +115,7 @@ guest("Mario", m("thrust"), m("straight", "fall", 15, "Forward Smash", {fx = FIR
 local PAD = {n = "wind", up = "demon", side = "tornado", back = "tomb", ru = "demon", rd = "tomb", rl = "tornado", rr = "splits"}
 COMBAT.find_ = function(name) for _, st in ipairs(COMBAT.STYLES) do if st.name == name then return st end end end
 COMBAT.find_("Captain Falcon").pad = {n = "heavy", up = "tomb", side = "wind", back = "demon", ru = "tomb", rd = "demon", rl = "tornado", rr = "splits"}
+COMBAT.find_("Ryu").dizzy = true -- Street Fighter's stun meter: enough blows in a row and they stand there dizzy
 COMBAT.find_("Mario").pad = {n = "wind", up = "demon", side = "tornado", back = "splits", ru = "tomb", rd = "splits", rl = "heavy", rr = "heavy"} -- the right stick: smashes
 -- the styles of Bully's own fighters have no special moves; with advanced targeting they get these, each with one of its own
 local function own(tree, path, ms, at, act, hurt, name) return {tree, path, ms, nil, at, act = act, hurt = hurt, name = name} end
@@ -315,8 +316,8 @@ local function special(sp, press, heavy)
 		if math.abs(press.x) > 0.6 then return slot(sp, "tornado") end
 	end
 end
-local function like(mv, act, hurt, label)
-	return {mv[1], mv[2], mv[3], mv[4], mv[5] or 420, act = act, hurt = hurt, label = label, finish = true}
+local function like(mv, act, hurt, label, stun)
+	return {mv[1], mv[2], mv[3], mv[4], mv[5] or 420, act = act, hurt = hurt, label = label, finish = true, stun = stun}
 end
 local ID = {L = "L1", LL = "L2", LLL = "L3", H = "heavy", LH = "launcher", LLH = "finisher", LLLH = "stunner"}
 local KEYS = {}
@@ -324,7 +325,7 @@ for k, id in pairs(ID) do KEYS[id] = k end
 local function flowOf(st)
 	local fl = st.flow
 	if not fl then
-		fl = {LH = UPPER, LLH = like(st.heavy, "fall", 6, "Finisher"), LLLH = like(st.heavy, "crumple", 6, "Stunner"), H = st.heavy,
+		fl = {LH = UPPER, LLH = like(st.heavy, "fall", 6, "Finisher"), LLLH = like(st.heavy, "crumple", 6, "Stunner", 1500), H = st.heavy,
 			L = st.light[1], LL = st.light[2], LLL = st.light[3], counter = like(st.heavy, "crumple", 9, "Counter")}
 		st.flow = fl
 		local air = st.special and st.special.air
@@ -540,11 +541,30 @@ local function count(now, b)
 	if s and b.follow and s.ids[s.k] == b.id then s.k = s.k + 1 end
 	if not b.mv.follow then goOn(now) end
 end
+-- Stuns: a strong blow that crumples them (7 or more, or a move with its own `stun` in ms) keeps them dazed and open for a while,
+-- instead of the one moment of the game's stun. Light ones that crumple only stagger. ninja.lua holds them there.
+local function stunFor(mv)
+	if mv.act ~= "crumple" then return 0 end
+	if mv.stun then return mv.stun end
+	if mv.hurt and mv.hurt >= 7 then return 1500 end
+	return 0
+end
+-- the dizzy meter of the styles that have one (style.dizzy): it fills with every blow that lands and drains when they get a rest
+local DZ = {}
+local function dizzy(now, p, n)
+	if not BM.S.stun or not F.style or not F.style.dizzy or E.missions() then return end
+	if DZ.p ~= p then DZ = {p = p, v = 0, t = now} end
+	DZ.v = math.max(0, DZ.v - (now - DZ.t) * 0.012) -- 12 a second
+	DZ.t = now
+	if now < (DZ.calm or 0) then return end -- just been dizzy
+	DZ.v = DZ.v + n * 3
+	if DZ.v >= 100 then DZ.v, DZ.calm = 0, now + 6000 COMBAT.stun(now, p, 3000, "DIZZY") end
+end
 local function land(now, seen)
 	local b = F.blow
 	if not b.mv.act then -- an ordinary move: the game does the rest
 		F.blow = nil
-		if seen and not plays(b.p, HIT .. "/Standing/BlockHits") then count(now, b) else goOn(now) end
+		if seen and not plays(b.p, HIT .. "/Standing/BlockHits") then count(now, b) dizzy(now, b.p, 4) else goOn(now) end
 		return
 	end
 	local p, mv = b.p, b.mv
@@ -570,6 +590,8 @@ local function land(now, seen)
 	-- in missions people only react the way the game wants it: some of the bosses wait for certain hits
 	if E.missions() or yes(PedIsDead, p) or (num(PedGetHealth, p) or 1) <= 0 then return end
 	try(PedSetActionNode, p, HIT .. REACT[mv.act], "Act/HitTree.act")
+	if BM.S.stun and COMBAT.stun then COMBAT.stun(now, p, stunFor(mv)) end -- 0: anything else ends a stun
+	dizzy(now, p, n)
 	if mv.act == "fall" then COMBAT.knock(now, p, mv) end
 	if mv.act == "launch" then
 		local n = 0

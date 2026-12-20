@@ -46,6 +46,23 @@ function COMBAT.focus(now) -- R and D-pad Up: power comes back, but he has no gu
 	return true
 end
 
+-- a stun: they stay dazed until it is over, whatever they would do; another blow that is no stun ends it (combat.lua)
+local STUNNED = HIT .. "/Standing/Melee/Generic/Stunned/BODYSTUN/Stun/StunCycle/Stunned"
+function COMBAT.stun(now, p, ms, word)
+	if not ms or ms <= 0 then if R.stun and R.stun.p == p then R.stun = nil end return end
+	if BM.is(MissionActive) then return end
+	if R.stun and R.stun.p == p and R.stun.till > now + ms then return end -- a longer one goes on
+	R.stun = {p = p, till = now + ms, next = now + 250}
+	FIGHT.shout(word or "STUNNED", "", 700)
+end
+local function daze(now)
+	local s = R.stun
+	if now > s.till or not BM.yes(PedIsValid, s.p) or BM.yes(PedIsDead, s.p) or (BM.num(PedGetHealth, s.p) or 0) <= 0 then R.stun = nil return end
+	if now < s.next then return end
+	s.next = now + 200
+	if not BM.yes(PedIsPlaying, s.p, HIT, true) then BM.try(PedSetActionNode, s.p, STUNNED, "Act/HitTree.act") end -- got up again too soon
+end
+
 -- a heavy blow sends them sliding; into a wall it hurts again, and they stand there dazed
 local SLIDE_MS, SLIDE_STEP = 420, 0.24
 function COMBAT.knock(now, p, mv)
@@ -72,7 +89,8 @@ local function slide(now)
 				BM.try(SoundPlay2D, "ButtonDown")
 				COMBAT.hurt(s.p, 4)
 				if not BM.yes(PedIsDead, s.p) and (BM.num(PedGetHealth, s.p) or 0) > 0 then
-					BM.try(PedSetActionNode, s.p, HIT .. "/Standing/Melee/Generic/Stunned/BODYSTUN/Stun/StunCycle/Stunned", "Act/HitTree.act")
+					BM.try(PedSetActionNode, s.p, STUNNED, "Act/HitTree.act")
+					if BM.S.stun then COMBAT.stun(now, s.p, 1200) end
 					FIGHT.shout("WALL HIT", "", 600)
 				end
 				return
@@ -93,4 +111,5 @@ function COMBAT.more(now) -- every frame
 	if not hit and now > (R.hpT or 0) then R.hp, R.hpT = PlayerGetHealth(), now + 250 end -- what he had before the blow
 	if R.marks < MARKS and now > (R.markT or 0) then R.marks, R.markT = R.marks + 1, now + MARK_MS end
 	if R.push then slide(now) end
+	if R.stun then daze(now) end
 end
