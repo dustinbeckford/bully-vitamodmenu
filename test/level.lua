@@ -38,7 +38,7 @@ local XP, LV = 0, 1
 LIFE = {level = function() return LV end, earn = function(n) XP = XP + n end}
 LOCK = {target = function() end} BM.down = function() end
 TRAIN = {on = function() return false end} FIGHT = {shout = function() end}
-dofile(DIR .. "combat.lua") dofile(DIR .. "street.lua") dofile(DIR .. "tekken.lua") dofile(DIR .. "level.lua") dofile(DIR .. "together.lua") dofile(DIR .. "foe.lua")
+dofile(DIR .. "imported.lua") dofile(DIR .. "combat.lua") dofile(DIR .. "street.lua") dofile(DIR .. "tekken.lua") dofile(DIR .. "level.lua") dofile(DIR .. "together.lua") dofile(DIR .. "foe.lua")
 STREET.start({S = {st_guard = "Off"}, me = function() return 0 end, notify = BM.notify})
 COMBAT.advanced = function() return true end
 local function run(ms, f) local to = T + ms while T < to do T = T + 33 LEVELS.update(T) TOGETHER.update(T) MOKUJIN.update(T) FOE.update(T) if f then f() end end end

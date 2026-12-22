@@ -69,13 +69,13 @@ def main():
     def write(name, text): open(os.path.join(tmp, name), 'w', encoding='utf-8', newline='\n').write(text)
     def part(name): return open(os.path.join(menu_dir, name), encoding='utf-8').read()
     def scope(name): return '\ndo\n' + part(name) + '\nend\n'
-    write('BModMenu.lua', part('menu.lua').replace('--@foe.lua\n', scope('foe.lua')))
+    write('BModMenu.lua', part('imported.lua') + part('menu.lua').replace('--@foe.lua\n', scope('foe.lua'))) # imported.lua: before combat.lua
     write('BModStr.lua', part('data.lua') + 'BMDATA = {LANDMARKS, CLOTHES}\n' + part('street.lua') + scope('race.lua') + scope('ninja.lua'))
     write('BModFgt.lua', part('combat.lua'))
     write('BModUi.lua', part('ui.lua') + scope('text.lua') + scope('lock.lua') + scope('fight.lua') + scope('maker.lua'))
     write('BModMor.lua', part('more.lua'))
     write('BModCar.lua', part('garage.lua') + scope('extra.lua') + scope('tekken.lua') + scope('hud.lua') + scope('wheel.lua'))
-    write('BModPho.lua', scope('fpv.lua') + part('phone.lua') + scope('level.lua') + scope('together.lua'))
+    write('BModPho.lua', scope('fpv.lua') + part('phone.lua') + scope('level.lua') + scope('together.lua') + scope('options.lua'))
 
     def comp(p):
         o = os.path.join(tmp, os.path.basename(p) + 'c')

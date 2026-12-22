@@ -97,7 +97,7 @@ local function apply()
 	STREET.discount = (1 - 0.2 * perk("tongue")) * (1 - TOGETHER.perk("bribe"))
 	if not BM.S.ko then try(PedSetDamageGivenMultiplier, BM.me, 2, LIFE.damage()) end
 end
-function LIFE.damage() return 1 + 0.15 * perk("fists") + TOGETHER.perk("hit") end
+function LIFE.damage() return (1 + 0.15 * perk("fists") + TOGETHER.perk("hit")) * OPTS.give() end
 local function reward(c) return c * (1 + 0.1 * perk("hustle") + TOGETHER.perk("money")) end
 UI.page("perks", "PERKS", function()
 	local items = {UI.info("Points to spend", points())}

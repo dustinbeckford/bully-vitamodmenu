@@ -88,6 +88,22 @@ local ANIM = {
 	round = {"G_Johnny", "Cinematic/AAA9WW2B/AAD3O3RI/HeavyAttacks/RoundHouseKick_L", 620, "/", 290, alt = "kick"},
 	axe = {"G_Johnny", "Cinematic/AAA9WW2B/AAD3O3RI/HeavyAttacks/RoundHouseKick_L/AxeKicks/AASQPXOP", 1100, "/", 600, alt = "thrust"},
 }
+local MELEE, STORM = IMPORTED and IMPORTED.MELEE or {}, IMPORTED and IMPORTED.STORM or {} -- imported.lua
+local function haveFile(name)
+	local ok, f = pcall(OpenFile, name, "rb")
+	if ok and f then pcall(CloseFile, f) return true end
+	return false
+end
+local MELEE_ON = haveFile("melee_anims.txt")
+local function imported(list, on)
+	for i = 1, table.getn(list), 4 do
+		local k, alt = list[i], list[i + 3]
+		if on then ANIM[k] = {"BM_" .. k, "Medium/Strikes/HeavyAttacks/HeavyKnee", list[i + 1], nil, list[i + 2], alt = alt}
+		else ANIM[k] = ANIM[alt] end
+	end
+end
+imported(MELEE, MELEE_ON)
+imported(STORM, haveFile("storm_anims.txt"))
 local function m(anim, act, hurt, name, more)
 	local a = ANIM[anim]
 	local t = {a[1], a[2], a[3], a[4], a[5], act = act, hurt = hurt, name = name, alt = a.alt and ANIM[a.alt]}
@@ -95,10 +111,11 @@ local function m(anim, act, hurt, name, more)
 	return t
 end
 local SPARK, FIRE, BLAST = "ElectricalSpark01", "TorchImpact", "BottleRocketExplosion"
-local function guest(name, third, heavy, ground, special)
+local function guest(name, third, heavy, ground, special, jabs) -- jabs: the first two light blows, if not the boxer's
+	jabs = jabs or {"left", "right"}
 	special.air = special.air or {m("left", "launch", 2), m("right", "launch", 2), m("kick", "fall", 7)}
 	table.insert(COMBAT.STYLES, table.getn(COMBAT.STYLES), {name = name, groups = {"Boxing", "P_Striker", "Nemesis", "G_Striker"}, reach = 1.2,
-		light = {m("left"), m("right"), third}, heavy = heavy, ground = m(ground), special = special})
+		light = {m(jabs[1]), m(jabs[2]), third}, heavy = heavy, ground = m(ground), special = special})
 end
 guest("Mishima (Kazuya)", m("cross"), m("straight", "crumple", 8, "Demon God Fist", {stun = 2000}), "punch", {
 	wind = m("upper", "launch", 13, "Wind God Fist"), electric = m("upper", "launch", 13, "Electric Wind God Fist", {spark = true, fx = SPARK}),
@@ -117,14 +134,16 @@ guest("Ryu", m("cross"), m("straight", "crumple", 9, "Focus Attack", {stun = 220
 	demon = m("upper", "launch", 13, "Shoryuken", {safe = true}), sweep = m("low", "trip", 5, "Low kick"), tomb = m("hook", "fall", 10, "Heavy hook"),
 	splits = m("thrust", "fall", 13, "Joudan Sokutou Geri"), tornado = m("kick", "fall", 10, "Tatsumaki Senpukyaku"),
 	air = {m("left", "launch", 2), m("right", "launch", 2), m("upper", "fall", 10, "Shoryuken")}})
-guest("Captain Falcon", m("knee2"), m("ko", "fall", 27, "Falcon Punch", {delay = 500, glow = FIRE, fx = BLAST, say = "FALCON PUNCH!"}), "stomp", {
-	wind = m("super", "launch", 7, "Raptor Boost", {fx = FIRE}), demon = m("kick", "fall", 15, "Falcon Kick", {fx = FIRE}), sweep = m("legs", "launch", 12, "Down Tilt"),
-	tomb = m("upper", "fall", 17, "Falcon Dive", {fx = FIRE, through = true}), splits = m("boot2", "launch", 14, "Up Smash"), dsmash = m("legs", "trip", 18, "Down Smash"),
-	tornado = m("smash", "fall", 20, "Forward Smash", {fx = FIRE}), air = {m("boot2", "launch", 6, "Up Air"), m("boot2", "launch", 6, "Up Air"), m("knee2", "fall", 18, "Knee Smash", {fx = SPARK})}})
-guest("Mario", m("boot"), m("smash", "fall", 18, "Forward Smash", {fx = FIRE}), "stomp", {
-	wind = m("push", "crumple", 5, "Fireball", {shot = FIRE, fx = FIRE}), demon = m("super", "launch", 13, "Super Jump Punch", {safe = true}),
-	sweep = m("low", "launch", 9, "Down Tilt"), tomb = m("upper", "launch", 15, "Up Smash"), splits = m("legs", "trip", 16, "Down Smash"), twist = m("hook", "launch", 12, "Mario Tornado"),
-	tornado = m("round", "crumple", 10, "Cape", {stun = 0}), air = {m("boot2", "launch", 5, "Up Air"), m("boot2", "launch", 5, "Up Air"), m("smash", "fall", 15, "Meteor Punch", {fx = FIRE})}})
+guest("Captain Falcon", m("ca_knee"), m("ca_punch", "fall", 27, "Falcon Punch", {delay = not MELEE_ON and 500 or nil, glow = FIRE, fx = BLAST, say = "FALCON PUNCH!"}), "ca_stomp", {
+	wind = m("ca_raptor", "launch", 7, "Raptor Boost", {fx = FIRE}), demon = m("ca_fkick", "fall", 15, "Falcon Kick", {fx = FIRE}), sweep = m("ca_dtilt", "launch", 12, "Down Tilt"),
+	tomb = m("ca_dive", "fall", 17, "Falcon Dive", {fx = FIRE, through = true}), splits = m("ca_usmash", "launch", 14, "Up Smash"), dsmash = m("ca_dsmash", "trip", 18, "Down Smash"),
+	tornado = m("ca_fsmash", "fall", 20, "Forward Smash", {fx = FIRE}), air = {m("ca_uair", "launch", 6, "Up Air"), m("ca_uair", "launch", 6, "Up Air"), m("ca_knee", "fall", 18, "Knee Smash", {fx = SPARK})}},
+	{"ca_jab1", "ca_jab2"})
+guest("Mario", m("mr_jab3"), m("mr_fsmash", "fall", 18, "Forward Smash", {fx = FIRE}), "stomp", {
+	wind = m("mr_fireball", "crumple", 5, "Fireball", {shot = FIRE, fx = FIRE}), demon = m("mr_sjp", "launch", 13, "Super Jump Punch", {safe = true}),
+	sweep = m("mr_dtilt", "launch", 9, "Down Tilt"), tomb = m("mr_usmash", "launch", 15, "Up Smash"), splits = m("mr_dsmash", "trip", 16, "Down Smash"), twist = m("mr_tornado", "launch", 12, "Mario Tornado"),
+	tornado = m("mr_cape", "crumple", 10, "Cape", {stun = 0}), air = {m("mr_uair", "launch", 5, "Up Air"), m("mr_uair", "launch", 5, "Up Air"), m("mr_meteor", "fall", 15, "Meteor Punch", {fx = FIRE})}},
+	{"mr_jab1", "mr_jab2"})
 
 -- Advanced targeting: while locked on, Square is light, Triangle heavy, Circle special and Cross a jump; the stick, or a flick
 -- of the right stick, chooses the special. D-pad left/right goes back to the game's own controls and forth.

@@ -2,13 +2,13 @@ local ssub, sfind, slen, sgsub = string.sub, string.find, string.len, string.gsu
 -- mock game for the Vita menu (real Lua 5.0, float numbers). Run from the repository root:
 --   tools/vluac.exe -r test/test.lua
 local function readAll(p) local f = assert(io.open(p, 'r')) local t = f:read('*a') f:close() return t end
-local MENU_SRC = readAll('menu/menu.lua') do local a,b=string.find(MENU_SRC,'--@foe.lua\n',1,true) MENU_SRC=string.sub(MENU_SRC,1,a-1)..'do '..readAll('menu/foe.lua')..' end\n'..string.sub(MENU_SRC,b+1) end
+local MENU_SRC = readAll('menu/imported.lua') .. readAll('menu/menu.lua') do local a,b=string.find(MENU_SRC,'--@foe.lua\n',1,true) MENU_SRC=string.sub(MENU_SRC,1,a-1)..'do '..readAll('menu/foe.lua')..' end\n'..string.sub(MENU_SRC,b+1) end
 local function part(name, src) return assert(loadstring(src, name))() end
 ImportScript = function(f) -- the same parts as in tools/build.py
  if f == 'BModFgt.lua' then part('combat', readAll('menu/combat.lua'))
  elseif f == 'BModStr.lua' then part('street', readAll('menu/data.lua') .. 'BMDATA = {LANDMARKS, CLOTHES}\n' .. readAll('menu/street.lua')) part('race', readAll('menu/race.lua')) part('ninja', readAll('menu/ninja.lua'))
  elseif f == 'BModUi.lua' then for _, n in ipairs({'ui', 'text', 'lock', 'fight', 'maker'}) do part(n, readAll('menu/' .. n .. '.lua')) end
- elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'extra', 'tekken', 'hud', 'wheel'}) do part(n, readAll('menu/' .. n .. '.lua')) end elseif f == 'BModPho.lua' then for _, n in ipairs({'fpv', 'phone', 'level', 'together'}) do part(n, readAll('menu/' .. n .. '.lua')) end else error(f) end end
+ elseif f == 'BModMor.lua' then part('more', readAll('menu/more.lua')) elseif f == 'BModCar.lua' then for _, n in ipairs({'garage', 'extra', 'tekken', 'hud', 'wheel'}) do part(n, readAll('menu/' .. n .. '.lua')) end elseif f == 'BModPho.lua' then for _, n in ipairs({'fpv', 'phone', 'level', 'together', 'options'}) do part(n, readAll('menu/' .. n .. '.lua')) end else error(f) end end
 T=0 PAD={} LOG={} W={area=0,x=270,y=-110,z=6.4,hp=100,pp=200,mission=false,car=false,wep=-1,owned={},cl={},ctl=1,h=10}
 local function L(s) table.insert(LOG,T..' '..s) end
 GetTimer=function() return T end
@@ -465,8 +465,18 @@ do quiet() shut() W.mission=false W.wep=-1 W.x,W.y,W.z,W.hp=270,-110,6.4,200 FIG
    assert(wp==306 and ctl==1 and not WHEEL.open(),'took it '..wp) step(300) assert(sfind(FIGHTS.W.s,'|Super Sling|',1,true),FIGHTS.W.s)
    PAD[0]=true step(400) RS={1,0} step(100) RS={0,0} PAD[0]=nil step(100) assert(wp==300,'melee, on the left '..wp)
    PAD[0]=true step(100) PAD[0]=nil step(100) assert(wp==306,'a tap goes back '..wp)
+   has[300]=nil has[357]=true PAD[0]=true step(400) RS={1,0} step(100) assert(sfind(FIGHTS.V.s,'of 2',1,true),'the dropped bat is kept '..FIGHTS.V.s) PAD[11]=true step(60) PAD[11]=nil step(60)
+   PAD[7]=true step(60) PAD[7]=nil step(60) assert((wp==300 or wp==357) and not WHEEL.open(),'L, then Cross takes it '..wp) RS={0,0} step(100) assert(not WHEEL.open(),'shut while D-pad Left is held') PAD[0]=nil step(100)
+   PAD[0]=true step(400) RS={-0.7,0.7} step(100) RS={0,0} step(100) assert(wp==306 and not WHEEL.open(),'letting go of the stick takes it '..wp) PAD[0]=nil step(100)
    PAD[0]=true step(400) assert(WHEEL.open()) WHEEL.update(T,false) assert(ctl==1 and not WHEEL.open(),'a menu or a fight closes it') PAD[0]=nil step(100)
    PlayerHasWeapon,PedSetWeapon,PedGetWeapon,GetStickValue,PlayerSetControl=oPH,oSW,oGW,oGS,oCtl COP.x=W.x+1.2 held=held0 step(500) print('wheel ok') end
+  -- difficulty (options.lua): a preset sets five settings, damage taken is scaled, weather and day length go to the game
+  do local S=BM.S local o={S.take,S.give,S.foes,S.levels,S.st_smart} local rates={} local oT=ClockSetTickRate ClockSetTickRate=function(a,b) table.insert(rates,a) end
+   local wset={} local oW=WeatherSet WeatherSet=function(n) table.insert(wset,n) end WeatherGet=function() return wset[table.getn(wset)] or -1 end
+   S.take,S.give,S.foes,S.levels,S.st_smart=1,1,'Normal','Normal','Smart'
+   W.hp=150 step(100) S.take=0.5 W.hp=110 step(100) assert(W.hp==130,'half the damage '..W.hp) S.take=2 W.hp=150 step(100) W.hp=140 step(100) assert(W.hp==130,'twice the damage '..W.hp)
+   S.take=1 S.weather='Rain' step(1200) assert(wset[table.getn(wset)]==2,'rain') S.weather="Bully's own" S.day='4x as long' step(1200) assert(rates[table.getn(rates)]==15,'a longer day '..tostring(rates[table.getn(rates)]))
+   S.day='Normal' step(1200) S.take,S.give,S.foes,S.levels,S.st_smart=o[1],o[2],o[3],o[4],o[5] ClockSetTickRate=oT WeatherSet=oW print('options ok') end
   BM.S.hud='Classic' step(300) assert(shown[4]==true) BM.S.hud='Modern' step(300) BM.S.hud='Classic' step(100) ToggleHUDComponentVisibility=oldT print('hud ok') end
  -- tekken: 10-hit combos, dashes, directions, the unblockable, somebody else, rage
  local two=false PedFindInAreaXYZ=function() if two then return true,0,5,6 end return true,0,5 end local oldPos,oldIn,oldTree,fac=PedGetPosXYZ,PedIsInCombat,PedGetTargetPed,PedGetFaction local O2={x=0,y=0} local oldV=PedIsValid PedIsValid=function(p) return p==6 or oldV(p) end

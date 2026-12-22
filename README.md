@@ -17,7 +17,7 @@ the port never draws text that scripts print.
 | Cars | Spawn any car, tuning and paint, drive the nearest one, car power, friends ride along, Triangle enters any car, crash damage, speedometer |
 | Fight | Fighting style, **fighter controls**, **fight camera**, **lock-on**, **one-button combo** and which combo it does, combo list, **combo practice**, **your own style and combo**, reversing grabs, dodge, auto defence |
 | Jimmy | Weapons, unlocks and clothes, money multiplier |
-| World | How smart prefects, police and students are, dorm rooms open, time of day, weather |
+| World | Difficulty, how smart prefects, police and students are, dorm rooms open, time of day, weather, length of a day |
 | Cheats | Unlimited health, never wanted, unlimited ammo, 1-hit KO, super jump, infinite sprint, refill health, clear trouble |
 | Settings | Colour of the menu, what is shown on the screen |
 
@@ -200,7 +200,7 @@ With a quarter of his health left Jimmy is in **rage**: he hits harder, and one 
 **For every fighter:** R right after a blow lands is a substitution (Jimmy changes places with them; four, one back every seven seconds). R + D-pad Up charges power.
 The third Square with the stick ends the combo forward (sends them flying), back (launches) or sideways (stuns). Heavy blows push people into walls ("Knockback").
 
-**Weapon wheel** (hold D-pad Left): right stick picks a slot, Circle the next weapon in it, letting go takes it; a tap goes back to the weapon before.
+**Weapon wheel** (hold D-pad Left): right stick picks a slot, Circle, L or R the other weapons in it; Cross, letting go of the right stick or letting go of D-pad Left takes it; a tap goes back to the weapon before. It keeps the bats and other melee weapons the game drops.
 Needs the new plugin to be drawn; with the old one the bottom line names the choice.
 
 **First person** (R + D-pad Down, or the phone's Camera app): the right stick looks, the left stick walks where you look, every other button is as usual. It follows whoever

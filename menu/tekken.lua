@@ -1,4 +1,5 @@
--- BULLY MODERN for PS Vita - what the fighting games add to the fighter controls: attacks that change with the stick, attacks out of a dash,
+-- BULLY MODERN - what the fighting games add to the fighter controls: attacks that change with the stick, attacks out of a dash,
+-- The same code as on the PS Vita; change it there and here.
 -- 10-hit combos, unblockable moves, and three more fighters. combat.lua asks COMBAT.input what a button does and plays it.
 -- The order of the limbs in the 10-hit combos and the strings is the one of the games (1 left punch, 2 right punch, 3 left kick, 4 right kick).
 local m, SPARK, FIRE, BLAST = COMBAT.m, COMBAT.SPARK, COMBAT.FIRE, COMBAT.BLAST
@@ -66,7 +67,6 @@ KAZUYA.dir = {Tb = m("straight", "fall", 24, "Unblockable", {through = true, del
 -- are low, as in Tekken 6 (1 left punch, 2 right punch, 3 left kick, 4 right kick). A row is {name, {keys, animation, damage there}, ...}:
 -- keys = what was pressed: s f = Square with the stick sideways / forward, S F = the same with Triangle, then L = Square, H = Triangle.
 -- Steps that another row has already are only named. The last one knocks them down, all others stagger. up = the launcher after one light.
-local Q = {quick = 60} -- the next one comes at once
 local STRINGS = {
 	["Mishima (Kazuya)"] = {up = 20, {false, {"L", "left", 7}, {"LL", "right", 8}, {"LLL", "cross", 12}},
 		{"1,2,4,3", "L", "LL", {"LLH", "low", 10}, {"LLHH", "thrust", 25}, hidden = true}, -- that is his Finisher in the list
@@ -89,14 +89,13 @@ local STRINGS = {
 		{"Forward Tilt", {"f", "round", 9}}, {"Up Tilt", {"s", "upper", 8, "launch"}}, {"Down Smash, both sides", {"S", "legs", 16}, {"SH", "boot2", 12}}},
 	-- Naruto Storm Generations, the young Lee: nine blows, and after the fourth three ways on. LLLLH is up, d down, n sideways; r is out of a dash
 	["Rock Lee"] = {up = 20, part = 0.6, last = 1, does = "From Naruto Storm Generations.",
-		{"Strong Fist, 9 hits", {"L", "snap", 6.8}, {"LL", "left", 4}, {"LLL", "right", 3}, {"LLLL", "jab", 2.5}, {"LLLLL", "smash2", 1}, {"LLLLLL", "right", 5}, {"LLLLLLL", "round", 5},
-			{"LLLLLLLL", "push", 1, "crumple", {stun = 900}}, {"LLLLLLLLL", "smash", 6}},
-		{"Up: launcher", "L", "LL", "LLL", "LLLL", {"LLLLH", "boot", 2}, {"LLLLHL", "boot2", 1}, {"LLLLHLL", "snap", 1}, {"LLLLHLLL", "kick", 5, "launch"}},
-		{"Down: guard breaker", "L", "LL", "LLL", "LLLL", {"d", "snap", 1}, {"dL", "round", 1}, {"dLL", "smash", 8, "trip", {through = true}}, adv = true},
-		{"Side: nunchaku rush", "L", "LL", "LLL", "LLLL", {"n", "left", 1, nil, Q}, {"nL", "jab", 1, nil, Q}, {"nLL", "right", 1, nil, Q}, {"nLLL", "left", 1, nil, Q}, {"nLLLL", "right", 1, nil, Q},
-			{"nLLLLL", "jab", 1, nil, Q}, {"nLLLLLL", "right", 1, nil, Q}, {"nLLLLLLL", "left", 1, nil, Q}, {"nLLLLLLLL", "right", 1, nil, Q}, {"nLLLLLLLLL", "jab", 1, nil, Q},
-			{"nLLLLLLLLLL", "right", 1, nil, Q}, {"nLLLLLLLLLLL", "super", 5, "launch"}, adv = true},
-		{"Dash kicks", {"r", "kick", 3}, {"rL", "round", 3}, {"rLL", "boot2", 3}, {"rLLL", "axe", 6, "trip"}, adv = true}},
+		{"Strong Fist, 9 hits", {"L", "le_cmb00", 6.8}, {"LL", "le_cmb01", 4}, {"LLL", "le_cmb02", 3}, {"LLLL", "le_cmb03", 2.5}, {"LLLLL", "le_cmb04", 1}, {"LLLLLL", "le_cmb05", 5}, {"LLLLLLL", "le_cmb06", 5},
+			{"LLLLLLLL", "le_cmb07", 1, "crumple", {stun = 900}}, {"LLLLLLLLL", "le_cmb08", 6}},
+		{"Up: launcher", "L", "LL", "LLL", "LLLL", {"LLLLH", "le_cmb09", 2}, {"LLLLHL", "le_cmb10", 1}, {"LLLLHLL", "le_cmb11", 1}, {"LLLLHLLL", "le_cmb12", 5, "launch"}},
+		{"Down: guard breaker", "L", "LL", "LLL", "LLLL", {"d", "le_cmb13", 1}, {"dL", "le_cmb14", 1}, {"dLL", "le_cmb15", 8, "trip", {through = true}}, adv = true},
+		{"Side: nunchaku rush", "L", "LL", "LLL", "LLLL", {"n", "le_cmb16", 1}, {"nL", "le_cmb17", 1}, {"nLL", "le_cmb18", 1}, {"nLLL", "le_cmb19", 1}, {"nLLLL", "le_cmb20", 1},
+			{"nLLLLL", "le_cmb21", 1}, {"nLLLLLL", "le_cmb20", 1}, {"nLLLLLLL", "le_cmb21", 1}, {"nLLLLLLLL", "le_cmb20", 1}, {"nLLLLLLLLL", "le_cmb21", 1}, {"nLLLLLLLLLL", "le_cmb22", 1}, {"nLLLLLLLLLLL", "le_cmb23", 5, "launch"}, adv = true},
+		{"Dash kicks", {"r", "le_cmr00", 3}, {"rL", "le_cmr01", 3}, {"rLL", "le_cmr02", 3}, {"rLLL", "le_cmr03", 6, "trip"}, adv = true}},
 	["King"] = {up = 12, {false, {"L", "left", 7}, {"LL", "right", 15}, {"LLL", "hook", 10}},
 		{"f+2,2,2", {"f", "right", 12}, {"fL", "right", 14}, {"fLL", "straight", 21}}, {"b+1,2", {"s", "left", 13}, {"sL", "cross", 18}}, {"b+1,4", "s", {"sH", "thrust", 25}},
 		{"df+3,4", {"F", "knee", 17}, {"FH", "kick", 17}}, {"df+4,3,4", {"S", "low", 10}, {"SH", "kick", 14}, {"SHH", "thrust", 23}}},
@@ -195,8 +194,8 @@ table.insert(MARIO.rows, {"Tornado to meteor", "twist", "mair", "meteor", adv = 
 -- and the open gates as his super
 local LEE = COMBAT.find("Rock Lee")
 local lee = LEE.special
-for i, t in ipairs({{"boot", 2.5}, {"boot2", 2}, {"right", 2.5}, {"smash2", 2.2}, {"snap", 2.1}}) do lee["sky" .. i] = m(t[1], "launch", t[2], "Air hit") end
-lee.sky6 = m("axe", "fall", 9, "Smash down")
+for i, t in ipairs({{"le_cma00", 2.5}, {"le_cma01", 2}, {"le_cma02", 2.5}, {"le_cma03", 2.2}, {"le_cma04", 2.1}}) do lee["sky" .. i] = m(t[1], "launch", t[2], "Air hit") end
+lee.sky6 = m("le_cma05", "fall", 9, "Smash down")
 for i, t in ipairs({{"snap", 5.5}, {"left", 6}, {"right", 6.5}, {"jab", 3}, {"smash2", 3}}) do lee["gate" .. i] = m(t[1], "crumple", t[2] * 0.6, "Gate " .. i, {stun = 0}) end
 lee.gate6 = m("super", "launch", 5, "Gate 6")
 lee.reverse = m("axe", "fall", 16, "Reverse Lotus", {through = true, fx = BLAST})

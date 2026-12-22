@@ -14,7 +14,8 @@ local UP, DOWN, TRIANGLE = 2, 3, 9
 local OPEN_MS = 600
 local S = {god = false, wanted = false, ammo = false, ko = false, jump = false, clock = false, tri = true, sprint = false, money = 1,
 	map = false, info = false, anim = true, drag = true, power = 1, fightM = true, flow = true, auto = "Off", hits = true,
-	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, lk_auto = "When I attack", camera = "Fight club", bars = true, foes = "Normal", levels = "Normal", knock = true, stun = true, hudtest = "Off", hud = "Modern", fp = false, fp_fov = 75, fp_speed = 1, fp_invert = false, fp_head = "Steady", fp_body = true, fp_mission = false, style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then", wall = "Sunset", limit = "Smoother"}
+	combo = "Best", advanced = true, hints = false, lk_on = true, lk_mode = "Tap or hold", lk_dash = true, lk_auto = "When I attack", camera = "Fight club", bars = true, foes = "Normal", levels = "Normal", knock = true, stun = true, hudtest = "Off", hud = "Modern", fp = false, fp_fov = 75, fp_speed = 1, fp_invert = false, fp_head = "Steady", fp_body = true, fp_mission = false, style = 1, colour = "Gold", drift = true, phone = true, calls = "Now and then", wall = "Sunset", limit = "Smoother",
+	take = 1, give = 1, weather = "Bully's own", day = "Normal"} -- the last four: options.lua
 for k, v in pairs(STREET.DEFAULTS) do S[k] = v end
 BM.S = S
 local try, yes, is, down, send, notify, whole, hit = BM.try, BM.yes, BM.is, BM.down, BM.send, BM.notify, BM.whole, BM.hit
@@ -219,7 +220,7 @@ local function cheats(now)
 		oneHit()
 	elseif C.koT > 0 then
 		C.koT, C.hp = 0, {}
-		try(PedSetDamageGivenMultiplier, me, 2, 1)
+		try(PedSetDamageGivenMultiplier, me, 2, LIFE.damage())
 	end
 	if S.wanted then
 		local ok, p = try(PlayerGetPunishmentPoints)
@@ -344,7 +345,6 @@ end
 local function hour(h, label)
 	return {label, function() if free() then ClockSet(h, 0) notify(label) end end}
 end
-local function weather(n, label) return {label, function() try(WeatherSet, n) notify(label) end} end
 
 local districts = {
 	{"Pin this spot", PINS.add}, link("My pins", "pins"),
@@ -828,6 +828,7 @@ local function everyFrame(now)
 	FIGHT.update(now, UI.open or job ~= nil or CLUB.hold())
 	street(now)
 	LIFE.update(now)
+	OPTS.update(now)
 	PHONE.update(now)
 	LEVELS.update(now)
 	TOGETHER.update(now)
@@ -909,6 +910,7 @@ page("jimmy", "JIMMY", {
 	pick("Money multiplier", "money", {1, 2, 3, 5, 10}, true),
 }, LIFE.side)
 page("world", "WORLD", {
+	link("Difficulty", "difficulty"),
 	pick("Prefects and police", "st_smart", STREET.SMART), toggle("Smarter students", "st_people"), toggle("Dorm rooms open", "st_dorm"),
 	{"Skip 1 hour", function()
 		if not free() then return end
@@ -920,9 +922,7 @@ page("world", "WORLD", {
 	toggle("Freeze clock", "clock", function()
 		if S.clock then try(PauseGameClock) else try(UnpauseGameClock) end
 	end),
-	weather(0, "Weather 1"), weather(1, "Weather 2"), weather(2, "Weather 3"), weather(3, "Weather 4"),
-	weather(4, "Weather 5"), weather(5, "Weather 6"),
-	{"Normal weather", function() try(WeatherRelease) notify("Normal weather") end},
+	pick("Weather", "weather", OPTS.WEATHER), pick("Length of a day", "day", OPTS.DAYS),
 })
 
 page("map", "MAP", mapTop)
@@ -964,6 +964,7 @@ UI.keep(60, "camera", FIGHT.CAMERAS)
 UI.keep(61, "bars")
 UI.keep(62, "foes", FOE.LEVELS)
 UI.keep(75, "levels", LEVELS.MODES)
+UI.keep(76, "take") UI.keep(77, "give") UI.keep(78, "weather", OPTS.WEATHER) UI.keep(79, "day", OPTS.DAYS)
 UI.keep(63, "knock")
 UI.keep(72, "stun")
 UI.keep(64, "hud", HUD.STYLES)

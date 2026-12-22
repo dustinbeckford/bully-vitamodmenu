@@ -6,6 +6,9 @@
 - **The phone works indoors too:** in the school, the dorm, the hideouts and the shops. Not in missions, classes and minigames, or while you shop or try on clothes, because the game needs the D-pad there. Others still only call you outdoors.
 - **Fixed, the game's round clock under the health and power bars:** it came back after loading a save and after every knockout, because the game then forgets that the clock is switched off. The mod checks it all the time now.
 - **Fixed:** after a launcher, the next press sometimes ignored the stick and did the plain heavy move.
+- **Weapon wheel fixed:** it keeps every weapon Jimmy has had, also the bats and planks the game drops when he takes something else, and hands them back. Cross, or letting go of the right stick over a slot, takes the weapon; Circle, L and R go through the weapons in one slot. Weapons with ammo leave the wheel once they are used up.
+- **Difficulty, as in the PC version** (WORLD > Difficulty): Easy, Normal, Hard or Brutal at once, or each part by itself: damage Jimmy takes, damage he deals, smarter enemies, enemy levels, prefects and police.
+- **Weather by name** (Sunny, Cloudy, Rain, Fog, Bright sun, Storm, or Bully's own) and **the length of a day** (half, normal, or two, four or eight times as long), both kept, under WORLD.
 
 Tested against a mock of the game only, not yet on a Vita.
 
