@@ -83,12 +83,12 @@ local STRINGS = {
 		{"f+2,3,1", {"f", "right", 12, tk = "pl_f2"}, {"fH", "kick", 16, tk = "pl_f23"}, {"fHL", "hook", 22, tk = "pl_f231"}}, {"df+1,1,2", {"s", "left", 13, tk = "pl_df1"}, {"sL", "left", 9, tk = "pl_df11"}, {"sLL", "straight", 22, tk = "pl_df112"}},
 		{"df+3,4", {"F", "knee", 14, tk = "pl_df3"}, {"FH", "thrust", 17, tk = "pl_df34"}}, {"3,2", {"S", "kick", 16, tk = "pl_3"}, {"SL", "cross", 17, tk = "pl_32"}}},
 	-- Smash Bros. Melee: the jabs, tilts and smashes with their damage there
-	["Captain Falcon"] = {up = 20, part = 0.5, last = 1, does = "From Smash Bros. Melee.", {false, {"L", "left", 2}, {"LL", "right", 3}, {"LLL", "knee2", 8}},
-		{"Forward Tilt", {"f", "round", 11}}, {"Up Tilt", {"s", "axe", 13}}, {"Down Smash, both sides", {"S", "legs", 18}, {"SH", "boot2", 16}}},
-	["Mario"] = {up = 20, part = 0.5, last = 1, does = "From Smash Bros. Melee.", {false, {"L", "left", 3}, {"LL", "right", 2}, {"LLL", "boot", 5}},
-		{"Forward Tilt", {"f", "round", 9}}, {"Up Tilt", {"s", "upper", 8, "launch"}}, {"Down Smash, both sides", {"S", "legs", 16}, {"SH", "boot2", 12}}},
+	["Captain Falcon"] = {lh = "ca_raptor", up = 20, part = 0.5, last = 1, does = "From Smash Bros. Melee.", {false, {"L", "left", 2, tk = "ca_jab1"}, {"LL", "right", 3, tk = "ca_jab2"}, {"LLL", "knee2", 8, tk = "ca_knee"}},
+		{"Forward Tilt", {"f", "round", 11, tk = "ca_fkick"}}, {"Up Tilt", {"s", "axe", 13}}, {"Down Smash, both sides", {"S", "legs", 18, tk = "ca_dsmash"}, {"SH", "boot2", 16}}},
+	["Mario"] = {lh = "mr_usmash", up = 20, part = 0.5, last = 1, does = "From Smash Bros. Melee.", {false, {"L", "left", 3, tk = "mr_jab1"}, {"LL", "right", 2, tk = "mr_jab2"}, {"LLL", "boot", 5, tk = "mr_jab3"}},
+		{"Forward Tilt", {"f", "round", 9}}, {"Up Tilt", {"s", "upper", 8, "launch"}}, {"Down Smash, both sides", {"S", "legs", 16, tk = "mr_dsmash"}, {"SH", "boot2", 12}}},
 	-- Naruto Storm Generations, the young Lee: nine blows, and after the fourth three ways on. LLLLH is up, d down, n sideways; r is out of a dash
-	["Rock Lee"] = {up = 20, part = 0.6, last = 1, does = "From Naruto Storm Generations.",
+	["Rock Lee"] = {lh = "le_cmb12", up = 20, part = 0.6, last = 1, does = "From Naruto Storm Generations.",
 		{"Strong Fist, 9 hits", {"L", "le_cmb00", 6.8}, {"LL", "le_cmb01", 4}, {"LLL", "le_cmb02", 3}, {"LLLL", "le_cmb03", 2.5}, {"LLLLL", "le_cmb04", 1}, {"LLLLLL", "le_cmb05", 5}, {"LLLLLLL", "le_cmb06", 5},
 			{"LLLLLLLL", "le_cmb07", 1, "crumple", {stun = 900}}, {"LLLLLLLLL", "le_cmb08", 6}},
 		{"Up: launcher", "L", "LL", "LLL", "LLLL", {"LLLLH", "le_cmb09", 2}, {"LLLLHL", "le_cmb10", 1}, {"LLLLHLL", "le_cmb11", 1}, {"LLLLHLLL", "le_cmb12", 5, "launch"}},
@@ -105,14 +105,14 @@ local FIRST = {f = "Forward + Square", s = "Side + Square", F = "Forward + Trian
 for name, rows in pairs(STRINGS) do
 	local st = COMBAT.find(name)
 	st.rows = st.rows or {}
-	local own = {LH = m(rows.lh and COMBAT.ANIM[rows.lh] and rows.lh or "upper", "launch", rows.up * 0.3, "Launcher")} -- lh: his own launcher from Tekken 6, when it is installed
+	local own = {LH = m(rows.lh and COMBAT.ANIM[rows.lh] and rows.lh or "upper", "launch", rows.up * 0.3, "Launcher")} -- lh: his own launcher from his game, when it is installed
 	for _, t in ipairs(rows) do
 		local row, last, n = {(rows.does and "" or "String ") .. (t[1] or "")}, "", table.getn(t)
 		for i = 2, n do
 			local s = t[i]
 			if type(s) == "table" then
 				local key, ends = s[1], i == n and t[1]
-				local anim = s.tk and COMBAT.ANIM[s.tk] and s.tk or s[2] -- tk: the Tekken 6 animation of that blow, when it is installed (imported.lua)
+				local anim = s.tk and COMBAT.ANIM[s.tk] and s.tk or s[2] -- tk: the animation of that blow from his own game (Tekken 6, Melee), when it is installed (imported.lua)
 				local a = m(anim, "crumple", s[3] * (rows.part or 0.3), nil, {stun = 0})
 				if ends then a = m(anim, s[4] or s[2] == "low" and "trip" or "fall", s[3] * (rows.last or 0.45), t[1], {finish = s[4] ~= "launch"}) end
 				for k, v in pairs(s[5] or {}) do a[k] = v end

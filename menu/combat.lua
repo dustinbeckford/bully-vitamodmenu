@@ -1092,8 +1092,8 @@ function COMBAT.update(now, off)
 			end
 		else stepIn(now) end
 	elseif F.queued and now >= F.next and not F.jump then
-		-- a press from longer ago is forgotten
-		if now - F.queued.at >= (F.queued.keep or 500) or strike(now, F.queued) then
+		-- a press from longer ago is forgotten; counted from when it could first be used, so that one during a long blow is kept
+		if now - math.max(F.queued.at, F.next) >= (F.queued.keep or 500) or strike(now, F.queued) then
 			F.queued, F.queued2 = F.queued2, nil
 			if F.queued then F.queued.at = now end
 		end
