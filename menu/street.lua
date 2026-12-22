@@ -3,7 +3,7 @@
 -- Nothing in here waits; STREET.update(now) is called every frame. What differs between the two versions comes in
 -- through STREET.start(env): me() S notify(s) free() hold() sit() lesson() cross() tune(row, top, power, grip, brakes, steering).
 STREET = {speed = 0, hp = 100, discount = 1}
-STREET.DEFAULTS = {st_talk = true, st_smart = "Smart", st_people = true, st_crash = true, st_speedo = "km/h", st_guard = "Off", st_dodge = true, st_reverse = true, st_ride = true, st_dorm = true,
+STREET.DEFAULTS = {st_talk = true, st_smart = "Smart", st_people = true, st_crash = true, st_speedo = "km/h", st_guard = "Off", st_dodge = true, st_reverse = true, st_ride = true, st_dorm = true, st_handling = "Modern",
 	t_top = 1, t_acc = 1, t_grip = 1, t_brake = 1, t_steer = 1}
 STREET.SMART = {"Off", "Smart", "Hard"}
 STREET.GUARDS = {"Off", "Dodge", "Parry", "Both"}
@@ -512,6 +512,22 @@ end
 
 -- ============================================================ vehicles: speed, tuning, crashes
 local V = {}
+-- Modern handling: {rows, field, value, absolute}; a value without "a" is a percent of the game's own (after the weights).
+-- Fields of the handling table: 3 turn mass, 9 centre of mass height, 37 brake bias (front share), 40 traction loss,
+-- 41 traction bias (front share), 44 suspension damping, 49 how much a crash damages the car.
+STREET.HANDLING = {"Modern", "Classic"}
+STREET.MODERN = {
+	{{61, 64, 65, 62}, 3, 180},       -- a car turns like it weighs something: it no longer spins round on a flick of the stick
+	{{61, 64, 65, 62}, 37, 0.62, true}, -- brakes like a road car's, more at the front: braking hard no longer swings the rear out
+}
+function STREET.fixes()
+	if S.st_handling == "Classic" then return "" end
+	local t = {}
+	for _, f in ipairs(STREET.MODERN) do
+		for _, r in ipairs(f[1]) do table.insert(t, r .. ":" .. f[2] .. ":" .. f[3] .. (f[4] and "a" or "")) end
+	end
+	return table.concat(t, ",")
+end
 function STREET.weights() -- {row, percent of the game's own weight}: its sedans weigh 400 kg, less than two mopeds
 	return {{61, 300}, {65, 400}}
 end

@@ -46,6 +46,7 @@ add({
 	["My vehicles"] = "Cars and bikes that belong to you: they stay where you leave them, with their paint and tuning.",
 	["Tuning and paint"] = "Top speed, engine, grip, brakes, steering and colour of the kind of car you drive.",
 	["Friends ride along"] = "Your crew and friends take the free seats when you get in a car, and get out with you.",
+	["Handling"] = "Modern: cars have the weight to turn and the brakes of a road car, so they no longer spin on a flick or a hard stop. Classic: the game's own.",
 	["Speedometer"] = "Speed and state of the vehicle, at the bottom right.",
 	["Crashes hurt"] = "Hard crashes cost health.",
 	["Drive nearest vehicle"] = "Gets in the nearest car or bike, whoever is in it.",

@@ -83,6 +83,8 @@ static void poi_room(void) {
 
 #define TUNE_TABLE (BASE + 0xbb2030u + 0x14u)   // mod_HandlingManager: one row per kind of vehicle
 #include "tune.h"
+static char fix_want[1024]; // the handling list main.lua sent (op T)
+static int fix_dirty;
 static volatile struct { int alive, v, unit, hp; } speedo;
 
 // ---------------------------------------------------------------- mission circles
@@ -333,6 +335,14 @@ static void bridge(const char *s, int game_thread) {
 	if (op == 'W' || op == 'J') { hud_command(op, p); return; }
 	if (op == 'V') { wheel_command(p); return; }
 	if (op == 'A') { call_command(p); return; }
+	if (op == 'T') { // the handling list of street.lua (STREET.fixes); set once the table is there
+		int i = 0;
+		if (*p == ' ') p++;
+		while (p[i] && i < (int)sizeof fix_want - 1) { fix_want[i] = p[i]; i++; }
+		fix_want[i] = 0;
+		fix_dirty = 1;
+		return;
+	}
 	while (n < 6) { int v = num(&p); if (!p) break; a[n++] = v; }
 	if (op == 'K' && n == 2) { keep_set(a[0], a[1]); return; }
 	if (op == 'Q' && n == 1) { fps_aim = a[0] < 30 || a[0] > 60 ? 0 : a[0]; fps_set(); return; }
@@ -459,6 +469,7 @@ static void collect(void) {
 // when they are made, so it is put right as soon as the table is filled in (seen twice, half a second apart)
 static void weights(void) {
 	static int wait = 30, seen, done;
+	if (done && fix_dirty) { fix_dirty = 0; tune_fixes(fix_want); }
 	if (done || --wait > 0) return;
 	wait = 30;
 	if (!mapped(TUNE_TABLE) || !tune_row(61) || !tune_row(65)) { seen = 0; return; }

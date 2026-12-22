@@ -48,3 +48,52 @@ static int tune_weight(int r, int pct) {
 	f[H_INVMASS] /= k; f[H_MASS] *= k;
 	return 1;
 }
+
+// Single numbers of a row, as main.lua lists them: "row:field:value" (percent of the game's own value) or
+// "row:field:valuea" (the value itself), comma-separated. Only fields that change how a car handles are taken;
+// grip, brakes and steering stay with tune_set. Every list puts the old numbers back first.
+#define FIX_MAX 64
+static const unsigned long long fix_fields = (1ull << 3) | (1ull << 7) | (1ull << 8) | (1ull << 9) | (1ull << 37) | (1ull << 40) |
+	(1ull << 41) | (1ull << 43) | (1ull << 44) | (1ull << 47) | (1ull << 48) | (1ull << 49);
+static struct { short row, field; float old; } fix_kept[FIX_MAX];
+static int fix_nkept;
+static float *fix_old(int r, int f, volatile float *row) {
+	int i;
+	for (i = 0; i < fix_nkept; i++) if (fix_kept[i].row == r && fix_kept[i].field == f) return &fix_kept[i].old;
+	if (fix_nkept >= FIX_MAX) return 0;
+	fix_kept[fix_nkept].row = (short)r; fix_kept[fix_nkept].field = (short)f; fix_kept[fix_nkept].old = row[f];
+	return &fix_kept[fix_nkept++].old;
+}
+// numbers as main.lua writes them ("-0.62", "180"); the Vita plugin has no C library, so no strtod
+static float fix_num(const char **pp) {
+	const char *p = *pp;
+	float v = 0.0f, f = 0.1f;
+	int neg = 0;
+	if (*p == '-') { neg = 1; p++; }
+	while (*p >= '0' && *p <= '9') v = v * 10.0f + (float)(*p++ - '0');
+	if (*p == '.') { p++; while (*p >= '0' && *p <= '9') { v += f * (float)(*p++ - '0'); f *= 0.1f; } }
+	*pp = p;
+	return neg ? -v : v;
+}
+static int tune_fixes(const char *list) {
+	int i, n = 0;
+	const char *p = list;
+	for (i = 0; i < fix_nkept; i++) {
+		volatile float *row = tune_row(fix_kept[i].row);
+		if (row) row[fix_kept[i].field] = fix_kept[i].old;
+	}
+	while (p && *p) {
+		int r, f; float v; volatile float *row; float *old;
+		r = (int)fix_num(&p); if (*p != ':') break; p++;
+		f = (int)fix_num(&p); if (*p != ':') break; p++;
+		v = fix_num(&p);
+		row = tune_row(r);
+		if (row && f > 0 && f < 55 && (fix_fields >> f & 1) && (old = fix_old(r, f, row)) != 0) {
+			float to = *p == 'a' ? v : *old * v / 100.0f;
+			if (to == to && to > -1000.0f && to < 1000000.0f) { row[f] = to; n++; }
+		}
+		while (*p && *p != ',') p++;
+		if (*p == ',') p++;
+	}
+	return n;
+}

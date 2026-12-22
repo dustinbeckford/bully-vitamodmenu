@@ -809,6 +809,8 @@ STREET.start({S = S, notify = notify, me = function() return me end, lesson = FI
 	rode = SOCIAL.rode, painted = GARAGE.painted, bribed = function() LIFE.count("bribes") end,
 	sit = BM.sit, guard = function() return COMBAT.guard(GetTimer()) end, parried = FIGHT.parried,
 	tune = function(row, a, b, c, d, e) send("H " .. row .. " " .. a .. " " .. b .. " " .. c .. " " .. d .. " " .. e) end})
+local function sendFixes() send("T " .. STREET.fixes()) end -- Modern handling: the plugin puts it in the game's table
+sendFixes()
 local function street(now)
 	STREET.update(now)
 	RACE.update(now, UI.open or BM.busy ~= nil)
@@ -873,7 +875,8 @@ page("cars", "CARS", {link("Spawn a vehicle", "spawn"), link("Tuning and paint",
 	pick("Car power", "power", {1, 1.5, 2, 3}, true, function() T.powerT = 0 end),
 	toggle("Friends ride along", "st_ride"), toggle("Triangle takes any car", "tri"),
 	toggle("Get-in animation", "anim", function() T.failIn, T.failOut = 0, 0 end),
-	toggle("People can drag you out", "drag"), toggle("Crashes hurt", "st_crash"), pick("Speedometer", "st_speedo", STREET.UNITS)})
+	toggle("People can drag you out", "drag"), toggle("Crashes hurt", "st_crash"), pick("Speedometer", "st_speedo", STREET.UNITS),
+	pick("Handling", "st_handling", STREET.HANDLING, nil, sendFixes)})
 page("crew", "YOUR CREW", {
 	{"Recruit student", STREET.recruitNearest},
 	{"Crew: attack my target", STREET.attack, function() return STREET.crewSize() .. " of " .. STREET.MAX end},
@@ -964,7 +967,7 @@ UI.keep(60, "camera", FIGHT.CAMERAS)
 UI.keep(61, "bars")
 UI.keep(62, "foes", FOE.LEVELS)
 UI.keep(75, "levels", LEVELS.MODES)
-UI.keep(76, "take") UI.keep(77, "give") UI.keep(78, "weather", OPTS.WEATHER) UI.keep(79, "day", OPTS.DAYS)
+UI.keep(76, "take") UI.keep(77, "give") UI.keep(78, "weather", OPTS.WEATHER) UI.keep(79, "day", OPTS.DAYS) UI.keep(80, "st_handling", STREET.HANDLING)
 UI.keep(63, "knock")
 UI.keep(72, "stun")
 UI.keep(64, "hud", HUD.STYLES)
@@ -979,6 +982,7 @@ local function comboAt(put)
 	return i and list[i] or "Best"
 end
 function UI.onLoad()
+	sendFixes() -- a kept "Classic" counts from now
 	MAKER.load()
 	local n = table.getn(COMBAT.STYLES)
 	S.style = math.max(1, math.min(n, whole(S.style)))
