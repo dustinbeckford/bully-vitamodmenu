@@ -39,7 +39,7 @@ local function any(list) return list[math.random(table.getn(list))] end
 local function nameOf(who) local p = SOCIAL.PEOPLE[who] return p and p[1] or OTHERS[who] or "Unknown number" end
 local function textOf(who, id)
 	if id == INVITE and SOCIAL.PEOPLE[who] then return "Want to hang out at the " .. SOCIAL.PEOPLE[who][4] .. "?" end
-	return TEXTS[id] or "..."
+	return TEXTS[id] or CIRCLE and CIRCLE.text(id) or "..."
 end
 
 -- ============================================================ messages
@@ -142,6 +142,7 @@ end
 function PHONE.call(p) -- Jimmy calls somebody
 	if C then notify("You're on the phone already") return end
 	if is(MissionActive) or BM.busy then notify("Not right now") return end
+	if SOCIAL.busy(p) then return end -- a rival, or in class or out with friends: no answer
 	UI.close()
 	local c = {who = p.n, phase = "dial"}
 	if SOCIAL.today(p, "call") then

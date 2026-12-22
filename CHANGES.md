@@ -1,5 +1,10 @@
 ## Next version (not released yet)
 
+- **Rivals:** a friend you keep hitting until the friendship is gone becomes a rival. Rivals don't answer calls or messages, send taunts now and then, and sometimes pick a fight when you meet. A present that brings the friendship back makes peace. "Rivals pick fights" on the Cliques page switches the fights and taunts off.
+- **Cliques** (Friends > Cliques): what the Nerds, Jocks, Townies, Greasers, Preppies and Bullies think of you, from the game's own respect. Outings with their people raise it a little, a new rival lowers it, and a clique that likes you makes its people warm to you quicker. When a clique's opinion moves a step, somebody from it sends a message.
+- **Meeting friends around school and town:** friends greet Jimmy when they see him, and that counts for the friendship once a day. Going steady, she always recognises him and never fights him, says hello when they meet, and writes in the morning and at night.
+- **Who has time:** friends are in class from 9 to 11:30 and 1 to 3:30 (townies don't go to school), and on most days out with their own friends for a while in the afternoon or evening. The friend page shows it under "Right now". Going steady has no limit of one outing a day.
+
 - **Modern car handling** (Cars: "Handling", Modern or Classic): sedans, the taxi, the limo, the police SUV and the trucks get the weight to turn of a real car and brakes with more of the work at the front, so a flick of the stick or a hard stop no longer spins them round. Classic is the game's own. Shared with the PC version; the plugin puts it in the game's handling table. Not yet tried on a Vita.
 - **New fighting style: Rock Lee**, after Naruto Storm Generations. A nine-hit combo with three ways on after the fourth blow, six hits in the air, dash kicks, Leaf Whirlwind, Primary Lotus, and the gates as his super.
 - **Captain Falcon and Mario rebuilt after Smash Bros. Melee:** its damage, its jabs, tilts and smash attacks, and their own attacks in a jump and in the air. New moves: Down Smash, Back Air and Up Smash for Falcon, Mario Tornado, Drill Kicks, Back Throw and up airs for Mario.

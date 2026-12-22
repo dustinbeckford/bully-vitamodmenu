@@ -52,7 +52,7 @@ def without_names(b):
     return b''.join(out)
 
 
-PARTS = ['BModMenu', 'BModStr', 'BModFgt', 'BModUi', 'BModMor', 'BModCar', 'BModPho']
+PARTS = ['BModMenu', 'BModStr', 'BModFgt', 'BModUi', 'BModMor', 'BModCar', 'BModPho', 'BModCir']
 
 
 def main():
@@ -65,7 +65,7 @@ def main():
 
     tmp = tempfile.mkdtemp()
     menu_dir = os.path.join(ROOT, 'menu')
-    # the game takes scripts of less than 100,000 bytes, so there are seven: BModMenu imports the others
+    # the game takes scripts of less than 100,000 bytes, so there are eight: BModMenu imports the others
     def write(name, text): open(os.path.join(tmp, name), 'w', encoding='utf-8', newline='\n').write(text)
     def part(name): return open(os.path.join(menu_dir, name), encoding='utf-8').read()
     # the Vita never has the Tekken 6 animations of the PC (converted from the user's own copy), so their list stays out
@@ -78,6 +78,7 @@ def main():
     write('BModMor.lua', part('more.lua'))
     write('BModCar.lua', part('garage.lua') + scope('extra.lua') + scope('tekken.lua') + scope('hud.lua') + scope('wheel.lua'))
     write('BModPho.lua', scope('fpv.lua') + part('phone.lua') + scope('level.lua') + scope('together.lua') + scope('options.lua'))
+    write('BModCir.lua', part('circle.lua'))
 
     def comp(p):
         o = os.path.join(tmp, os.path.basename(p) + 'c')

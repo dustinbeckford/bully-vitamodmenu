@@ -46,6 +46,8 @@ add({
 	["My vehicles"] = "Cars and bikes that belong to you: they stay where you leave them, with their paint and tuning.",
 	["Tuning and paint"] = "Top speed, engine, grip, brakes, steering and colour of the kind of car you drive.",
 	["Friends ride along"] = "Your crew and friends take the free seats when you get in a car, and get out with you.",
+	["Rivals pick fights"] = "A friend you keep hitting until the friendship is gone becomes a rival: no calls, taunting messages, and now and then a fight when you meet. A present that brings the friendship back makes peace.",
+	["Cliques"] = "What each clique thinks of you, from the game's own respect. A clique that likes you makes its people warm to you quicker.",
 	["Handling"] = "Modern: cars have the weight to turn and the brakes of a road car, so they no longer spin on a flick or a hard stop. Classic: the game's own.",
 	["Speedometer"] = "Speed and state of the vehicle, at the bottom right.",
 	["Crashes hurt"] = "Hard crashes cost health.",

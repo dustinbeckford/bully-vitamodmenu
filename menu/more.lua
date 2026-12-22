@@ -285,7 +285,7 @@ local PEOPLE = {
 }
 local GIFTS = {{"Sweets", 300}, {"Comic", 400}, {"Book", 400}, {"Soda", 150}}
 local STEPS = {{85, "Best friend"}, {60, "Close friend"}, {30, "Friend"}, {10, "Acquaintance"}, {0, "Stranger"}}
-local DID = {text = 1, gift = 2, help = 4, out = 8, ride = 16, call = 32, day = 64, race = 128, meal = 256, study = 512, team = 1024, treat = 2048}
+local DID = {text = 1, gift = 2, help = 4, out = 8, ride = 16, call = 32, day = 64, race = 128, meal = 256, study = 512, team = 1024, treat = 2048, met = 4096, morning = 8192, night = 16384, taunt = 32768} -- the last four: circle.lua
 local O = {t = 0}
 for i, p in ipairs(PEOPLE) do p.at, p.n = 196 + 4 * i, i end
 for _, n in ipairs({3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) do PEOPLE[n].may = true end -- the same ten as on the PC
@@ -293,11 +293,13 @@ local function steady(p) return get(106, 0) == p.n end
 local function like(p) return steady(p) and 100 or get(p.at, 5) end -- always, whatever happens in the story
 local function status(p)
 	if steady(p) then return "Going steady" end
+	if CIRCLE and CIRCLE.rival(p) then return "Rival" end
 	for _, s in ipairs(STEPS) do if like(p) >= s[1] then return s[2] end end return "Stranger" end
 local function change(p, n)
 	if steady(p) then return end
 	local before = status(p)
 	if n > 0 then n = n * (1 + 0.25 * perk("charm")) end
+	if n > 0 and CIRCLE then n = n * CIRCLE.warmth(p) end -- a clique that likes Jimmy makes friends quicker
 	set(p.at, math.max(0, math.min(100, whole(like(p) + n))))
 	if n > 0 and status(p) ~= before then UI.toast(p[1] .. ": " .. status(p), "You get on better and better", "gold") end
 end
@@ -342,7 +344,9 @@ local function canMeet()
 	if O.out then notify("You're already out with " .. O.out.p[1]) return false end
 	return true
 end
+local function busy(p, invited) return CIRCLE and CIRCLE.busy(p, invited) end -- a rival, or in class or out with friends (circle.lua)
 local function help(p)
+	if busy(p) then return end
 	if like(p) < 30 then UI.toast(p[1], "Why would I help you?", "phone") return end
 	if not canMeet() then return end
 	if did(p, "help") then notify(p[1] .. " already helped you today") return end
@@ -370,6 +374,7 @@ local function endOuting(text, good)
 	local n = 12
 	if o.place[1] == o.p[4] then n = 17 end
 	change(o.p, n)
+	if CIRCLE then CIRCLE.outing(o.p) end
 	LIFE.count("outings")
 	LIFE.earn(o.mode and 250 or 100)
 	PlayerSetHealth(maxHealth())
@@ -382,10 +387,11 @@ local function heading(o, l) -- the next place
 	BM.goal(o.label, l[2], l[3])
 end
 local function goOut(p, spot, invited, mode, more) -- mode: "stay", "day" with more places, "race" (together.lua)
+	if busy(p, invited) then return end
 	if like(p) < 10 and not invited then UI.toast(p[1], "I hardly know you.", "phone") return end
 	if not canMeet() then return end
 	local once = mode or "out"
-	if mode ~= "stay" and did(p, once) then notify(mode and "Tomorrow again" or "You already went out with " .. p[1] .. " today") return end
+	if mode ~= "stay" and did(p, once) and (mode or not steady(p)) then notify(mode and "Tomorrow again" or "You already went out with " .. p[1] .. " today") return end
 	UI.close()
 	BM.job(function()
 		STREET.dismiss(true)
@@ -466,7 +472,7 @@ local function invites(now)
 	O.nextInv = now + math.random(360000, 720000)
 	local may = {}
 	for _, p in ipairs(PEOPLE) do
-		if like(p) >= 20 and not did(p, "out") then for i = 1, steady(p) and 3 or 1 do table.insert(may, p) end end -- three times as likely
+		if like(p) >= 20 and not did(p, "out") and not (CIRCLE and (CIRCLE.rival(p) or CIRCLE.away(p))) then for i = 1, steady(p) and 3 or 1 do table.insert(may, p) end end -- three times as likely
 	end
 	local n = table.getn(may)
 	if n == 0 then return end
@@ -474,6 +480,7 @@ local function invites(now)
 	O.inv = {p = p, place = favourite(p), t = now}
 	if not PHONE.invite(p.n) then PHONE.receive(p.n, 21) end -- a call or a message
 end
+SOCIAL.busy = busy
 SOCIAL.PEOPLE, SOCIAL.like, SOCIAL.change, SOCIAL.today, SOCIAL.did, SOCIAL.goOut, SOCIAL.favourite = PEOPLE, like, change, today, did, goOut, favourite -- for phone.lua
 function SOCIAL.who() return O.who or PEOPLE[1] end
 function SOCIAL.show(p) O.who = p UI.push("friend") end
@@ -486,6 +493,7 @@ function SOCIAL.accept()
 	goOut(i.p, i.place, true)
 end
 function SOCIAL.write(p)
+	if CIRCLE and CIRCLE.rival(p) then busy(p) return end
 	if not today(p, "text") then notify(p[1] .. " hasn't answered yet. Try tomorrow.") return end
 	change(p, 2)
 	notify("Message sent")
@@ -502,6 +510,7 @@ local function quarrels(now) -- hitting a friend costs friendship
 					O["hit" .. i] = now + 60000
 					if steady(p) then UI.toast(p[1], "Careful! It's me!", "phone")
 					elseif like(p) > 5 then change(p, -12) UI.toast(p[1], "What was THAT for?!", "bad") end
+					if CIRCLE then CIRCLE.hit(p) end
 				end
 			end
 		end
@@ -527,6 +536,12 @@ SOCIAL.env = {apply = apply, partner = function() return PEOPLE[get(106, 0)] end
 	go = function(p, l, mode) local spot = l and table.remove(l, 1) goOut(p, spot, true, mode, l) end,
 	job = function(f) BM.job(function() f(BM.pause) end) end, finish = function(o, text, good) if O.out == o then endOuting(text, good) end end,
 	team = function(p) CLUB.team(p) end}
+local function nowWord(p)
+	if not CIRCLE then return "Free" end
+	if CIRCLE.rival(p) then return "Not talking to you" end
+	local _, w = CIRCLE.away(p)
+	return w or "Free"
+end
 UI.page("friend", "FRIEND", function()
 	local p = O.who or PEOPLE[1]
 	local items = {{"Write a message", function() SOCIAL.write(p) end, d = "Once a day. Keeps the friendship going. The answer comes a little later."},
@@ -554,7 +569,8 @@ UI.page("friend", "FRIEND", function()
 		table.insert(items, e)
 	end
 	return items
-end, function() local p = O.who or PEOPLE[1] return {{p[1], status(p), like(p)}, {"Favourite place", p[4]}, {"Likes", p[3]}} end)
+end, function() local p = O.who or PEOPLE[1] return {{p[1], status(p), like(p)}, {"Favourite place", p[4]}, {"Likes", p[3]},
+	{"Clique", CIRCLE and CIRCLE.cliqueName(CIRCLE.cliqueOf(p)) or "-"}, {"Right now", nowWord(p)}} end)
 UI.page("together", "TOGETHER", function()
 	local p = SOCIAL.env.partner()
 	local items = {}
@@ -577,6 +593,7 @@ UI.page("friends", "FRIENDS", function()
 		table.insert(items, {"Accept: " .. O.inv.p[1], SOCIAL.accept, d = "Wants to hang out at the " .. O.inv.place[1] .. "."})
 	end
 	table.insert(items, UI.link("Your crew", "crew", "Recruit students, give orders, pay off prefects and police."))
+	if CIRCLE then table.insert(items, UI.link("Cliques", "cliques", "What each clique thinks of you, from the game's own respect. Outings with their people help.")) end
 	for _, p in ipairs(PEOPLE) do
 		local q = p
 		table.insert(items, {q[1], function() O.who = q UI.push("friend") end, function() return status(q) end, to = true, side = function() return {{"Friendship", status(q), like(q)}, {"Likes", q[3]}} end})
