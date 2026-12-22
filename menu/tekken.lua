@@ -68,20 +68,20 @@ KAZUYA.dir = {Tb = m("straight", "fall", 24, "Unblockable", {through = true, del
 -- keys = what was pressed: s f = Square with the stick sideways / forward, S F = the same with Triangle, then L = Square, H = Triangle.
 -- Steps that another row has already are only named. The last one knocks them down, all others stagger. up = the launcher after one light.
 local STRINGS = {
-	["Mishima (Kazuya)"] = {up = 20, {false, {"L", "left", 7}, {"LL", "right", 8}, {"LLL", "cross", 12}},
-		{"1,2,4,3", "L", "LL", {"LLH", "low", 10}, {"LLHH", "thrust", 25}, hidden = true}, -- that is his Finisher in the list
-		{"df+1,f+2", {"f", "left", 11}, {"fL", "straight", 22}}, {"df+1,4", "f", {"fH", "kick", 15}},
-		{"b+2,4,1", {"s", "hook", 12}, {"sH", "kick", 12}, {"sHL", "straight", 22}},
-		{"df+3,2,1", {"F", "knee", 13}, {"FL", "right", 15}, {"FLL", "straight", 21}}, {"4,3", {"S", "kick", 21}, {"SH", "thrust", 18}}},
-	["Jin Kazama"] = {up = 15, {false, {"L", "left", 7}, {"LL", "right", 12}, {"LLL", "thrust", 20}}, {"1,2,4", "L", "LL", {"LLH", "kick", 25}, hidden = true},
-		{"df+1,4", {"f", "left", 12}, {"fH", "thrust", 18}}, {"2,1,4", {"s", "right", 9}, {"sL", "left", 9}, {"sLH", "kick", 18}}, {"2,4", "s", {"sH", "kick", 16}},
-		{"f+3,3,df+3", {"F", "thrust", 16}, {"FH", "kick", 20}, {"FHH", "knee", 13}}, {"3,1,4", {"S", "kick", 19}, {"SL", "left", 7}, {"SLH", "low", 18}}},
-	["Heihachi Mishima"] = {up = 14, {false, {"L", "left", 7}, {"LL", "right", 8}, {"LLL", "cross", 12}}, {"1,2,2,1", "L", "LL", "LLL", {"LLLL", "hook", 20}},
-		{"f+2,1", {"f", "cross", 21}, {"fL", "hook", 20}}, {"b+1,2", {"s", "left", 11}, {"sL", "right", 16}}, {"b+1,4", "s", {"sH", "low", 10}},
-		{"3,4", {"F", "knee", 15}, {"FH", "thrust", 20}}, {"b+4,3", {"S", "kick", 20}, {"SH", "thrust", 25}}},
-	["Paul Phoenix"] = {up = 13, {false, {"L", "left", 7}, {"LL", "right", 12}, {"LLL", "thrust", 7}}, {"1,2,3,1,2", "L", "LL", "LLL", {"LLLL", "left", 9}, {"LLLLL", "straight", 30}},
-		{"f+2,3,1", {"f", "right", 12}, {"fH", "kick", 16}, {"fHL", "hook", 22}}, {"df+1,1,2", {"s", "left", 13}, {"sL", "left", 9}, {"sLL", "straight", 22}},
-		{"df+3,4", {"F", "knee", 14}, {"FH", "thrust", 17}}, {"3,2", {"S", "kick", 16}, {"SL", "cross", 17}}},
+	["Mishima (Kazuya)"] = {lh = "kz_df2", up = 20, {false, {"L", "left", 7, tk = "kz_1"}, {"LL", "right", 8, tk = "kz_12"}, {"LLL", "cross", 12, tk = "kz_122"}},
+		{"1,2,4,3", "L", "LL", {"LLH", "low", 10, tk = "kz_124"}, {"LLHH", "thrust", 25, tk = "kz_1243"}, hidden = true}, -- that is his Finisher in the list
+		{"df+1,f+2", {"f", "left", 11, tk = "kz_df1"}, {"fL", "straight", 22, tk = "kz_df1f2"}}, {"df+1,4", "f", {"fH", "kick", 15, tk = "kz_df14"}},
+		{"b+2,4,1", {"s", "hook", 12, tk = "kz_b2"}, {"sH", "kick", 12, tk = "kz_b24"}, {"sHL", "straight", 22, tk = "kz_b241"}},
+		{"df+3,2,1", {"F", "knee", 13, tk = "kz_df3"}, {"FL", "right", 15, tk = "kz_df32"}, {"FLL", "straight", 21, tk = "kz_df321"}}, {"4,3", {"S", "kick", 21, tk = "kz_4"}, {"SH", "thrust", 18, tk = "kz_43"}}},
+	["Jin Kazama"] = {lh = "jn_df2", up = 15, {false, {"L", "left", 7, tk = "jn_1"}, {"LL", "right", 12, tk = "jn_12"}, {"LLL", "thrust", 20, tk = "jn_123"}}, {"1,2,4", "L", "LL", {"LLH", "kick", 25, tk = "jn_124"}, hidden = true},
+		{"df+1,4", {"f", "left", 12, tk = "jn_df1"}, {"fH", "thrust", 18, tk = "jn_df14"}}, {"2,1,4", {"s", "right", 9, tk = "jn_2"}, {"sL", "left", 9, tk = "jn_21"}, {"sLH", "kick", 18, tk = "jn_df14"}}, {"2,4", "s", {"sH", "kick", 16, tk = "jn_24"}},
+		{"f+3,3,df+3", {"F", "thrust", 16, tk = "jn_f3"}, {"FH", "kick", 20, tk = "jn_f33"}, {"FHH", "knee", 13, tk = "jn_f33d3"}}, {"3,1,4", {"S", "kick", 19, tk = "jn_3"}, {"SL", "left", 7, tk = "jn_31"}, {"SLH", "low", 18, tk = "jn_314"}}},
+	["Heihachi Mishima"] = {lh = "hh_df2", up = 14, {false, {"L", "left", 7, tk = "hh_1"}, {"LL", "right", 8, tk = "hh_12"}, {"LLL", "cross", 12, tk = "hh_122"}}, {"1,2,2,1", "L", "LL", "LLL", {"LLLL", "hook", 20, tk = "hh_1221"}},
+		{"f+2,1", {"f", "cross", 21, tk = "hh_f2"}, {"fL", "hook", 20, tk = "hh_f21"}}, {"b+1,2", {"s", "left", 11, tk = "hh_b1"}, {"sL", "right", 16, tk = "hh_b12"}}, {"b+1,4", "s", {"sH", "low", 10, tk = "hh_b14"}},
+		{"3,4", {"F", "knee", 15, tk = "hh_3"}, {"FH", "thrust", 20, tk = "hh_34"}}, {"b+4,3", {"S", "kick", 20, tk = "hh_b4"}, {"SH", "thrust", 25, tk = "hh_b43"}}},
+	["Paul Phoenix"] = {lh = "pl_df2", up = 13, {false, {"L", "left", 7, tk = "pl_1"}, {"LL", "right", 12, tk = "pl_12"}, {"LLL", "thrust", 7, tk = "pl_123"}}, {"1,2,3,1,2", "L", "LL", "LLL", {"LLLL", "left", 9, tk = "pl_1231"}, {"LLLLL", "straight", 30, tk = "pl_12312"}},
+		{"f+2,3,1", {"f", "right", 12, tk = "pl_f2"}, {"fH", "kick", 16, tk = "pl_f23"}, {"fHL", "hook", 22, tk = "pl_f231"}}, {"df+1,1,2", {"s", "left", 13, tk = "pl_df1"}, {"sL", "left", 9, tk = "pl_df11"}, {"sLL", "straight", 22, tk = "pl_df112"}},
+		{"df+3,4", {"F", "knee", 14, tk = "pl_df3"}, {"FH", "thrust", 17, tk = "pl_df34"}}, {"3,2", {"S", "kick", 16, tk = "pl_3"}, {"SL", "cross", 17, tk = "pl_32"}}},
 	-- Smash Bros. Melee: the jabs, tilts and smashes with their damage there
 	["Captain Falcon"] = {up = 20, part = 0.5, last = 1, does = "From Smash Bros. Melee.", {false, {"L", "left", 2}, {"LL", "right", 3}, {"LLL", "knee2", 8}},
 		{"Forward Tilt", {"f", "round", 11}}, {"Up Tilt", {"s", "axe", 13}}, {"Down Smash, both sides", {"S", "legs", 18}, {"SH", "boot2", 16}}},
@@ -96,24 +96,25 @@ local STRINGS = {
 		{"Side: nunchaku rush", "L", "LL", "LLL", "LLLL", {"n", "le_cmb16", 1}, {"nL", "le_cmb17", 1}, {"nLL", "le_cmb18", 1}, {"nLLL", "le_cmb19", 1}, {"nLLLL", "le_cmb20", 1},
 			{"nLLLLL", "le_cmb21", 1}, {"nLLLLLL", "le_cmb20", 1}, {"nLLLLLLL", "le_cmb21", 1}, {"nLLLLLLLL", "le_cmb20", 1}, {"nLLLLLLLLL", "le_cmb21", 1}, {"nLLLLLLLLLL", "le_cmb22", 1}, {"nLLLLLLLLLLL", "le_cmb23", 5, "launch"}, adv = true},
 		{"Dash kicks", {"r", "le_cmr00", 3}, {"rL", "le_cmr01", 3}, {"rLL", "le_cmr02", 3}, {"rLLL", "le_cmr03", 6, "trip"}, adv = true}},
-	["King"] = {up = 12, {false, {"L", "left", 7}, {"LL", "right", 15}, {"LLL", "hook", 10}},
-		{"f+2,2,2", {"f", "right", 12}, {"fL", "right", 14}, {"fLL", "straight", 21}}, {"b+1,2", {"s", "left", 13}, {"sL", "cross", 18}}, {"b+1,4", "s", {"sH", "thrust", 25}},
-		{"df+3,4", {"F", "knee", 17}, {"FH", "kick", 17}}, {"df+4,3,4", {"S", "low", 10}, {"SH", "kick", 14}, {"SHH", "thrust", 23}}},
+	["King"] = {lh = "kg_df2", up = 12, {false, {"L", "left", 7, tk = "kg_1"}, {"LL", "right", 15, tk = "kg_12"}, {"LLL", "hook", 10, tk = "kg_121"}},
+		{"f+2,2,2", {"f", "right", 12, tk = "kg_f2"}, {"fL", "right", 14, tk = "kg_f22"}, {"fLL", "straight", 21, tk = "kg_f222"}}, {"b+1,2", {"s", "left", 13, tk = "kg_b1"}, {"sL", "cross", 18, tk = "kg_b12"}}, {"b+1,4", "s", {"sH", "thrust", 25, tk = "kg_b14"}},
+		{"df+3,4", {"F", "knee", 17, tk = "kg_df3"}, {"FH", "kick", 17, tk = "kg_df34"}}, {"df+4,3,4", {"S", "low", 10, tk = "kg_df4"}, {"SH", "kick", 14, tk = "kg_df43"}, {"SHH", "thrust", 23, tk = "kg_df434"}}},
 }
 local STEP = {L = "L1", LL = "L2", LLL = "L3", LLH = "finisher"}
 local FIRST = {f = "Forward + Square", s = "Side + Square", F = "Forward + Triangle", S = "Side + Triangle", d = "Down + Square", n = "Side + Square", r = "Dash, then Square"}
 for name, rows in pairs(STRINGS) do
 	local st = COMBAT.find(name)
 	st.rows = st.rows or {}
-	local own = {LH = m("upper", "launch", rows.up * 0.3, "Launcher")}
+	local own = {LH = m(rows.lh and COMBAT.ANIM[rows.lh] and rows.lh or "upper", "launch", rows.up * 0.3, "Launcher")} -- lh: his own launcher from Tekken 6, when it is installed
 	for _, t in ipairs(rows) do
 		local row, last, n = {(rows.does and "" or "String ") .. (t[1] or "")}, "", table.getn(t)
 		for i = 2, n do
 			local s = t[i]
 			if type(s) == "table" then
 				local key, ends = s[1], i == n and t[1]
-				local a = m(s[2], "crumple", s[3] * (rows.part or 0.3), nil, {stun = 0})
-				if ends then a = m(s[2], s[4] or s[2] == "low" and "trip" or "fall", s[3] * (rows.last or 0.45), t[1], {finish = s[4] ~= "launch"}) end
+				local anim = s.tk and COMBAT.ANIM[s.tk] and s.tk or s[2] -- tk: the Tekken 6 animation of that blow, when it is installed (imported.lua)
+				local a = m(anim, "crumple", s[3] * (rows.part or 0.3), nil, {stun = 0})
+				if ends then a = m(anim, s[4] or s[2] == "low" and "trip" or "fall", s[3] * (rows.last or 0.45), t[1], {finish = s[4] ~= "launch"}) end
 				for k, v in pairs(s[5] or {}) do a[k] = v end
 				a.how, a.tap = "Square", "Tap"
 				if key == last .. "H" then a.how, a.tap = "Triangle", "Hold" end

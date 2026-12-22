@@ -88,7 +88,7 @@ local ANIM = {
 	round = {"G_Johnny", "Cinematic/AAA9WW2B/AAD3O3RI/HeavyAttacks/RoundHouseKick_L", 620, "/", 290, alt = "kick"},
 	axe = {"G_Johnny", "Cinematic/AAA9WW2B/AAD3O3RI/HeavyAttacks/RoundHouseKick_L/AxeKicks/AASQPXOP", 1100, "/", 600, alt = "thrust"},
 }
-local MELEE, STORM = IMPORTED and IMPORTED.MELEE or {}, IMPORTED and IMPORTED.STORM or {} -- imported.lua
+local MELEE, STORM, TEKKEN = IMPORTED and IMPORTED.MELEE or {}, IMPORTED and IMPORTED.STORM or {}, IMPORTED and IMPORTED.TEKKEN or {} -- imported.lua
 local function haveFile(name)
 	local ok, f = pcall(OpenFile, name, "rb")
 	if ok and f then pcall(CloseFile, f) return true end
@@ -98,12 +98,13 @@ local MELEE_ON = haveFile("melee_anims.txt")
 local function imported(list, on)
 	for i = 1, table.getn(list), 4 do
 		local k, alt = list[i], list[i + 3]
-		if on then ANIM[k] = {"BM_" .. k, "Medium/Strikes/HeavyAttacks/HeavyKnee", list[i + 1], nil, list[i + 2], alt = alt}
+		if on then ANIM[k] = {"BM_" .. string.sub(k, 1, 2), "Medium/Strikes/HeavyAttacks/" .. k, list[i + 1], nil, list[i + 2], alt = alt} -- one tree for each fighter (a character takes only 50 trees)
 		else ANIM[k] = ANIM[alt] end
 	end
 end
 imported(MELEE, MELEE_ON)
 imported(STORM, haveFile("storm_anims.txt"))
+imported(TEKKEN, haveFile("tekken_anims.txt"))
 local function m(anim, act, hurt, name, more)
 	local a = ANIM[anim]
 	local t = {a[1], a[2], a[3], a[4], a[5], act = act, hurt = hurt, name = name, alt = a.alt and ANIM[a.alt]}
@@ -169,7 +170,7 @@ for name, mv in pairs(SIGNATURE) do
 		tomb = m("knee", "launch", 6, "Rising knee"), splits = m("thrust", "fall", 9, "Front kick"), sweep = m("low", "trip", 5, "Low kick")}
 end
 COMBAT.find_ = nil
-COMBAT.m, COMBAT.SPARK, COMBAT.FIRE, COMBAT.BLAST = m, SPARK, FIRE, BLAST -- for tekken.lua and foe.lua
+COMBAT.m, COMBAT.SPARK, COMBAT.FIRE, COMBAT.BLAST, COMBAT.ANIM = m, SPARK, FIRE, BLAST, ANIM -- for tekken.lua and foe.lua
 -- My style: put together by the player (maker.lua) from these moves. {name, move, act and hurt for everything but plain taps}
 local function pickable(name, mv, act, hurt, shot) return {name, mv, act = act, hurt = hurt, shot = shot} end
 COMBAT.MOVES = {pickable("Left jab", ANIM.left, "crumple", 4), pickable("Right jab", ANIM.right, "crumple", 4), pickable("Roundhouse kick", ANIM.kick, "fall", 9),

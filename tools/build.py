@@ -9,7 +9,7 @@ How it works: the game's main script imports SLvesEff once at startup. That entr
 script (menu/boot.lua) that runs the original (kept as SLvesOrg) and then launches the menu (BModMenu).
 Nothing else in the archive changes.
 """
-import argparse, os, struct, subprocess, sys, tempfile
+import argparse, os, re, struct, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -68,8 +68,10 @@ def main():
     # the game takes scripts of less than 100,000 bytes, so there are seven: BModMenu imports the others
     def write(name, text): open(os.path.join(tmp, name), 'w', encoding='utf-8', newline='\n').write(text)
     def part(name): return open(os.path.join(menu_dir, name), encoding='utf-8').read()
+    # the Vita never has the Tekken 6 animations of the PC (converted from the user's own copy), so their list stays out
+    def imported(): return re.sub(r'IMPORTED\.TEKKEN = \{.*?\n\}\n', '', part('imported.lua'), flags=re.S)
     def scope(name): return '\ndo\n' + part(name) + '\nend\n'
-    write('BModMenu.lua', part('imported.lua') + part('menu.lua').replace('--@foe.lua\n', scope('foe.lua'))) # imported.lua: before combat.lua
+    write('BModMenu.lua', imported() + part('menu.lua').replace('--@foe.lua\n', scope('foe.lua'))) # imported.lua: before combat.lua
     write('BModStr.lua', part('data.lua') + 'BMDATA = {LANDMARKS, CLOTHES}\n' + part('street.lua') + scope('race.lua') + scope('ninja.lua'))
     write('BModFgt.lua', part('combat.lua'))
     write('BModUi.lua', part('ui.lua') + scope('text.lua') + scope('lock.lua') + scope('fight.lua') + scope('maker.lua'))
