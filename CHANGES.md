@@ -1,4 +1,6 @@
-## Next version (not released yet)
+## 1.7
+
+Install `BullyModMenu.vpk` with VitaShell, start it and press Cross. The same steps update an older version. It includes everything from the versions below.
 
 - **Rivals:** a friend you keep hitting until the friendship is gone becomes a rival. Rivals don't answer calls or messages, send taunts now and then, and sometimes pick a fight when you meet. A present that brings the friendship back makes peace. "Rivals pick fights" on the Cliques page switches the fights and taunts off.
 - **Cliques** (Friends > Cliques): what the Nerds, Jocks, Townies, Greasers, Preppies and Bullies think of you, from the game's own respect. Outings with their people raise it a little, a new rival lowers it, and a clique that likes you makes its people warm to you quicker. When a clique's opinion moves a step, somebody from it sends a message.
